@@ -1016,21 +1016,33 @@ for j in range(4):
                        lambda t,a:mix("6a2c1a","d38549",t),5,ref=(1,0,0))
         M.tube([(0,.362,0),(.041,.552,.033)],.038,"a56431",5)
 M.build("Cones")
+# Keep the old ground clusters' random draws out of the following scenery.
+random.getrandbits(7 * (2 + 12) * 2 * 32)
+
+# Use the six-sided profile of IceFringe and the blue gradient from
+# CliffRibs. A flared root freezes into the support. The long, uneven
+# facets taper to one point, with the pivot at the break.
 M=Clay()
-for j in range(7):
-    a=tau*j/7
-    x,z=.281*cos(a),.281*sin(a)
-    h=rand(.531,.963)
-    r=rand(.119,.167)
-    M.tube([(x*.56,-.126,z*.56,.096),(x,.249,z,r),(x*1.33,h*.769,z*1.33,r*.687),
-            (x*1.45,h,z*1.45,.009)],0,
-            lambda t,a:mix("23638c","aff4ff",min(1,.191+.791*t+cos(a*2)*.239)),
-            5,smooth=False)
-    M.tube([(x,.249,z,.016),(x*1.33+r*.673,h*.769,z*1.33,.013),
-            (x*1.45,h,z*1.45,.003)],0,"daffff",4)
-    M.ball((x*.933,.077,z*.972),(.147,.114,.154),
-           lambda t,a:mix("528cc3","b9f6ff",t),6,3,noise=.18)
-M.build("GroundIce")
+M.tube([(0,.067,0,.076),(-.004,-.018,0,.119),(.004,-.112,.004,.104),
+        (.002,-.218,.003,.099),(.014,-.413,-.002,.073),
+        (.015,-.684,-.01,.042),(.018,-.913,-.014,.014),(.019,-1,-.019)],
+       0,lambda t,a:shade(mix("4a809f","9bcded",t),1+.16*cos(3*a+t)),
+       6,profile=lambda t,a:1+.093*sin(4*a+6*t),tip=True)
+M.build("Icicle")
+
+# Fractured basalt projecting from the cliff. Bury the rear of the
+# shelf in the wall, leaving a scalloped roll of snow over the edge.
+M=Clay()
+for i,(x,w,z,y) in enumerate([(-.83,.47,-.09,.076),(-.13,.64,0,.121),(.657,.594,-.057,.042)]):
+    M.tube([(x-.09,y-.31,-1.92,w*1.36,.64),(x+.085,y-.19,-.92,w*1.16,.488),
+            (x-.04,y-.038,z-.16,w,.229),(x,y+.044,z+.045,w*.79,.128)],
+           0,lambda t,a:shade(granite[i],.72+.36*cos(3*a)+.34*t),7,ref=(1,0,0),smooth=False)
+    M.ball((x,y+.243,z-.69),(w*1.14,.21,.922),lambda t,a:mix("899bc5",snow,t),9,5)
+for i in range(11):
+    x=(i-5)*.202
+    M.ball((x,.141+.031*sin(3*i),-.04+.021*cos(i)),(.229,.139,.218),
+           lambda t,a:mix("96bce2",snow,t),7,4)
+M.build("IceLedge")
 
 M=Clay()
 for j in range(6):

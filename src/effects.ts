@@ -598,6 +598,11 @@ export function effects(s: T.Scene) {
           continue
         }
         switch (f.kind) {
+          case 'icicle':
+            // Just the crack, before the splash in the frozen pond recording.
+            sounds.play('ice-break', 0.67 * vol, 1.26 * jitter, side, 0, 0, 0.19)
+            burst(f.x, y + (f.height ?? 3.5), f.z, 24, 1.35)
+            break
           case 'wolfHowl': {
             // Keep the lone opening call anchored to the trail as the listener turns.
             const level = 0.67 / (1 + 0.012 * dist(me, f))

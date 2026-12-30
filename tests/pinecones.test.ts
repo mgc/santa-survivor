@@ -10,13 +10,14 @@ import { target } from '../src/game/interaction.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { coneTargets } from '../src/game/yard.ts'
+import { hangingTargets } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
+const coneTargets = hangingTargets.filter((q) => q.patch.item === 'cone')
 const holly = coneTargets.find((b) => b.id === 'cone2')!
 function aim(t: Trial, weapon: 'bow' | 'shotgun', branch = holly) {
-  const p = t.by('a', branch, -5, 0)
+  const p = t.by('a', branch, branch.patch.iceMount ? 5 : -5, 0)
   assert(free(p, tune.radius, t.s))
   p.hand = { id: ++t.s.serial, kind: weapon }
   p.angle = Math.atan2(
@@ -28,9 +29,9 @@ function aim(t: Trial, weapon: 'bow' | 'shotgun', branch = holly) {
 }
 
 for (const weapon of ['bow', 'shotgun'] as const) {
-  test(weapon + ' knocks one cone from each hit bough, collectible only after landing', () => {
+  test(weapon + ' drops one pinecone or icicle per hit, collectible only after landing', () => {
     assert.equal(coneTargets.length, 7)
-    for (const branch of coneTargets) {
+    for (const branch of hangingTargets) {
       const t = new Trial()
       const { s } = t
       const a = aim(t, weapon, branch)
@@ -56,9 +57,9 @@ for (const weapon of ['bow', 'shotgun'] as const) {
       assert.equal(drop.height, branch.height)
       assert.equal(dist(drop.from, branch), 0)
       assert(dist(drop, branch) < tune.reach.drop && free(drop, 0.32, s))
-      assert.deepEqual(drop.item, { id: drop.item.id, kind: 'bundle', items: ['cone'] })
+      assert.deepEqual(drop.item, { id: drop.item.id, kind: 'bundle', items: [branch.patch.item] })
       for (const view of [s, peer.sync(), peer.join()]) {
-        assert.equal(view.patches[branch.id], branch.cone.capacity - 1)
+        assert.equal(view.patches[branch.id], branch.patch.capacity - 1)
         assert.deepEqual(
           view.dropped.find((d) => d.source === branch.id),
           drop,

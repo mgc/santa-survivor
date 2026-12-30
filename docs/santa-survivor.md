@@ -246,10 +246,11 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 | Find | How to collect |
 |---|---|
-| Fallen logs, sticks, stones, berries and icicles | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. The bear crown adds one to either limit. Supplies near the gate are sparse. |
+| Fallen logs, sticks, stones and berries | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. The bear crown adds one to either limit. Supplies near the gate are sparse. |
 | Wood | Equip an axe to mark the nearest productive oak. Four grow east of Timber Run. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
 | Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
 | Ore | Equip a pickaxe to mark the nearest seam. Look for copper crowns along the Split Crown route. Each vein has 18 pieces. A hit drops one piece. A nearby barrel blast drops everything left in the vein in a loose pile. |
+| Icicles | Check the white birches in Holly Hollow and the ledges on the way to Split Crown. Press **E** to pick low icicles. Lift a friend with **Q** for the high ones or shoot them down one at a time. Each walk beneath a high cluster has a 30% chance of knocking the elf down and dropping all remaining ice. Hold **E** to revive them. |
 | Pinecones | All grow above ground. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Stack three elves to reach the upper branch at Timber Run and the two branches above Wisp Fen. |
 | Wisps | At dusk, follow the drifting blue lights onto the ice in Wisp Fen. Carry them home or save them for a later console. |
 

@@ -120,29 +120,33 @@ function stackSize(s: World, p: Elf) {
   for (let q = above(s, p); q && count < spawn.length; q = above(s, q)) ++count
   return count
 }
-function boughTip(s: World, p: Elf, size: number, need: number, crew: number) {
+function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, item: Ingredient) {
+  const cones = item === 'cone'
+  const what = ingredients[item].plural
   if (p.hand?.kind === 'bow')
-    return 'Aim at the pinecones and release. Pick up each fallen cone with E.'
-  if (p.hand?.kind === 'shotgun') return 'Shoot the pinecones at close range. Pick them up with E.'
-  const jumping = size === 1 && need === 2 && hasHighJump(p, s)
+    return 'Aim at the ' + what + ' and release. Pick up each fallen piece with E.'
+  if (p.hand?.kind === 'shotgun')
+    return 'Shoot the ' + what + ' at close range. Pick them up with E.'
+  const jumping = cones && size === 1 && need === 2 && hasHighJump(p, s)
+  if (!cones && crew < need) return 'Shoot down icicles or press I to invite a friend for a lift.'
   if (!jumping && crew < need)
     return need === 2
       ? 'Wear a crow hat or eat a hotdog to jump for pinecones. Press I to invite a friend.'
       : 'Invite more elves for this high branch.'
-  if (size > need) return 'Q to climb down · This branch takes ' + need + ' elves.'
+  if (size > need) return 'Q to climb down · This cluster takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
-    return 'Free your hands before gathering pinecones.'
+    return 'Free your hands before gathering ' + what + '.'
   if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s))
     return 'Unload at the chest or a sled before picking more.'
   if (jumping) return 'Jump with Space and press E at the top to pick pinecones.'
   if (size < need) {
     if (need > 2) return 'Stack ' + need + ' elves with Q. The top elf picks with E.'
     if (p.hand) return 'Ask an empty-handed friend to lift you with Q.'
-    return 'Lift a friend with Q. The rider picks pinecones with E.'
+    return 'Lift a friend with Q. The rider picks ' + what + ' with E.'
   }
   return above(s, p)
-    ? 'Bring the stack to the branch. The top elf picks with E.'
-    : 'Press E at the branch to pick pinecones.'
+    ? 'Move alongside the cluster. The top elf picks with E.'
+    : 'Press E to pick ' + what + '.'
 }
 export function destination(
   where: Destination,
@@ -191,8 +195,9 @@ export function destination(
   const k = branch ? 'cone' : (where as Ingredient)
   const title = ingredients[k].singular
   const label = title[0].toUpperCase() + title.slice(1)
-  const size = k === 'cone' ? stackSize(s, p) : 1
-  const crew = k === 'cone' ? online(s).length : 0
+  const hanging = k === 'cone' || k === 'ice'
+  const size = hanging ? stackSize(s, p) : 1
+  const crew = hanging ? online(s).length : 0
   const shoot = p.hand?.kind === 'bow' || p.hand?.kind === 'shotgun'
   let best = Infinity,
     result: Guide | undefined
@@ -202,11 +207,11 @@ export function destination(
     if (!site || site.tool === 'saw') continue
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
-    const heightPenalty = site.high && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
+    const heightPenalty = hanging && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
     const score = dist(p, site) + (inconvenient ? 60 : 0) + heightPenalty
     if (score < best) {
       const need = site.high
-        ? boughTip(s, p, size, n, crew)
+        ? clusterTip(s, p, size, n, crew, k)
         : site.tool && site.tool !== p.hand?.kind
           ? 'Bring a' + (site.tool === 'axe' ? 'n ' : ' ') + site.tool
           : ''
@@ -217,8 +222,8 @@ export function destination(
           branch
             ? branches[branch]
             : site.high && shoot
-              ? 'Pinecones · Shoot down'
-              : site.high === 1 && size === 1 && hasHighJump(p, s)
+              ? (k === 'ice' ? 'Icicles' : 'Pinecones') + ' · Shoot down'
+              : k === 'cone' && site.high === 1 && size === 1 && hasHighJump(p, s)
                 ? 'Pinecone · High jump'
                 : site.high
                   ? label + ' · ' + n + ' elves'

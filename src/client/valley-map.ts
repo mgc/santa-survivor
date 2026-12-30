@@ -237,9 +237,9 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
     const [x, y] = xy(target)
     marker.style.cssText = at(x, y)
     caption = target.label + ' · ' + Math.ceil(dist(p, target)) + ' m'
-    if (target.high)
+    if (target.high && !['bow', 'shotgun'].includes(p.hand?.kind ?? ''))
       caption +=
-        target.high === 1 && hasHighJump(p, s) && !p.on
+        target.icon === 'cone' && target.high === 1 && hasHighJump(p, s) && !p.on
           ? ' · ' + keyName('Space') + ' jump · ' + keyName('E') + ' pick'
           : online(s).length <= target.high
             ? ' · ' + keyName('I') + ' to invite'

@@ -271,7 +271,10 @@ function aimedSite(s: World, p: Elf) {
 const toolPatches = new Map(patches.filter((p) => p.tool).map((p) => [p.id, p]))
 
 function harvestBlock(s: World, p: Elf, patch: Patch) {
-  if (p.on && !patch.high) return 'Climb down to gather from the ground'
+  if (p.on && !patch.high)
+    return patch.item === 'ice'
+      ? 'Climb down to reach these icicles'
+      : 'Climb down to gather from the ground'
   if (patch.high) {
     // A high jump substitutes for one support at the lowest pinecones.
     // The taller branches still require the right number of teammates.

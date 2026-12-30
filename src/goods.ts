@@ -20,7 +20,7 @@ import {
 } from './game/items.ts'
 import { emergenceMs, emerging } from './game/machine.ts'
 import { addBow, folding } from './folding.ts'
-import { live, type World, type Sled } from './game/world.ts'
+import { live, type Drop, type World, type Sled } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
@@ -282,6 +282,43 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     }
     paper.update(s, now, s.tying ? views.get(s.tying.toy.id) : undefined)
   }
+  function fallenIcicle(drop: Drop, parent: T.Object3D, f: number) {
+    // Start at the exact instance that disappeared from the batch.
+    const id = drop.item.id
+    const { index, hitAt } = drop.shard!
+    const piece = get(id, 'fallen-ice', parent, (g) => {
+      const root = m.icicleClusters.get(drop.source!)!
+      const ice = root.children[index]
+      const { x: width, y: size } = ice.scale
+      const yaw = root.rotation.y + ice.rotation.y
+      const dx = 0.5 * size * Math.cos(yaw)
+      const dz = -0.5 * size * Math.sin(yaw)
+      const rise = snowHeight(drop.x + dx, drop.z + dz) - snowHeight(drop.x - dx, drop.z - dz)
+      const tilt = Math.PI / 2 + Math.atan2(rise - width * 0.095, size)
+      const from = new T.Vector3(0, -0.5, 0).applyMatrix4(ice.matrixWorld)
+      const ground = snowHeight(drop.x, drop.z)
+      g.userData = { from, yaw, tilt, ground, size, width }
+      m.make('Icicle', g, 0, size * 0.5, 0, 1, m.icicle).scale.copy(ice.scale)
+    })
+    const { from, yaw, tilt, ground, size, width } = piece.userData
+    const turn = T.MathUtils.smoothstep(f, 0.54, 1)
+    const end = ground + 0.055 * width
+    let y = mix(from.y, end, f * f)
+    if (hitAt) {
+      // The central shard hits first. It tips outwards after contact.
+      const head = elevation(drop.from.x, drop.from.z) + 1.66 + size * 0.5
+      const impact = (hitAt - drop.at) / flightTime(drop)
+      y =
+        f < impact
+          ? mix(from.y, head, (f / impact) ** 2)
+          : mix(head, end, ((f - impact) / (1 - impact)) ** 2)
+    }
+    const x = mix(from.x, drop.x, f * f),
+      z = mix(from.z, drop.z, f * f)
+    piece.position.set(x, y, z)
+    piece.rotation.set(0, yaw, tilt * turn, 'YXZ')
+    shadow(id, x, ground, z, size * 1.35, width * 0.61, yaw, 0.76 * f)
+  }
   function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
     wisps.time.value = (now - s.started) / 1000
     if (s.bedsideRecorder && indoors(me)) {
@@ -299,12 +336,16 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       if (dist(drop, me) > 52) continue
       // Let the tool reach the bark or rock before the piece pops out.
       // It settles at exactly the instant the room allows a pickup.
-      const cone = drop.source && drop.height
-      const delay = drop.source && !cone ? 110 : 0
+      const hanging = drop.source && drop.height
+      const delay = drop.source && !hanging ? 110 : 0
       if (now < drop.at + delay) continue
       const f = clamp((now - drop.at - delay) / (flightTime(drop) - delay), 0, 1)
+      if (drop.shard) {
+        fallenIcicle(drop, parent, f)
+        continue
+      }
       // Fall clear of the stack, then settle at the carrier's footprint.
-      const drift = drop.thrown ? 1 - (1 - f) ** 2 : drop.height && !cone ? f ** 5 : f
+      const drift = drop.thrown ? 1 - (1 - f) ** 2 : drop.height && !hanging ? f ** 5 : f
       const x = mix(drop.from.x, drop.x, drift),
         z = mix(drop.from.z, drop.z, drift)
       const h = snowHeight(x, z),
@@ -322,8 +363,8 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       // Keep a dropped item the same size as it was in the elf's hand.
       const inside = indoors(drop)
       const scale = inside ? cabinElfScale : 1
-      const y = cone
-        ? mix(elevation(drop.from.x, drop.from.z) + cone, h + base, f * f)
+      const y = hanging
+        ? mix(elevation(drop.from.x, drop.from.z) + hanging, h + base, f * f)
         : h +
           scale * (base + (1 - f) * (drop.thrown ? 0.19 : 1.17)) +
           Math.sin(f * Math.PI) * 0.724 +

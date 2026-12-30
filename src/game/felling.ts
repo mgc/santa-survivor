@@ -1,5 +1,5 @@
 import { knockDown } from './damage.ts'
-import { harvestDrop } from './drops.ts'
+import { harvestDrop, shakeCluster } from './drops.ts'
 import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import { aiming, clear } from './movement.ts'
 import type { Elf } from './player.ts'
@@ -24,7 +24,9 @@ import {
   type Point,
 } from './timber.ts'
 import type { World } from './world.ts'
-import type { Patch } from './yard.ts'
+import { hangingTargets, type Patch } from './yard.ts'
+
+const icyBranches = hangingTargets.filter((q) => q.patch.iceMount && q.patch.trunk)
 
 // A fallen log can run up against another trunk. The axe only needs
 // an unobstructed path to the exposed bark, even if its centre is hidden.
@@ -176,6 +178,15 @@ export class Felling {
       delete s.axeStrokes[stroke.id]
     }
     const now = bell ? s.deadline : s.now
+    // Shed the ice as the birch leaves its upright pose. A room saved
+    // before the icicles moved may already have a stump here.
+    for (const q of icyBranches) {
+      if (!s.patches[q.id]) continue
+      const trunk = q.patch.trunk!
+      const fall = s.timber[trunk.id]?.fall
+      if (s.patches[trunk.id] === 0 || (fall && (bell || now >= fall.at)))
+        shakeCluster(s, q, trunk, s.patches[q.id])
+    }
     let active = false
     for (const id in s.timber) {
       const fall = s.timber[id].fall

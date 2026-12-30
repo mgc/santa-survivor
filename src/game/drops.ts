@@ -8,7 +8,7 @@ import { capacity, type Elf } from './player.ts'
 import { isRedwood, logRise } from './timber.ts'
 import { tune } from './rules.ts'
 import type { Barrel, Drop, World } from './world.ts'
-import { oreRadius, oreVeins, type ConeTarget, type Patch } from './yard.ts'
+import { oreRadius, oreVeins, type HangingTarget, type Patch } from './yard.ts'
 
 // The room records one extraction per unique loose item, even when a whole
 // vein breaks in a single tick. Keep the source after the rock is spent.
@@ -17,23 +17,27 @@ function loosePiece(s: World, patch: Patch, from: Vec) {
   return { from, item, at: s.now, source: patch.id }
 }
 
-// Drop a single cone under the bough. Leave space between repeated
-// shots, but keep the whole pile within pickup range of the branch.
-export function shakeCone(s: World, q: ConeTarget, from: Vec) {
-  if (!s.patches[q.id]) return
-  s.patches[q.id]--
-  const spot = landing(
-    { aim: bearing(from, q) },
-    q,
-    s,
-    (p) => clearLanding(s, p, 0.32),
-    [0.57, 1.05, 1.48],
-  )
-  s.dropped.push({
-    ...loosePiece(s, q.cone, { x: q.x, z: q.z }),
-    ...spot,
-    height: q.height,
-  })
+// A shot loosens one piece. A collapsing icicle cluster sheds its entire
+// remaining supply. Each piece gets a serial, just like blasted ore.
+export function shakeCluster(s: World, q: HangingTarget, from: Vec, count = 1, hitAt?: number) {
+  const aim = bearing(from, q)
+  const rings = count > 1 ? [0.57, 1.05, 1.48, 1.9] : [0.57, 1.05, 1.48]
+  for (let i = 0; i < count && s.patches[q.id]; i++) {
+    const index = --s.patches[q.id]
+    const spot = landing(
+      { aim: aim + i * goldenAngle },
+      q,
+      s,
+      (p) => clearLanding(s, p, 0.32),
+      rings,
+    )
+    s.dropped.push({
+      ...loosePiece(s, q.patch, { x: q.x, z: q.z }),
+      ...spot,
+      height: q.height,
+      ...(q.patch.iceMount && { shard: index === 0 && hitAt ? { index, hitAt } : { index } }),
+    })
+  }
 }
 
 // Scatter the first few pieces on both sides of the strike, in easy
