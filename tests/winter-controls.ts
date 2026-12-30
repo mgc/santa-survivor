@@ -5,7 +5,7 @@ const views = {
   storm: ['Storm', 'Snow builds to a blizzard over 35 seconds.'],
   drifts: ['Drifts', 'Walk straight into the drifts in ordinary boots.'],
   snowshoes: ['Snowshoes', 'Cross the same drifts in snowshoes.'],
-  sled: ['Sled', 'Push the sled down the same trail.'],
+  sled: ['Sled', 'Push the sled up the same ridge.'],
   forest: ['Forest', 'Look up into the branches as the gusts pass.'],
   fen: ['Fen', 'Walk through the reeds at Wisp Fen.'],
   wolf: ['Wolf', 'Open with a block, then parry as the wolf lunges.'],
