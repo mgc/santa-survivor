@@ -51,7 +51,7 @@ These are paired unarmed siege simulations with seed 72566, the same Hard minion
 
 * [Order planning](../src/game/planner.ts) starts with daily targets of 3, 4, 5, 6, 5, 6, 6, 5, 6, 7, 6 and 7. The lighter mornings ease pressure on one shared mill. Quick Game keeps 3, 4, 6, 7 and 9. Crew size and difficulty scale the targets, then supply, travel time and outstanding work constrain the actual offers.
 * After the opening day, the long calendar limits the scaled base to ten toys for one or two elves and thirteen for three, before the day-two and locked-family additions. From day three each locked advanced toy family adds one basic toy in 12 Days and two in Quick Game. Every third long shift prioritizes a pine bird for multiplayer crews.
-* In 12 Days the planner uses wisps already on hand for console orders. Quick Game can require one fresh wisp. A large backlog can use an entire morning in 12 Days, with no new orders until the crew catches up.
+* In 12 Days, one robot per day from day 6 and one console per day from day 9 are guaranteed even during catch-up. Extra consoles need banked wisps or existing toys. Skipping both designs leaves seven robots and four consoles due on Christmas Eve. Quick Game can require one fresh wisp.
 * Only 12 Days on Hard can plan around alternate wood sources. An unused saw gives the crew another way to cover a shortfall. Buying it alone never increases the allowance for wood-heavy orders.
 
 ## Wood and the two-handled saw
@@ -67,16 +67,16 @@ The merged map contains **three** Fen redwoods. A fourth would add another 64 wo
 
 Four sticks make one wood at the Workbench. A saw costs three design points, one wood and two stones. Two elves carry it to the trunk and alternate ten matched A/D strokes. An axe can then finish the fallen log. The planner counts a standing redwood only with a physical saw and two or more elves. It budgets for carrying supplies and crafting wood alongside other recipes.
 
-A deliberately wood-heavy estimate for days 2–12 uses two wood per requested toy except the scheduled birds, without backlog relief, more birds or advanced toys. It reaches 228 wood for two elves, 280 for three, 314 for four and 320 for larger crews. At 320 the deficit is 84 wood, or 336 sticks. One redwood reduces it to 21 wood after making the saw. Two cover that estimate. Ordinary play can use far less.
+A wood-heavy crew that skips both toy designs can spend two wood on each basic delivery except the scheduled birds. Excluding the eleven locked toys, the days 2–12 estimate reaches 206 wood for two elves, 258 for three, 292 for four and 298 for larger crews. At 298 the deficit is 62 wood, or 248 sticks. One redwood covers it after making the saw. Ordinary play can use far less.
 
-**Observed on Hard** — 36 of 54 crews without a saw converted sticks, up to six wood per campaign. All 36 did it on Christmas Eve. A day-five tip introduces both options and the day-ten ribbon reminds crews to save sticks. None of the Easy or Medium crews needed conversions. In two extra eight-elf runs, two elves took a saw to the Fen on day three. Both runs brought all 64 wood back in sixteen loads by day eleven and reached Vacation.
+On Hard, 27 of 54 crews without a saw converted sticks, up to six wood per campaign. All 27 did it on Christmas Eve. The day-ten ribbon reminds crews to save sticks. None of the Easy or Medium crews needed conversions. In two extra eight-elf runs, two elves took a saw to the Fen on day three. Both runs brought all 64 wood back in sixteen loads by day eleven. The balanced crew reached Vacation. The wooden-only crew still owed the locked toys.
 
 | Eight-elf plan | Normal wood without / with saw | Crafted wood without / with saw | First load home on day 3 |
 | --- | ---: | ---: | ---: |
-| Balanced, seed 805 | 236 / 179 | 3 / 0 | 82.2 s |
-| Wooden toys, seed 810 | 236 / 236 | 6 / 5 | 68.7 s |
+| Balanced, seed 805 | 233 / 171 | 0 / 0 | 82.2 s |
+| Wooden toys, seed 810 | 236 / 231 | 6 / 0 | 68.7 s |
 
-A felled tree can change the later toy mix. The balanced route made 156 toys without the saw and 157 with it. The wooden route made 176 in both cases. The trip buys flexibility, but can occupy two elves during a busy morning. These routes assume the pair hits every stroke.
+A felled tree can change the later toy mix. The balanced route made 156 toys without the saw and 157 with it. The wooden route made 165 in both cases. The trip can occupy two elves during a busy morning. These routes assume the pair hits every stroke.
 
 ## Simulation results
 
@@ -87,16 +87,16 @@ Vacation means the crew delivered everything by the final bell. Freedom means Sa
 | Quick Game | Easy | 30/30 | 0 | 0 | 177.3 s | 282.7 s | 45/145 |
 | Quick Game | Medium | 30/30 | 0 | 0 | 201.1 s | 273.2 s | 50/145 |
 | Quick Game | Hard | 54/54 | 0 | 0 | 245.3 s | 272.7 s | 137/261 |
-| 12 Days | Easy | 53/54 | 0 | 1 | 126.0 s | 171.5 s | 0/634 |
-| 12 Days | Medium | 54/54 | 0 | 0 | 141.6 s | 194.5 s | 0/639 |
-| 12 Days | Hard | 53/54 | 1 | 0 | 158.1 s | 202.9 s | 6/638 |
+| 12 Days | Easy | 34/54 | 18 | 2 | 129.2 s | 172.5 s | 0/530 |
+| 12 Days | Medium | 36/54 | 18 | 0 | 140.9 s | 195.5 s | 0/540 |
+| 12 Days | Hard | 36/54 | 18 | 0 | 158.8 s | 202.9 s | 4/540 |
 
-**The biggest difference is when players meet the wolves.** Quick Game crews on Hard finished over half their settled shifts during dusk. In 12 Days only six settled shifts needed a dusk delivery, and the 95th percentile left 37 seconds before the bell. The shorter dusk and stocked-wisp rule let practiced crews separate deliveries from defense. The longer campaign adds pressure through sustained gathering and more gate attacks. A human playtest should check whether the middle mornings feel too comfortable once a team learns the routes.
+In 12 Days, all 18 crews per difficulty that skipped at least one toy design faced Santa. Crews that stopped at Mechanical toys owed four consoles. Crews that stayed with wooden toys owed those consoles and seven robots. All 54 crews repelled Santa. The other strategies bought both designs and banked wisps ahead of the daily console orders. Four settled shifts on Hard needed a dusk delivery.
 
-* The Easy pair banking wisps lost on day eight, seed 44. The Hard pair staying with wooden toys was one gift short on Christmas Eve, seed 48. They repelled Santa in 349.1 seconds.
-* **Delayed starts** — Six Hard crew sizes lost 20, 30 or 40 seconds every morning after day one. All 18 reached Vacation. At 30 seconds the eight-elf team carried one gift into day three. At 40 seconds the six-, eight- and ten-elf crews did the same. All caught up that morning.
-* **Solo** — Across three seeds on each difficulty, an elf making wooden toys and sleeping early on the first eleven nights reached Vacation nine times. Staying up every night worked on Easy and Medium. All three Hard attempts without early sleep lost at the first dusk despite finishing orders in 117 seconds. This is a warning for unarmed solo play.
-* **Order stress** — 45,000 Quick Game and 216,000 long-calendar offers met the planner’s supply and time checks, including cases retaining all prior debt. A catch-up morning can have zero new lines. This checks the planner’s estimates separately from playing the campaigns.
+* Both Easy defeats came on day eight for pairs on the balanced and wisp-banking routes, seeds 43 and 44.
+* Six Hard crew sizes lost 20, 30 or 40 seconds every morning after day one. All 18 reached Vacation. With a 30-second delay the pair carried one gift into day eleven and the eight-elf crew carried one into day three. With a 40-second delay the six-, eight- and ten-elf crews carried one into day three. All caught up the following morning.
+* The solo route buys both designs and stays up to gather wisps when needed from day eight. Sleeping early on other nights led to Vacation in three of three Easy runs, two of three Medium runs and one of three Hard runs. Staying up every night worked in one Easy run and all three Medium runs.
+* The planner checks covered 45,000 Quick Game and 216,000 long-calendar offers with all previous orders left open. In 12 Days, a backlog can leave a morning free for catch-up before day 6. After that, even a full shift gets the daily minimum. The test checks that no optional orders slip through when the work exceeds the shift.
 
 ### When to defend the gates
 
@@ -105,13 +105,13 @@ The [gate comparison](../tests/gate-balance.ts) replays the same 30 Hard seeds w
 | Calendar | Start patrols | Vacation | Siege | Wiped out |
 | --- | --- | ---: | ---: | ---: |
 | Quick Game | During work | 30 | 0 | 0 |
-| Quick Game | After work | 4 | 5 | 21 |
-| 12 Days | During work | 29 | 1 | 0 |
-| 12 Days | After work | 26 | 0 | 4 |
+| Quick Game | After work | 2 | 4 | 24 |
+| 12 Days | During work | 20 | 10 | 0 |
+| 12 Days | After work | 11 | 10 | 9 |
 
 The guarding rows repeat the corresponding crews in the main sample. The two delayed-defense rows add 60 runs. This comparison uses the current driver for all four groups. It handles missed bells and contested chest handoffs, including the case where a teammate has already used the ingredients. It records a defeat only when the entire crew goes down.
 
-In 12 Days three of the four delayed-defense wipes came on day two during the wisp-banking route. Day two had the slowest median last delivery on Hard at 203 seconds, just seven seconds before the wolves. Day five was the lightest at 124 seconds. That is a good time to send someone out for supplies.
+In 12 Days three of the nine delayed-defense wipes came on day two during the wisp-banking route. The other six occurred on days 8–11. With either defense schedule, all ten sieges came from crews that skipped a required toy design.
 
 ### Reproduce the results
 

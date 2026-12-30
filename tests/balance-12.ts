@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { duskDuration, shiftDuration } from '../src/game/campaign.ts'
+import { duskDuration, requiredToys, shiftDuration } from '../src/game/campaign.ts'
 import { difficulties, type Difficulty } from '../src/game/difficulty.ts'
 import { orderGoal } from '../src/game/planner.ts'
 import { tune } from '../src/game/rules.ts'
@@ -29,7 +29,7 @@ const redwoodYield = redwoods[0].capacity
 function woodPressure(difficulty: Difficulty, crew: number) {
   let wanted = 0
   for (let day = 2; day <= 12; day++) {
-    const wooden = orderGoal(day, crew, false, false, difficulty, 12)
+    const wooden = orderGoal(day, crew, false, false, difficulty, 12) - requiredToys(day, 12).length
     // Assume every wooden slot except the recurring pine bird costs two wood.
     wanted += (wooden - Number(day % 3 === 0)) * recipes.car.inputs.wood!
   }
@@ -50,15 +50,18 @@ function run(difficulty: Difficulty, crew: number, strategy: Strategy, saw = fal
   const campaign = e.campaign()
   const { s } = e
   const atSiege = s.phase === 'siege'
-  assert.deepEqual(e.errors, atSiege ? ['Bell interrupted work on day 12'] : [])
+  const skipped = (day: number) =>
+    (strategy === 'wooden' ? Math.max(0, day - 5) : 0) +
+    (strategy === 'wooden' || strategy === 'mechanical' ? Math.max(0, day - 8) : 0)
+  assert.deepEqual(e.errors, atSiege && !skipped(12) ? ['Bell interrupted work on day 12'] : [])
   assert(s.phase === 'vacation' || atSiege || s.phase === 'defeat')
   assert.equal(campaign.days.length, s.phase === 'defeat' ? s.day - 1 : 12)
   if (s.phase === 'defeat') assert(Object.values(s.players).every((p) => !p.hp))
   for (const d of campaign.days) {
     assert(d.finalParcel <= daySeconds)
     assert(d.wispsRequired <= d.startStock.wisp)
-    if (atSiege && d.day === s.days) assert(d.outstanding > 0)
-    else assert.equal(d.outstanding, Number(strategy === 'debt' && d.day === 1))
+    if (atSiege && d.day === s.days && !skipped(d.day)) assert(d.outstanding > 0)
+    else assert.equal(d.outstanding, skipped(d.day) + Number(strategy === 'debt' && d.day === 1))
   }
   const harvested = timber.reduce((sum, p) => sum + p.capacity - s.patches[p.id], 0)
   const birds = s.orders.filter((o) => o.kind === 'bird').map((o) => o.qty)
@@ -82,7 +85,7 @@ function run(difficulty: Difficulty, crew: number, strategy: Strategy, saw = fal
       : undefined
   if (redwood) {
     assert.equal(redwood.units, redwoodYield)
-    assert.equal(campaign.outcome, 'vacation')
+    assert.equal(campaign.outcome, skipped(12) ? 'siege' : 'vacation')
   }
   return {
     ...campaign,
@@ -193,6 +196,10 @@ function review(difficulty: Difficulty) {
     soloRun(seed, difficulty, false),
     soloRun(seed, difficulty, true),
   ])
+  assert(
+    solo.some((run) => run.earlyBed && run.outcome === 'vacation'),
+    'No working solo route',
+  )
   return { summary, campaigns, orders, pressure, sieges, sawRuns, delayedStarts, solo }
 }
 

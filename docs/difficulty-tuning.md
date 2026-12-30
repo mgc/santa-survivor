@@ -33,7 +33,7 @@ The editing count shows who has the window open. Hover over it to see their pres
 
 ## Reading the forecast
 
-The chart shows one example season starting from a fresh valley. Its colored stacks show the orders that fit after the planner checks time, tools, supplies and earlier debt. The dashed lines show how the corresponding live totals differ. In the price chart, hover over a purchased upgrade to see which night the crew bought it.
+The chart shows one example season starting from a fresh valley. Its colored stacks show the orders for each day. In 12 Days, Santa reserves one robot per day from day 6 and one console per day from day 9, even at 0% share or with the designs locked. Time, tools, supplies and earlier debt limit the remaining slots. The dashed lines show how the corresponding live totals differ. In the price chart, hover over a purchased upgrade to see which night the crew bought it.
 
 The supply graph compares use, including tools, against starting patches and daily wisp spawns. Extra trees are shown separately. Starter piles expire after day one. If the valley runs out, the planner can leave emergency bundles along the trail for a final basic order. The chart reports these separately and the simulation counts seasons that needed them. Distances, tools, dusk windows and lifting requirements can limit how much of the supply a crew can use.
 

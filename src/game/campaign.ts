@@ -1,4 +1,5 @@
 import type { Difficulty } from './difficulty.ts'
+import type { Product } from './items.ts'
 import { builtIn, preset, rulesFor, type Rules, type Tuned } from './tuning.ts'
 
 export const campaignDays = [5, 12] as const
@@ -10,6 +11,14 @@ export function isCampaignDays(value: unknown): value is CampaignDays {
 
 export function defaultDays(difficulty: Difficulty): CampaignDays {
   return difficulty === 'easy' ? 5 : 12
+}
+
+// Earlier orders can include either toy if the crew is ready for it.
+export const robotDay = 6
+export const consoleDay = 9
+export function requiredToys(day: number, days: CampaignDays): Product[] {
+  if (days !== 12 || day < robotDay) return []
+  return day < consoleDay ? ['robot'] : ['robot', 'console']
 }
 
 export function canRequireExtraWood(s: Tuned) {

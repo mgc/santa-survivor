@@ -1,4 +1,11 @@
-import { campaignDays, canRequireExtraWood, december, shiftDuration } from '../game/campaign.ts'
+import {
+  campaignDays,
+  canRequireExtraWood,
+  consoleDay,
+  december,
+  robotDay,
+  shiftDuration,
+} from '../game/campaign.ts'
 import type { GraphicsControl } from '../graphics.ts'
 import type { ChaseCamera } from '../camera.ts'
 import { indoors } from '../game/interior.ts'
@@ -693,6 +700,15 @@ export function createHud(
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const left = s.days - s.day
       const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'
+      const warning =
+        s.days === 12 && s.day === robotDay - 1
+          ? 'Robots required tomorrow. ' +
+            (s.owned.includes('mechanical')
+              ? 'Stock up on ore!'
+              : 'Unlock Mechanical toys tonight.')
+          : s.days === 12 && s.day === consoleDay - 1
+            ? 'Consoles required tomorrow. Save wisps at dusk!'
+            : ''
       const message = !left
         ? 'Santa’s coming. Watch out!'
         : !s.orders.some((o) => o.day === s.day)
@@ -702,7 +718,7 @@ export function createHud(
             : left === 2 && canRequireExtraWood(s)
               ? 'Save sticks. Four make one wood at the Workbench.'
               : mornings[s.day - 1]
-      announce(title, message, morningMs)
+      announce(title, warning || message, morningMs)
       // A single destination on the second morning. Reaching the bench,
       // choosing another pin or pressing J clears it like a map waypoint.
       if (s.day === 2) pinned = 'bench'

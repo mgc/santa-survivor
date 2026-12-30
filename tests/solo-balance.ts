@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buyBlock } from '../src/game/designs.ts'
+import { buyBlock, type Design } from '../src/game/designs.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { target } from '../src/game/interaction.ts'
 import { bed, doorstep, indoors, porchDoor } from '../src/game/interior.ts'
@@ -12,20 +12,23 @@ import { Expedition, plans, seconds } from './expedition.ts'
 
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0)
 
-// No helper to run the chute. Queue a wooden order, gather one load
+// No helper to run the chute. Queue the order, gather one load
 // while it runs, then wrap and stage any completed toys before leaving.
 function* work(e: Expedition) {
   const { s, a } = e.t
   if (s.day > 1) yield* e.tool('a', 'axe')
   const jobs = unmade(s)
-  assert.equal(jobs.robot + jobs.console + jobs.bird, 0)
+  assert.equal(jobs.bird, 0)
+  if (jobs.robot || jobs.console) yield* e.tool('a', 'pickaxe')
   const { materials } = budget(s, [])
+  assert(s.stock.wisp >= materials.wisp)
   const need = {
     wood: Math.max(0, materials.wood - s.stock.wood),
     berry: Math.max(0, materials.berry - s.stock.berry),
+    ore: Math.max(0, materials.ore - s.stock.ore),
   }
   yield* e.station('a', mill)
-  for (const k of ['car', 'train'] as const)
+  for (const k of ['console', 'robot', 'car', 'train'] as const)
     if (jobs[k]) yield* e.press('a', 'queue', { choice: k, qty: jobs[k] }, mill)
   while (total(demand(s.orders))) {
     if (!s.mill.output.length && total(need)) {
@@ -35,7 +38,7 @@ function* work(e: Expedition) {
         (!need.wood ||
           s.stock.wood >= 2 ||
           (need.wood < materials.wood && !s.stock.berry && jobs.train))
-      const k = berry ? 'berry' : 'wood'
+      const k = berry ? 'berry' : need.wood ? 'wood' : 'ore'
       const n = Math.min(tune.capacity, need[k])
       yield* e.gather('a', k, n, k === 'wood' && s.day > 1)
       need[k] -= n
@@ -71,7 +74,11 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
     e.run(work(e))
     assert.equal(total(demand(s.orders)), 0)
     const finalParcel = seconds(s.now - s.started)
-    if (earlyBed && day < s.days && s.deadline - s.now > 13_000) {
+    if (day >= 8 && day < s.days && !s.stock.wisp) {
+      // A solo elf can no longer sleep through every dusk. Bank a full
+      // pond's minimum spawn to limit the number of trips past the wolves.
+      e.run(e.wisps('a', 3))
+    } else if (earlyBed && day < s.days && s.deadline - s.now > 13_000) {
       e.run(e.go('a', doorstep, porchDoor))
       e.run(e.press('a', 'e', {}, porchDoor))
       assert(indoors(t.a))
@@ -85,7 +92,10 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
     if (e.s.phase === 'defeat') break
     t.reveal()
     if (e.s.phase === 'snowflake') {
-      for (const d of plans.wooden) {
+      const upgrades: Design[] = []
+      if (day >= 5) upgrades.push('pickaxe', 'mechanical')
+      if (day >= 8) upgrades.push('electronic')
+      for (const d of [...upgrades, ...plans.wooden]) {
         if (s.owned.includes(d)) continue
         if (buyBlock(s, d)) break
         t.ok('a', 'buy', { choice: d })
@@ -95,6 +105,7 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
     }
   }
   assert.deepEqual(e.errors, [])
-  if (earlyBed) assert.equal(s.phase, 'vacation')
+  if (s.phase === 'defeat') assert.equal(t.a.hp, 0)
+  else assert.equal(s.phase, 'vacation')
   return { seed, difficulty, earlyBed, days, outcome: s.phase }
 }

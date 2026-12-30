@@ -91,6 +91,18 @@ test('the kitchen waypoint explains the Christmas Eve and siege restrictions', (
   assert.match(tip(), /cabin is closed/)
 })
 
+test('the guide points to available work when the required designs are still locked', () => {
+  const { s, next } = morning()
+  s.days = 12
+  s.day = 9
+  s.owned = ['wooden', 'basic', 'axe']
+  s.orders.unshift({ day: 9, kind: 'robot', qty: 1, done: 0 })
+  s.stock.wisp = 1
+  assert.match(next()!.tip, /Queue a car/)
+  s.owned.push('pickaxe', 'mechanical')
+  assert.match(next()!.tip, /Queue a robot/)
+})
+
 test('During daylight the guide skips a console waiting on dusk, including one already queued', () => {
   const { s, next } = morning()
   assert.match(next()!.tip, /Queue a car/)
@@ -142,6 +154,28 @@ test('At dusk minus 28 seconds, suggest the Fen without overriding pins or gifts
   assert.equal(fenLead(s), 1)
   s.now += 1000
   s.dusk = true
+  assert.equal(fenLead(s), 0)
+})
+
+test('12 Days gives the crew time to bank wisps for tomorrow even before buying the design', () => {
+  const { s, next } = morning()
+  s.days = 12
+  s.day = 7
+  s.orders = []
+  s.owned = ['basic', 'wooden', 'axe']
+  s.now = s.deadline - 58_000
+  assert.equal(fenLead(s), 0)
+  s.day++
+  assert.equal(fenLead(s), 28)
+  assert.equal(next()?.label, 'Wisp Fen')
+  assert.deepEqual(s.orders, [])
+  s.stock.wisp = 1
+  assert.equal(fenLead(s), 0)
+  s.stock.wisp = 0
+  s.mill.output.push({ kind: 'console', id: ++s.serial })
+  assert.equal(fenLead(s), 0)
+  s.mill.output.length = 0
+  s.day = 12
   assert.equal(fenLead(s), 0)
 })
 

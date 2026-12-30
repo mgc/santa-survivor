@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { budget, offer, orderGoal, stockYard } from '../src/game/planner.ts'
+import { budget, offer, orderGoal, stockYard, workForToday } from '../src/game/planner.ts'
 import { demand } from '../src/game/orders.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -89,24 +89,39 @@ export function stressOrders(
           s.day = day
           if (day > 1) s.patches.wood = s.patches.berry = 0
           const proposed = offer(s, random, crew)
-          const plan = budget(s, proposed, crew)
+          const robots = Number(calendar === 12 && day >= 6)
+          const consoles = Number(calendar === 12 && day >= 9)
+          const required = robots + consoles
+          const due = demand(proposed)
+          assert(due.robot >= robots)
+          assert(due.console >= consoles)
+          if (!build.includes('electronic')) assert.equal(due.console, consoles)
+          if (!build.includes('mechanical')) assert.equal(due.robot, robots)
+          const work = workForToday(s, [...s.orders, ...proposed])
+          const plan = required
+            ? budget({ ...s, orders: work }, [], crew)
+            : budget(s, proposed, crew)
           const message = () => JSON.stringify({ seed, crew, day, build, proposed, plan })
           if (!proposed.length) {
             assert(calendar === 12 && s.orders.length > 0, message())
             catchUpDays++
           }
-          assert(plan.ok, message())
+          // Even a full ledger gets the required toys each morning. No
+          // optional delivery may be added if the work already runs over.
+          if (!plan.ok) {
+            assert(required && Object.values(due).reduce((a, b) => a + b) === required, message())
+            assert.deepEqual(plan.problems, ['Shift window'], message())
+          }
           if (calendar === 5 && day === 3)
             assert(
               proposed.some((o) => o.kind === 'bird'),
               message(),
             )
           assert(
-            plan.totalMs <= shiftDuration(calendar) && plan.duskMs <= duskDuration(calendar),
+            (!plan.ok || plan.totalMs <= shiftDuration(calendar)) &&
+              plan.duskMs <= duskDuration(calendar),
             message(),
           )
-          if (!build.includes('electronic')) assert(!proposed.some((o) => o.kind === 'console'))
-          if (!build.includes('mechanical')) assert(!proposed.some((o) => o.kind === 'robot'))
           assert.equal(s.dropped.length, 0, 'No emergency materials for normal offers')
           distinct.add(JSON.stringify(proposed))
           if (s.orders.length) offersWithDebt++

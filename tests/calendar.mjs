@@ -60,10 +60,27 @@ try {
         a.s.deadline - a.s.started === 240000,
     )
     await see('#clock', 'Dec ' + (12 + day))
+    if (day === 5) await see('#shift-ribbon', 'Robots required tomorrow')
+    if (day === 8) await see('#shift-ribbon', 'Consoles required tomorrow')
+    if (day >= 6) await see('#order', 'Robots')
+    if (day >= 9) await see('#order', 'Consoles')
     if (day === 6 || day === 12)
       await see('#shift-ribbon', day === 6 ? '7 days until Christmas!' : 'CHRISTMAS EVE')
     if (day === 6) await shot(red, 'sixth-dawn')
+    if (day === 1 || day === 6 || day === 9) {
+      await Promise.all(d.crew.map((a) => a.page.keyboard.press('m')))
+      await see('.order-book', 'At least 1 robot daily from day 6.')
+      await see('.order-book', 'At least 1 console daily from day 9.')
+      if (day > 1)
+        await see('.order-book', day === 6 ? 'Unlock Mechanical toys' : 'Unlock Electronic toys')
+      await Promise.all(d.crew.map((a) => a.page.keyboard.press('x')))
+    }
     if (day === 10) await see('#shift-ribbon', 'Save sticks. Four make one wood at the Workbench.')
+    if (day === 8) {
+      t.advance(t.s.deadline - t.s.now - 57_000)
+      await see('#order', 'Save wisps for tomorrow')
+      await see('#order', 'Head to Wisp Fen')
+    }
     if (day === 1 || day === 12) {
       t.advance(t.s.deadline - t.s.now - 36_000)
       await everyone((a) => a.s.deadline - a.s.now < 37_000 && !a.s.dusk)
@@ -72,8 +89,13 @@ try {
       await everyone((a) => a.s.dusk && a.s.enemies.length > 0)
     }
     t.change((s) => {
-      for (const o of s.orders)
-        while (o.done < o.qty) assert(stage(s, { id: ++s.serial, kind: o.kind, wrap: 'basic' }))
+      for (const o of s.orders) {
+        if ((day === 6 && o.kind === 'robot') || (day === 9 && o.kind === 'console')) continue
+        while (o.done < o.qty) {
+          s.made++
+          assert(stage(s, { id: ++s.serial, kind: o.kind, wrap: 'basic' }))
+        }
+      }
     })
     t.advance(t.s.deadline - t.s.now)
     t.advance(3500)
@@ -87,6 +109,20 @@ try {
     t.advance(t.s.deadline - t.s.now)
     if (day === 12) break
     await see('#planning', day === 11 ? 'Christmas Eve' : 'Tomorrow’s order')
+    if (day === 5 || day === 8) {
+      await see('#planning', 'At least 1 robot daily from day 6.')
+      await see('#planning', 'At least 1 console daily from day 9.')
+      await see('#plan h2', day === 5 ? 'Pickaxe' : 'Electronic toys')
+    }
+    if (day === 6 || day === 9) {
+      await see('#planning', 'Plus 1 unfinished toy')
+      await shot(red, 'late-upgrade-' + day)
+      for (const id of day === 6 ? ['pickaxe', 'mechanical'] : ['electronic']) {
+        await red.page.click('[data-node="' + id + '"]')
+        await red.page.click('[data-buy="' + id + '"]')
+        await everyone((a) => a.s.chosen[id])
+      }
+    }
     const preview = await red.page.innerText('#tomorrow')
     assert(!/NaN|undefined/.test(preview))
     await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
