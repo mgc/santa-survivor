@@ -123,7 +123,7 @@ try {
     assert.ok(!requests.includes(localVideo))
     assert.equal(
       await page.getByRole('link', { name: 'Extended gameplay on YouTube' }).getAttribute('href'),
-      'https://youtu.be/Gs3ArkmP12M',
+      'https://youtu.be/xkUV7s7YH2k',
     )
     const copy = page.getByText(
       'Work together to make the toys on the list. Miss one and you’ll face Santa.',
