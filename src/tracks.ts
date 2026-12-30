@@ -250,6 +250,7 @@ export function tracks(
     },
     prepare() {
       spray.prepare()
+      wake.prepare()
       brush.count = sweeps.count = wake.brush.count = 1
       const previous = renderer.getRenderTarget()
       try {

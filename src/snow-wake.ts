@@ -157,6 +157,11 @@ function slough(scene: T.Scene, pack: PackedSnow) {
     landed: false,
   }))
   return {
+    prepare() {
+      clods.visible = true
+      clods.count = 1
+      mist.draw(1)
+    },
     kick(
       p: Vec,
       dx: number,
@@ -326,6 +331,7 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
   }
   return {
     brush,
+    prepare: bits.prepare,
     reset,
     update(s: World, people: Elf[], now: number, dt: number) {
       const next = pack.value

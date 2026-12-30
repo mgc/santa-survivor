@@ -157,7 +157,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
   let cup: Model | undefined
   const frost = frostSteps(root)
   const bow = longbow(load)
-  const streak = bladeTrail(athlete, load)
+  const { streak, ribbon } = bladeTrail(athlete, load)
   let breath: ReturnType<typeof coldBreath> | undefined
   let lastSeat: Elf['horse'] = null
   let board: { from: T.Vector3; at: number; duration: number; side: number } | undefined
@@ -193,6 +193,7 @@ export function elf(scene: T.Scene, m: Models, index: number, style: FaceStyle =
       return revision
     },
     garments: [cap, cape],
+    ribbon,
     coat,
     get hat() {
       return hat

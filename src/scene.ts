@@ -157,25 +157,26 @@ export async function build(
       // Allocate it only after the main scene has finished compiling.
       void portraits.prepare()
       environment.prepare()
-      if (low) {
-        low.prepare()
-        trail.reset()
-        return
-      }
       trail.prepare()
-      powderFX.prepare(camera)
-      assaultFX.prepare(camera)
-      const sample = avatars[0].root
+      const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
+      const sweeping = ribbon.visible
       try {
-        // compileAsync links hidden materials too, but the first stencil draw
-        // can still stall when Santa closes in. One elf covers every seat.
-        sample.visible = true
+        // Low skips the full compile. Draw one elf with the blade trail
+        // to keep the first block and the first stride free of shader links.
+        sample.visible = ribbon.visible = true
+        if (low) {
+          low.prepare()
+          return
+        }
+        powderFX.prepare(camera)
+        assaultFX.prepare(camera)
         outlines[0](true)
         drawPixel(renderer, scene, camera)
       } finally {
         outlines[0](false)
         sample.visible = visible
+        ribbon.visible = sweeping
         powderFX.reset()
         assaultFX.reset()
         trail.reset()

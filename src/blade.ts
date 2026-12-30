@@ -34,6 +34,8 @@ export function bladeTrail(root: T.Group, load: T.Group) {
     depthWrite: false,
     side: T.DoubleSide,
   })
+  // A flat additive strip needs no ordering between its two sides.
+  mat.forceSinglePass = true
   const ribbon = new T.Mesh(geometry, mat)
   root.add(ribbon)
   ribbon.frustumCulled = false
@@ -42,12 +44,12 @@ export function bladeTrail(root: T.Group, load: T.Group) {
   let last = 0,
     samples = 0
   const sparks = contactSparks(root, load)
-  return (
+  function streak(
     kind: Melee | undefined,
     age: number,
     now: number,
     guard?: ReturnType<typeof guardPose>,
-  ) => {
+  ) {
     sparks(guard)
     if (guard) {
       kind = guard.kind
@@ -78,6 +80,7 @@ export function bladeTrail(root: T.Group, load: T.Group) {
     mat.opacity = (guard ? 0.143 : 0.51) * (1 - T.MathUtils.smoothstep(age, 12, 125))
     ribbon.visible = samples > 1
   }
+  return { streak, ribbon }
 }
 
 const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
