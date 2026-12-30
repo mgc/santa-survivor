@@ -52,6 +52,18 @@ try {
   await wait(() => Object.values(clients).every((w) => w.s.phase === 'working'))
   await page.evaluate(() => clients.b.send('input', { x: 0, z: -1 }))
   await wait(() => clients.a.s.players.b.z < 14.6)
+  // Both workers have processed real packets. A connection span per
+  // message would grow the browser's performance timeline all game.
+  assert.equal(page.workers().length, 2)
+  for (const worker of page.workers()) {
+    const spans = await worker.evaluate(
+      () =>
+        performance
+          .getEntriesByType('measure')
+          .filter((e) => e.name.includes('subduction_core::connection::manager')).length,
+    )
+    assert.equal(spans, 0)
+  }
   await page.evaluate(() => start('c', clients.a.room))
   await wait(() => clients.c.s?.players.b.z < 14.6)
   await page.evaluate(() => {
