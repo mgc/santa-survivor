@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises'
 import { browserGame } from './browser-game.mjs'
 // Built game, two real seats and their audio destinations. A test-only clock
 // skips quiet minutes and provides encounters. Attacks, misses, detonation,
@@ -26,9 +27,20 @@ import {
 import { combo } from './krampus.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { stage } from '../src/game/orders.ts'
+import { quarryBarrels } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
-const d = await driver(game, { audio: true })
+const sounds = new Set()
+const d = await driver(game, {
+  audio: true,
+  prepareContext(context, seat) {
+    if (seat !== 0) return
+    context.on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.startsWith('/sound/')) sounds.add(path.slice('/sound/'.length))
+    })
+  },
+})
 const crew = d.crew
 const events = (a) => a.page.evaluate(() => window.readCues())
 const track = (a, n) => a.page.evaluate((name) => window.mixer(name), n)
@@ -73,10 +85,12 @@ try {
     events: [],
   }
   await ready(crew)
+  // The quarry moves with the seed, including after a replay.
+  const atQuarry = (barrel) => quarryBarrels.some((pos) => dist(barrel, pos) < 0.01)
   const freshBarrels = () => {
     for (const a of crew) {
       assert.equal(a.s.barrels.length, 4)
-      assert.equal(a.s.barrels.filter((b) => b.z < -70).length, 2)
+      assert.equal(a.s.barrels.filter(atQuarry).length, 2)
       assert.equal(a.s.barrels.filter((b) => b.z > 0).length, 2)
       assert(a.s.barrels.every((b) => !b.explodeAt && !b.carrier))
     }
@@ -88,22 +102,23 @@ try {
   await hear('gust')
   await sleep(700)
   const count = async (a) => (await events(a)).map((e) => e.name)
+  // The voice ducking gain sits between the music bus and the master.
   const levels = async () => Promise.all(crew.map((a) => track(a, 'daybreak')))
   const before = await levels()
   await key(blue, 'k')
   await sleep(400)
   const solo = await levels()
-  assert(solo[1][1] < 0.001 && solo[1][2] > 0.8)
+  assert(solo[1][1] < 0.001 && solo[1].at(-1) > 0.8)
   assert(solo[0][1] === 1 && before[1][1] === 1)
   await key(blue, 'k')
   await key(blue, 'n')
   await sleep(350)
   const muted = await levels()
-  assert(muted[1][1] > 0.99 && muted[1][2] < 0.001)
+  assert(muted[1][1] > 0.99 && muted[1].at(-1) < 0.001)
   await key(blue, 'n')
   await sleep(230)
   const restored = await levels()
-  assert(restored.every((l) => l[2] > 0.84 && l[1] > 0.99))
+  assert(restored.every((l) => l.at(-1) > 0.84 && l[1] > 0.99))
   report.gains = { before, solo, muted, restored }
   await shot(red, 'morning')
   await go(red, -1.4, 7.15)
@@ -117,7 +132,7 @@ try {
   assert((await track(red, 'forest'))[0] > 0.02)
   await position(t, [
     [11, -69, 0],
-    [9, -68, 0],
+    [9.6, -68, 0],
   ])
   await shot(red, 'forest')
   await sleep(4100)
@@ -209,7 +224,7 @@ try {
 
   // An animal hits the barrel and lights the first fuse. Red escapes, the
   // wolf is caught by its own trap. Blue watches from outside the ring.
-  const ridge = red.s.barrels.filter((b) => b.z < -70)
+  const ridge = red.s.barrels.filter(atQuarry)
   const barrel = red.s.barrels.find((b) => b.x < 0 && b.z > 0)
   await position(t, [
     [-17.84, 4, -Math.PI / 2],
@@ -480,6 +495,18 @@ try {
   }
   await replay(d, report)
   freshBarrels()
+  // Cover the two remaining conditional downloads, then compare the
+  // actual requests against the files shipped with the game.
+  t.change((s) => {
+    s.weather = 'snow'
+    s.day = s.days
+    s.orders = [{ day: s.days, kind: 'train', qty: 7, done: 7 }]
+  })
+  await until(() => sounds.has('flake.wav'))
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(crew, 'tally')
+  await until(() => sounds.has('surf.wav'))
+  assert.deepEqual([...sounds].sort(), (await readdir('public/sound')).sort())
   assert.deepEqual(d.errors, [])
   report.network = d.network()
   await save('feedback', report)

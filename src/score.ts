@@ -74,6 +74,9 @@ export function scoreAt(s: World, now: number): Passage | undefined {
 
 // Keep the next entrance warm without decoding an entire soundtrack.
 export function upcoming(s: World): Cue | undefined {
+  // Practice reuses working and siege for individual opponents. A drill
+  // returns to kit selection and never advances to a tally or victory.
+  if (s.drill) return
   switch (s.phase) {
     case 'waiting':
     case 'snowflake':

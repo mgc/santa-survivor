@@ -105,11 +105,29 @@ On 1,044,247 unique vertices the change to packed normals gave a mean angular er
 
 The seven landscape textures went from 1,810,296 to 1,474,414 bytes. Two procedural 512 × 512 fields held most of the noise. Quantizing paint to steps of five and relief to steps of three saves **335,882 bytes** while retaining separate channels, slopes, tile edges and the original dimensions. The largest mean absolute channel difference across 16 fixed views was 0.148 on a 0–255 scale. The two UI images cost 567,310 bytes. The loading letter is requested immediately. The 309,674-byte shift ribbon starts at low priority after the model and terrain requests finish. The desktop yard never requested the mobile trailer.
 
-With sound and music on, a local first preview went from 75 audio requests (13,152,132 bytes) to 23 (6,398,882 bytes), including opening cues. Gameplay effects start on a ready vote or a direct join. Surf waits for a winning final tally or vacation. Muted sessions skip new audio downloads. These transfers begin around the end of the bar, so their savings are separate from the startup time.
+## Audio
+
+The original build on main requested **75 clips and 13,152,132 bytes** at the first local preview with sound and music on. The first pass moved later effects out of the lobby. A follow-up compared that build with the current loader. Audio requests began around 92% in the local traces. The table counts response bytes separately from the bar timings above.
+
+| Point reached | Requests before → after follow-up | Audio bytes before → after follow-up |
+| --- | ---: | ---: |
+| Campaign lobby | 23 → 21 | 6,398,882 → 5,765,202 |
+| First shift, cumulative | 74 → 73 | 12,734,492 → 12,159,412 |
+| Practice menu | 74 → 54 | 13,654,525 → 8,282,208 |
+| Lobby with music off | 21 → 19 | 4,956,311 → 4,322,631 |
+| Muted through first shift | 0 → 0 | 0 → 0 |
+
+The [loader](../src/audio.ts) keeps the opening cues available even if the last ready vote starts a shift immediately. Ice breaking waits for play. The snow rustle waits for a snow or storm forecast. Surf waits for a successful final tally or vacation. Practice skips the mill, recorder, cabin, travel gear and other campaign effects. It also skips the Slumber and victory music previews. The current fight still gets its score.
+
+The old turret export `shot.wav` occupied **72,040 bytes** in the build. Its playback and loading code had already gone in `fbea7a7`, so removing the export saves zero startup bytes. The turret now layers parts of `shotgun.wav`, `boom.wav` and `powder.mp3`. The source recording remains in the art directory.
+
+I compared the shipped files, checked the playback paths and recorded requests, decoding and Web Audio source starts separately. **All 79 remaining files** (16,722,205 bytes) decoded across the campaign, Practice and both endings. All 79 also started in browser scenarios covering the workshop, cabin, shared loads, timber, weather, wildlife, weapons and replays. The rare-event checks staged combat events and advanced the weather and day clocks. A source start establishes a reachable playback path. It cannot establish how often a player hears it. The [two-player test](../tests/feedback.mjs) compares actual requests with the shipped sound directory and checks knockdown voices across valley changes.
+
+Playback buffers are a separate cost. Summing decoded frames × channels × four bytes per sample gave **51.92 MB** in the lobby, including 27.80 MB for the two outdoor loops. Practice dropped from 84.50 to 58.89 MB. These are decoded sample sizes at the measured points, excluding browser overhead. The score cache holds at most two passages and sometimes re-decodes a previous cue. The volume and quality of the recordings are unchanged.
 
 ## Later scenes
 
-Three seconds after the first completed draw, the game starts a low-priority cabin download, then the shore. Together these cost **1,182,772 bytes** on this build, outside the bar. The game holds each response as a blob until a view requests it. The host can apply HTTP compression, but the game defers its own inflation, GLTF parsing, Meshopt decoding, Low simplification, scene construction and shader work.
+In a campaign, three seconds after the first completed draw, the game starts a low-priority cabin download, then the shore. Practice skips both. Together these cost **1,182,772 bytes** on this build, outside the bar. The game holds each response as a blob until a view requests it. The host can apply HTTP compression, but the game defers its own inflation, GLTF parsing, Meshopt decoding, Low simplification, scene construction and shader work.
 
 A confirmed indoor crossing starts the cabin decode under the door fade. An eligible nonfinal tally requests the same pack and spreads the first draws of the loft shaders across the tally. A winning final tally requests the shore and starts the existing staged beach preparation. Direct joins also request their view. Demand can start before the timer or reuse a download in progress. The shared registry retains downloads and decoded meshes across valley changes. Failed loads retry after five seconds while needed. A 30-second timeout bounds individual optional transfers on browsers with `AbortSignal.timeout`.
 
@@ -128,6 +146,8 @@ STARTUP_RUNS=5 STARTUP_MBPS=25 EVIDENCE_DIR=.work/network pnpm profile:startup .
 STARTUP_RUNS=5 GRAPHICS_LOW=1 EVIDENCE_DIR=.work/low pnpm profile:startup .work/before dist-game
 GPU_MODE=cpu EVIDENCE_DIR=.work/software pnpm profile:startup .work/before dist-game
 STARTUP_RUNS=5 PRACTICE=1 EVIDENCE_DIR=.work/practice pnpm profile:startup .work/before dist-game
+pnpm test:feedback
+pnpm test:practice
 pnpm test:deferred-views
 GRAPHICS_LOW=1 pnpm test:deferred-views
 RATE=2 PROGRAMS=1 EVIDENCE_DIR=.work/vacation pnpm profile:results vacation

@@ -6,7 +6,13 @@ import { craftedWeapons } from '../src/game/items.ts'
 import { shotgun } from '../src/game/shotgun.ts'
 
 const game = await browserGame({ practice: true, mapSeed: 45 })
-const d = await driver(game, { audio: true })
+const requests = new Set()
+const d = await driver(game, {
+  audio: true,
+  prepareContext(context) {
+    context.on('request', (request) => requests.add(new URL(request.url()).pathname))
+  },
+})
 try {
   const red = await d.open(game.url, 0)
   const page = red.page
@@ -313,6 +319,17 @@ try {
     )
     if (width === 640) await shot(red, 'small-menu')
   }
+  assert(requests.has('/sound/shotgun.wav'))
+  for (const name of [
+    '/sound/clockwork.wav',
+    '/sound/mill.wav',
+    '/sound/recorder.mp3',
+    '/sound/dreams.mp3',
+    '/sound/victory.mp3',
+    '/models/cabin.glb.gz',
+    '/models/shore.glb.gz',
+  ])
+    assert(!requests.has(name), name)
   assert.deepEqual(d.errors, [])
 } catch (e) {
   console.error(e)

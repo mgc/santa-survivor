@@ -1296,7 +1296,10 @@ function frame(time: number) {
     el('#loading').hidden = true
     // Give the first room snapshot, controls and lobby audio a head start.
     // Fetch later views one at a time, at low priority, after first paint.
-    setTimeout(() => void art.models.prefetchViews(), 3000)
+    setTimeout(() => {
+      // An invite may have revealed a Practice room after the preview.
+      if (!state?.drill) void art.models.prefetchViews()
+    }, 3000)
     if (preview) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 160)
   }
   if (!preview && !whiteout.hidden) whiteout.hidden = true

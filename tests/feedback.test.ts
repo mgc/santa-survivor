@@ -20,6 +20,19 @@ test('The waiting room loops the quiet winter theme and keeps the morning cue re
   assert.equal(upcoming(s), 'daybreak')
 })
 
+test('Practice plays the current fight without queuing Slumber or the victory fanfare', () => {
+  const s = newWorld()
+  s.drill = 'live'
+  s.phase = 'working'
+  s.dusk = true
+  s.deadline = 49_000
+  assert.equal(scoreAt(s, 0)?.name, 'blue-hour')
+  assert.equal(upcoming(s), undefined)
+  s.phase = 'siege'
+  assert.equal(scoreAt(s, 0)?.name, 'last-stand')
+  assert.equal(upcoming(s), undefined)
+})
+
 test('Music follows the room timeline and leaves most of the working day quiet', () => {
   const t = new Trial()
   const day = t.s

@@ -115,13 +115,20 @@ for (const first of ['porch', 'dream', 'prefetched', 'retry']) {
       console.log(name, 'rendered after the delayed download')
     }
     await until(() => sounds.has('step.wav'))
-    const gameplay = ['mill.wav', 'recorder-squeak.mp3', 'cabin-bell.mp3']
+    const gameplay = ['ice-break.wav', 'mill.wav', 'recorder-squeak.mp3', 'cabin-bell.mp3']
     for (const name of gameplay) assert(!sounds.has(name), name)
     assert(!sounds.has('surf.wav'))
     await page.click('#ready')
     await page.click('#solo-continue')
     await phase([seat], 'working')
     await until(() => gameplay.every((name) => sounds.has(name)))
+    assert(!sounds.has('flake.wav'))
+    if (first === 'prefetched') {
+      room.change((s) => {
+        s.weather = 'snow'
+      })
+      await until(() => sounds.has('flake.wav'))
+    }
     if (porch) {
       room.pose(0, doorstep.x, doorstep.z)
       await until(() => !indoors(seat.p))

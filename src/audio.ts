@@ -7,101 +7,72 @@ import type { World } from './game/world.ts'
 import { needsSeek, scoreAt, upcoming, type Cue } from './score.ts'
 
 export const screams = ['elf-wilhelm', 'elf-wail', 'elf-whoop', 'elf-yell'] as const
-const names = [
-  'step',
-  'door',
-  'floor',
-  'slap',
-  'clack',
-  'mill',
-  'clockwork',
-  'flywheel',
-  'wallop',
-  'horse-crash',
-  'chime',
-  'bell',
-  'bow',
-  'arrow-hit',
-  'blade',
-  'axe-swing',
-  'boom',
-  'chop',
-  'timber-split',
-  'timber-strain',
-  'timber-rush',
-  'timber-crash',
-  'timber-snow',
-  'strike',
-  'surf',
-  'growl',
-  'wrap',
-  'paper',
-  'wisp',
-  'ominous',
-  'shotgun',
-  'rack',
-  'sled',
-  'ski-pole',
-  'ski-glide',
-  'ice-creak',
-  'ice-break',
-  'snarl',
-  'caw',
-  'caw-rough',
-  'wings',
-  'wolf-bite',
-  'bear-bite',
-  'wolf-fall',
-  'wolf-whine',
-  'elf-cry',
-  'elf-haul',
-  ...screams,
-  'wick',
-  'glitter',
-  'flake',
-  'stomp',
-  'cowbells',
-  'pitch',
-  'cinder',
-] as const
-const compressed = [
-  ...carols,
-  'recorder-squeak',
-  'cabin-bell',
-  'forest',
-  'gust',
-  'powder',
-  'howl',
-  'december',
-  'chorus',
-  'birds',
-  'raven',
-  'snowfall',
-  'snowdrift',
-] as const
-type Clip = (typeof names)[number] | (typeof compressed)[number]
-// The waiting room has footsteps, ice slides, slaps, knockouts and
-// weather. Keep the opening bells and howl ready for an immediate start.
-const lobbyClips = new Set<Clip>([
-  'forest',
-  'gust',
-  'birds',
-  'raven',
-  'snowfall',
-  'snowdrift',
-  'flake',
-  'step',
-  'slap',
-  'wallop',
-  'sled',
-  'ice-creak',
-  'ice-break',
-  'wings',
-  'chime',
-  'cowbells',
-  'howl',
-  ...screams,
-])
+// One loading group per effect. Keep the opening bells and howl ready
+// in the lobby, even when the last vote starts a shift immediately.
+const groups = {
+  lobby: {
+    mp3: ['forest', 'gust', 'birds', 'raven', 'snowfall', 'snowdrift', 'howl'],
+    wav: ['step', 'slap', 'wallop', 'sled', 'ice-creak', 'wings', 'chime', 'cowbells', ...screams],
+  },
+  // Combat drills also use outdoor sounds, including ice and timber.
+  play: {
+    mp3: ['powder', 'december'],
+    wav: [
+      'clack',
+      'bow',
+      'arrow-hit',
+      'blade',
+      'axe-swing',
+      'boom',
+      'chop',
+      'timber-split',
+      'timber-strain',
+      'timber-rush',
+      'timber-crash',
+      'timber-snow',
+      'strike',
+      'growl',
+      'wrap',
+      'wisp',
+      'ominous',
+      'shotgun',
+      'rack',
+      'ice-break',
+      'snarl',
+      'caw',
+      'caw-rough',
+      'wolf-bite',
+      'bear-bite',
+      'wolf-fall',
+      'wolf-whine',
+      'elf-cry',
+      'glitter',
+      'stomp',
+      'pitch',
+      'cinder',
+    ],
+  },
+  // Toy making, the cabin and travel gear only appear in campaigns.
+  campaign: {
+    mp3: [...carols, 'recorder-squeak', 'cabin-bell', 'chorus'],
+    wav: [
+      'door',
+      'floor',
+      'mill',
+      'clockwork',
+      'flywheel',
+      'horse-crash',
+      'bell',
+      'paper',
+      'ski-pole',
+      'ski-glide',
+      'elf-haul',
+      'wick',
+    ],
+  },
+} as const
+type Group = (typeof groups)[keyof typeof groups]
+type Clip = Group['wav' | 'mp3'][number] | 'surf' | 'flake'
 type Lane = { vol: GainNode; source: AudioBufferSourceNode; gain: number; pitch: number }
 
 // step.wav contains eight equal-length snow contacts, each with 16 ms of lead-in.
@@ -239,13 +210,19 @@ export function audio() {
       .finally(() => pending.delete(name))
   }
   let triedAutoplay = false
-  let requestedLobby = false
-  let requestedPlay = false
+  const requested = new Set<Group>()
   let requestedSurf = false
+  let requestedFlake = false
   function loadClip(name: Clip, extension: string) {
     void read(name, extension)
       .then((clip) => cache.set(name, clip))
       .catch(() => console.warn('Unable to load effect', name))
+  }
+  function loadGroup(group: Group) {
+    if (requested.has(group)) return
+    requested.add(group)
+    for (const name of group.mp3) loadClip(name, 'mp3')
+    for (const name of group.wav) loadClip(name, 'wav')
   }
   function prepare() {
     if (!ctx && window.AudioContext && window.OfflineAudioContext) {
@@ -369,7 +346,16 @@ export function audio() {
   // Reuse one lane per sound. The two parts of the mill turn at
   // different rates so a long queue never repeats as one short loop.
   function ambience(
-    name: 'forest' | 'gust' | 'surf' | 'sled' | 'ski-glide' | 'clockwork' | 'flywheel' | 'paper' | Carol,
+    name:
+      | 'forest'
+      | 'gust'
+      | 'surf'
+      | 'sled'
+      | 'ski-glide'
+      | 'clockwork'
+      | 'flywheel'
+      | 'paper'
+      | Carol,
     gain: number,
     pitch = 1,
     direction?: SoundPoint,
@@ -478,27 +464,34 @@ export function audio() {
     }
     if (!ctx) return
     const cue = scoreAt(s, now)
-    // The lobby can be open long before anybody starts a shift. Fetch
-    // the rest on a ready vote or a direct join, once across replays.
-    const play =
-      !requestedPlay && (s.phase !== 'waiting' || Object.values(s.players).some((p) => p.ready))
-    if (!silent && (!requestedLobby || play)) {
-      const needed = (name: Clip) => (lobbyClips.has(name) ? !requestedLobby : play)
-      prefetch(cue?.name)
-      for (const name of compressed) if (needed(name)) loadClip(name, 'mp3')
-      prefetch(upcoming(s))
-      for (const name of names) if (name !== 'surf' && needed(name)) loadClip(name, 'wav')
-      requestedLobby = true
-      requestedPlay ||= play
-    }
-    if (
-      !silent &&
-      !requestedSurf &&
-      (s.phase === 'vacation' ||
-        (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0))
-    ) {
-      requestedSurf = true
-      loadClip('surf', 'wav')
+    if (!silent) {
+      if (!requested.has(groups.lobby)) {
+        prefetch(cue?.name)
+        prefetch(upcoming(s))
+        loadGroup(groups.lobby)
+      }
+      // A ready vote can arrive before the last player finishes loading.
+      // A direct join needs the same sounds without waiting for a vote.
+      if (
+        !requested.has(s.drill ? groups.play : groups.campaign) &&
+        (s.phase !== 'waiting' || Object.values(s.players).some((p) => p.ready))
+      ) {
+        loadGroup(groups.play)
+        if (!s.drill) loadGroup(groups.campaign)
+      }
+      // The forecast precedes the first possible snow rustle by at least 8 s.
+      if (!requestedFlake && (s.weather === 'storm' || s.weather === 'snow')) {
+        requestedFlake = true
+        loadClip('flake', 'wav')
+      }
+      if (
+        !requestedSurf &&
+        (s.phase === 'vacation' ||
+          (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0))
+      ) {
+        requestedSurf = true
+        loadClip('surf', 'wav')
+      }
     }
     if (ctx.state !== 'running') return
     const time = ctx.currentTime

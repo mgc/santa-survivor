@@ -213,6 +213,8 @@ test('graphics archives match their releases and current assets include the docu
   assert.deepEqual(new Set(winter.keys()), new Set([...historical.keys(), 'public/bark.webp']))
   // Both archives predate the switch to a per-valley horizon grid.
   assert(winter.delete('public/horizon.webp'))
+  // The turret now layers the shotgun, boom and powder recordings.
+  assert(winter.delete('public/sound/shot.wav'))
   // Keep the original release hashes intact. The later kitchen, Slumber,
   // recorder and ski changes added files. All model packs now use byte
   // normals, and two procedural maps have fewer levels per channel.

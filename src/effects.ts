@@ -28,6 +28,8 @@ import { tune } from './game/rules.ts'
 // A valley can change while the tab stays open. Keep one audio context and
 // one set of sound controls, independent of the scene's particles and cues.
 let mixer: ReturnType<typeof audio> | undefined
+// Keep the knockdown voices in rotation across days and new valleys on replay.
+let nextScream = 0
 export function effects(s: T.Scene, models: Models) {
   const sounds = (mixer ??= audio())
   const instruments = new Set<number>()
@@ -86,8 +88,6 @@ export function effects(s: T.Scene, models: Models) {
   const nextBreath = new Map<number, number>()
   // Isolated effort breaths in elf-haul.wav, with a little lead-in.
   const breaths = [0, 0.77, 1.43, 2.06, 2.56, 3.17, 3.88, 4.53, 5.15, 5.67, 6.21, 6.84, 7.35]
-  // Keep the rotation across days, even if the same elf falls every time.
-  let nextScream = 0
   let nextCreak = 0,
     nextWarning = 0,
     nextRustle = 0
