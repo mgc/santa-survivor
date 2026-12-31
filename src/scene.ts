@@ -138,6 +138,8 @@ export async function build(
   // The hidden loading draw also warms the shared rigid coat shader.
   trophy(m, m.warmup, 'wolfHead')
   trophy(m, m.warmup, 'wolfHat')
+  // Placing a kit can pull the camera back far enough to reveal a barrel.
+  m.make('Powder', m.warmup)
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)
   const enemies = visitor(scene, m, hand, patrol, fx.turrets)
@@ -200,6 +202,7 @@ export async function build(
   }
   renderer.domElement.addEventListener('webglcontextlost', contextLost)
   let requested = false
+  let pendingLowWarmup = false
   async function setLow(value: boolean) {
     requested = value
     if (value === m.low) return
@@ -215,6 +218,16 @@ export async function build(
     if (!value) {
       low!.dispose()
       low = undefined
+    } else if (pendingLowWarmup) {
+      // A live switch uses a different render target and no shadows.
+      // Warm the hidden gear on that target before the first craft.
+      m.warmup.visible = true
+      try {
+        low!.prepare()
+        pendingLowWarmup = false
+      } finally {
+        m.warmup.visible = false
+      }
     }
   }
   function render(world: T.Scene, eye: T.Camera) {
@@ -280,6 +293,7 @@ export async function build(
       portraits.prepare()
       environment.prepare()
       trail.prepare()
+      pendingLowWarmup = !low
       const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
       const sweeping = ribbon.visible
