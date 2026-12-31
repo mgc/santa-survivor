@@ -145,6 +145,18 @@ async function campaign() {
     await until(() => red.p.y > 0)
     assert.equal(red.s.phase, 'waiting')
     await until(() => !red.p.y && !red.p.vz && !red.p.vx)
+    t.change((s, [p]) => {
+      p.hp = 0
+      p.hitAt = s.now
+    })
+    await text('#decision', 'Hold X for snow angels')
+    await sample({ buttons: [2] })
+    await until(() => red.p.activity?.kind === 'angel')
+    const first = red.p.activity.at
+    await until(() => red.p.activity.at > first)
+    await sample()
+    await until(() => !red.input.useHeld)
+    console.log('✓ Holding X repeats the snow angel in the lobby.')
     await tap(3)
     await page.waitForSelector('#solo-continue[data-pad-focus]')
     await tap(0)

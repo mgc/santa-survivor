@@ -252,13 +252,17 @@ async function combat(d, report, t) {
   assert.equal(b.p.hp, 0)
   await face(b, a.p)
   const origin = b.p
-  await b.page.locator('#warning').filter({ hasText: 'E for a snow angel' }).waitFor()
-  await key(b, 'e')
+  await b.page.locator('#warning').filter({ hasText: 'Hold E for snow angels' }).waitFor()
+  await b.page.keyboard.down('e')
   await same(d, (q) => q.s.players[b.id].activity?.kind === 'angel', 'snow angel')
   const angel = b.p.activity
   await until(() => b.s.now >= angel.at + angelDuration / 2)
   await shots(d.crew, 'snow-angel')
-  await until(() => b.s.now >= angel.at + angelDuration)
+  await same(d, (q) => q.s.players[b.id].activity?.at > angel.at, 'another sweep without tapping')
+  const repeated = b.p.activity.at
+  await b.page.keyboard.up('e')
+  await until(() => b.s.now >= repeated + angelDuration)
+  assert.equal(b.p.activity.at, repeated)
   assert(dist(b.p, origin) < 0.05)
   await keys(b, 'w')
   await sleep(873)

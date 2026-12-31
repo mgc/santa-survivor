@@ -10,6 +10,17 @@ import { live, type World } from './world.ts'
 // Only the starting pose travels with the other short-lived activity cues.
 export const angelDuration = 2_000
 export const angelLinger = 2_000
+// Keep the opening and closing rolls outside the repeating arm and leg stroke.
+const roll = 400
+export const angelStroke = angelDuration - 2 * roll
+
+export function continueSnowAngel(p: Elf, s: World) {
+  const a = snowAngel(p, s.now)
+  if (!a || s.now - a.at < angelDuration - roll || !canMakeSnowAngel(p, s)) return
+  // At both ends of this interval the elf is flat on their back with
+  // arms and legs tucked in. Keep the anchor and send only a new pose.
+  p.activity = { ...a, at: a.at + angelStroke }
+}
 
 export function snowAngel(p: Partial<Elf>, now: number, linger = 0) {
   const a = p.activity

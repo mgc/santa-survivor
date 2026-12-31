@@ -978,6 +978,10 @@ function pollController(s: World, dt: number, time: number) {
   }
   padConnected = !!pad
   if (!pad || time < readyAt) return
+  if (pad.released.includes('X') && padUse) {
+    padUse = false
+    send()
+  }
   const dialog = openDialog()
   if (dialog) {
     if (dialog !== horseNaming && pad.pressed.includes('B')) dialog.close()
@@ -1009,7 +1013,10 @@ function pollController(s: World, dt: number, time: number) {
     if ((moving || slap || angel) && playInSnow()) padMenu.clear()
     if (prediction.local.roaming) {
       padMove = pad.move
-      if (angel) press({ key: 'e' })
+      if (angel) {
+        padUse = true
+        press({ key: 'e' })
+      }
       if (slap) press({ key: 'f' })
       if (pad.pressed.includes('Y')) el('#ready').click()
       if (!padMenu.active(main) && !pad.pressed.some((b) => ['←', '↑', '↓', '→'].includes(b))) {
@@ -1035,10 +1042,6 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
   else if (padMove.y < 0) coast = canCoast(s, prediction.local)
   padMove = pad.move
   if (pad.look.x || pad.look.y) look(pad.look.x * 3.6 * dt, pad.look.y * 2.2 * dt)
-  if (pad.released.includes('X') && padUse) {
-    padUse = false
-    send()
-  }
   for (const button of pad.pressed) {
     if (
       (button === '←' || button === '→') &&

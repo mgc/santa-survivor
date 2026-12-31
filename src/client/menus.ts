@@ -610,7 +610,7 @@ function controls(s: World) {
     '</span></div>'
   const interact = row(
     'E',
-    'Interact. Hold to revive or free a friend. Tap when downed to make a snow angel.',
+    'Interact. Hold to revive or free a friend. When downed, tap for one snow angel or hold to keep sweeping.',
   )
   const settings =
     '<button data-sound>' +

@@ -62,7 +62,7 @@ import { rulesFor } from './tuning.ts'
 import { isDifficulty, type Difficulty } from './difficulty.ts'
 import { walk } from './movement.ts'
 import { Impacts } from './impacts.ts'
-import { canMakeSnowAngel, snowAngel } from './snow-angel.ts'
+import { canMakeSnowAngel, continueSnowAngel, snowAngel } from './snow-angel.ts'
 import { weapons } from './items.ts'
 import {
   continueFromLobby,
@@ -701,6 +701,7 @@ export class Shift {
     if (m.angle !== undefined) this.s.players[id].angle = clamp(m.angle, minAngle, maxAngle)
     u.yaw = m.yaw
     u.coast = m.coast === true
+    u.useHeld = m.useHeld === true
     u.x = clamp(m.x, -1, 1)
     u.z = clamp(m.z, -1, 1)
   }
@@ -981,7 +982,9 @@ export class Shift {
       if (now - u.at > tune.inputTimeout) {
         u.x = u.z = 0
         u.coast = false
+        u.useHeld = false
       }
+      if (!p.hp && u.useHeld) continueSnowAngel(p, s)
       const wasUp = !p.slip
       const { x, z } = p
       const rebound = walk(p, u, 1 / tune.hz, players, s, now, this.paths)

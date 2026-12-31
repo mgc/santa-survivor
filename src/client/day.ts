@@ -1308,7 +1308,7 @@ export function dayView(
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
-    else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · E for a snow angel')
+    else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · Hold E for snow angels')
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (!alert && s.dusk && s.phase === 'working') {
       const count = s.gateWolves

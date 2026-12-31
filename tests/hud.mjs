@@ -305,7 +305,7 @@ try {
   await text('#modal', 'Roll to dodge')
   await text('#modal', 'Sleds gain speed in fresh snow')
   await text('#modal', 'Interact. Hold to revive or free a friend.')
-  await text('#modal', 'Tap when downed to make a snow angel.')
+  await text('#modal', 'When downed, tap for one snow angel or hold to keep sweeping.')
   await text('#modal', 'Clear the square at the bell')
   await text('#modal', 'If everyone falls, the game ends')
   await text('[data-close] kbd', 'X')

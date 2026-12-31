@@ -213,7 +213,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
       !p.hp
         ? keyHint(
             canMakeSnowAngel(p, s)
-              ? 'WASD to crawl · E for a snow angel'
+              ? 'WASD to crawl · Hold E for snow angels'
               : 'WASD to crawl · Full health at the start',
           )
         : !p.roaming

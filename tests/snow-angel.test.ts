@@ -6,7 +6,13 @@ import { hurt, knockDown } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { icePatches } from '../src/game/ice.ts'
 import { walk } from '../src/game/movement.ts'
-import { angelDuration, angelLinger, canMakeSnowAngel, snowAngel } from '../src/game/snow-angel.ts'
+import {
+  angelDuration,
+  angelLinger,
+  angelStroke,
+  canMakeSnowAngel,
+  snowAngel,
+} from '../src/game/snow-angel.ts'
 import { bridge, deck, pond } from '../src/game/terrain.ts'
 import { angelArc, angelPose } from '../src/stride.ts'
 import { replica } from './replica.ts'
@@ -46,6 +52,67 @@ test('One tap anchors a downed elf through the sweep, then held movement resumes
   assert(p.x > snow.x && !p.hp)
   t.ok('b', 'e')
   assert.equal(snowAngel(p, t.s.now)?.x, p.x)
+})
+
+test('a held angel keeps sweeping in place, then finishes the current stroke on release', () => {
+  const t = new Trial()
+  const p = t.by('b', snow, 0, 0)
+  hurt(t.s, p, p.hp)
+  t.send('b', 'e')
+  const first = t.s.now
+  const doc = replica(t.game)
+  const input = (useHeld: boolean) =>
+    t.game.input('b', { x: 1, z: 0, yaw: 1, seq: ++t.sequence, round: t.s.round, useHeld }, t.s.now)
+  // Four successive peaks, with a single entry roll and no crawl between them.
+  for (let i = 0; i < 4; i++) {
+    const peak = first + i * angelStroke + angelDuration / 2
+    while (t.s.now < peak) {
+      input(true)
+      t.step()
+      const a = snowAngel(p, t.s.now)!
+      assert.equal(dist(p, snow), 0)
+      if (t.s.now - first >= 400) assert.equal(angelPose(t.s.now - a.at).back, 1)
+    }
+    assert.equal(p.activity?.at, first + i * angelStroke)
+    assert.equal(angelPose(t.s.now - p.activity!.at).arm, angelArc.high)
+  }
+  doc.sync()
+  assert.equal(doc.commits, 0)
+  const last = p.activity
+  for (let i = 0; i < 40; i++) {
+    input(false)
+    t.step()
+  }
+  assert.equal(p.activity, last)
+  assert(!snowAngel(p, t.s.now))
+  assert(p.x > snow.x)
+})
+
+test('stale input, revival and an unrelated held interaction cannot restart an angel', () => {
+  const t = new Trial()
+  const p = t.by('b', snow, 0, 0)
+  hurt(t.s, p, p.hp)
+  const hold = () =>
+    t.game.input('b', { x: 0, z: 0, yaw: 1, seq: ++t.sequence, round: t.s.round, useHeld: true }, t.s.now)
+  hold()
+  t.step()
+  assert(!snowAngel(p, t.s.now))
+  t.send('b', 'e')
+  const tap = p.activity
+  hold()
+  t.step(66)
+  assert.equal(p.activity, tap)
+  assert(!snowAngel(p, t.s.now))
+  t.send('b', 'e')
+  t.advance(1450)
+  hold()
+  p.hp = 50
+  p.healAt = t.s.now
+  t.step(6)
+  hurt(t.s, p, p.hp)
+  hold()
+  t.step()
+  assert(!snowAngel(p, t.s.now))
 })
 
 test('A friend can revive the elf in the middle of the sweep', () => {
