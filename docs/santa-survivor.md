@@ -268,7 +268,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 | Pinecones | Shoot one down with a bow or shotgun, or pick by hand. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Stack three elves to reach the upper branch at Timber Run and the two branches above Wisp Fen. |
 | Wisps | At dusk, follow the drifting blue lights onto the ice in Wisp Fen. Carry them home or save them for a later console. |
 
-**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Snowshoes halve both chances. A partner can hold **E** nearby to pull you out.
+**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Skis and snowshoes halve both chances. A partner can hold **E** nearby to pull you out.
 
 Hold left mouse or **C** to keep chopping or mining the same target. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 

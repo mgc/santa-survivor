@@ -369,11 +369,11 @@ test('a crew on thin ice opens just one hole and can recover the load', () => {
   assert.ok(dist(c.motion, c.parked) > 1)
 })
 
-test('snowshoes protect carriers on solid ice and reduce the risk on thin ice', () => {
-  for (const start of [rim, fen]) {
+test('snowshoes grip solid ice, and either pair helps carriers on thin ice', () => {
+  for (const [start, kind] of [[rim, 'shoes'], [fen, 'shoes'], [fen, 'skis']] as const) {
     const { s, c, p, walk, lift } = scene(2, start)
     s.owned.push('walk')
-    for (const elf of p) elf.footwear = { kind: 'shoes', id: ++s.serial }
+    for (const elf of p) elf.footwear = { kind, id: ++s.serial }
     lift()
     walk(1, null)
     for (const pull of Object.values(c.motion.pulls)) pull.iceSeed = iceSeeds.careful

@@ -48,7 +48,7 @@ Each carrier counts the distance their handle travels while their boots are on i
 
 On intact thin ice, each carrier has a 5% chance of breaking through per stride at up to 2 m/s, or 20% above that speed. A break brings the whole crew down and one elf needs a rescue.
 
-Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snowshoes** prevent slips on solid ice and halve the risk of breaking thin ice. Only the wearer gets this protection. Both snowshoes and skis add 30% of base speed on snow, averaged across carriers. The 20% from **Walk faster** also applies on ice.
+Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snowshoes** prevent slips on solid ice. **Skis and snowshoes** halve the risk of breaking thin ice. Only the wearer gets this protection. Both snowshoes and skis add 30% of base speed on snow, averaged across carriers. The 20% from **Walk faster** also applies on ice.
 
 ## Firing
 

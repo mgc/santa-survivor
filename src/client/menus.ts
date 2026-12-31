@@ -721,7 +721,7 @@ function controls(s: World) {
     shiftLength(s) +
     '. With ' +
     duskTime(s) +
-    ' left, wisps appear at Wisp Fen. Thin ice can break on each step (20% running, 5% walking slowly). Craft footwear at the Workbench and pick it up to wear it. Snowshoes halve both risks. Follow tracks to cross drifts. Skis glide downhill. Pull back to brake. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
+    ' left, wisps appear at Wisp Fen. Thin ice can break on each step (20% running, 5% walking slowly). Craft footwear at the Workbench and pick it up to wear it. Skis and snowshoes halve both risks. Follow tracks to cross drifts. Skis glide downhill. Pull back to brake. Sleds gain speed in fresh snow. Clear the square at the bell. If everyone falls, the game ends.</p></section>'
   )
 }
 
