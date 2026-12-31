@@ -72,7 +72,9 @@ for (const name of process.argv.slice(2)) {
       encoder: MeshoptEncoder,
       level: 'medium',
       quantizePosition: 15,
-      quantizeNormal: 10,
+      // Eight bits fit in a byte per component. The loader renormalizes
+      // into the same four-lane format used by the moving rigs.
+      quantizeNormal: 8,
     }),
   )
   // Keep the sculptor's AO / roughness / metalness in one normalized,

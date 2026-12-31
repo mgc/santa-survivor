@@ -36,6 +36,11 @@ for (const file of await readdir('public/models')) {
     }
     for (const primitive of node.getMesh().listPrimitives()) {
       assert(primitive.getAttribute('COLOR_0'), name + ' has no vertex paint')
+      const normal = primitive.getAttribute('NORMAL')
+      assert(
+        normal?.getNormalized() && normal.getArray() instanceof Int8Array,
+        name + ' needs packed normals',
+      )
       const mask = /^(YuleHood|YuleJaw|YuleGlove|YuleArm|YuleMantle|YuleBoot)$/.test(name)
       const finished = [
         'cast.glb',

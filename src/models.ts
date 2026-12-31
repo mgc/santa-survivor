@@ -174,10 +174,8 @@ export class Models {
         this.sunFaces.set(o.userData.castsFor, geo.index!)
         return
       }
-      // Expand positions to keep the authored pivots. glTF pads SNORM16
-      // normals out to four components. Bind the existing fourth lane
-      // directly so that ANGLE can use a native four-component format
-      // instead of repacking three-component attributes on every draw.
+      // Expand positions to keep the authored pivots. Keep glTF's fourth
+      // normal lane so ANGLE can bind the vertices without repacking them.
       const a = geo.getAttribute('position')
       const b = new T.BufferAttribute(new Float32Array(a.count * 3), 3)
       for (let i = 0; i < a.count; i++) b.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i))
@@ -188,9 +186,12 @@ export class Models {
         n.offset === 0 &&
         n.data.stride === 4 &&
         n.normalized &&
-        n.array instanceof Int16Array
+        (n.array instanceof Int8Array || n.array instanceof Int16Array)
       ) {
-        geo.setAttribute('normal', new T.BufferAttribute(n.array, 4, true))
+        // applyMatrix4 normalizes each direction. Widen before it writes
+        // back so deformed meshes retain unit normals at SNORM16 precision.
+        const normals = n.array instanceof Int8Array ? new Int16Array(n.array) : n.array
+        geo.setAttribute('normal', new T.BufferAttribute(normals, 4, true))
       }
       geo.applyMatrix4(o.matrixWorld)
       this.meshes.set(o.name, geo)

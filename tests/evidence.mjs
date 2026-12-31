@@ -213,78 +213,33 @@ test('graphics archives match their releases and current assets include the docu
   assert.deepEqual(new Set(winter.keys()), new Set([...historical.keys(), 'public/bark.webp']))
   // Both archives predate the switch to a per-valley horizon grid.
   assert(winter.delete('public/horizon.webp'))
-  // The flowing mane (1bf5b6f) and ski sounds (854ad94) shipped after
-  // the study. Keep checking their hashes without rewriting the archives.
-  winter.set(
-    'public/models/horse.glb',
-    '79748b489aff808e7dd562c7000683ad833bb3e9e3722f9c38f1dcb386d45d03',
-  )
-  winter.set(
-    'public/sound/ski-glide.wav',
-    'f894c644d693ae97044787a42a4323705fe2877b378ab46f4f29d59a103f8ece',
-  )
-  winter.set(
-    'public/sound/ski-pole.wav',
-    '711bbc9ccdeeaeb85591e47117f8b08a165fd7d3dd35ee2e1e1d2e1211f39e76',
-  )
-  // The kitchen moved to the workshop after the study (f7be846).
-  winter.set(
-    'public/models/mill.glb',
-    '777e05b6bd0212d4ee61984080c020f7248fc7144e16730201a0e85fee35cc59',
-  )
-  winter.set(
-    'public/models/outpost.glb',
-    '80a239f937d89868e56bd0736faa802c521aa0c07b3d929debb7de2d9532477b',
-  )
-  winter.set(
-    'public/workshop.webp',
-    'c78818d829d306fe0f48a0811bf5e17149041fd6b2dda0a44616895c540821f2',
-  )
-  // Separate the indoor and comparison packs and remove unused meshes.
-  winter.set(
-    'public/models/cabin.glb',
-    '9762d400d77649fe5e89f7eb816ca63d087e8f8c9f2fb242b094f5139c046b00',
-  )
-  winter.set(
-    'public/models/snacks.glb',
-    'f76ca7c00c69c2b0b1bf59645c8ddd59536cfecbf2b077eaf2f86c684af50ae3',
-  )
-  winter.set(
-    'public/models/cast.glb',
-    'ef431073805fe9e75d760a5cf7ad9756d7a9389dcc397cd32e17f5f3313200ba',
-  )
-  winter.set(
-    'public/models/heads.glb',
-    'bc41d7dc12d52695dd755ad27d0ec3ae101a3cfce8acab78e8c7e79dae15f266',
-  )
-  winter.set(
-    'public/models/grove.glb',
-    'ceb54a32aa1595389fadaf0f04373e01064494d25bd68a684387bbb598afddf0',
-  )
-  winter.set(
-    'public/models/kit.glb',
-    'ec69b44fea72f592aefab5986f679c708fea99138eec1ad1fd0d596a0b31055d',
-  )
-  winter.set(
-    'public/models/landmarks.glb',
-    '7e06c774b5eaff8483089acfaee4903ca0dbcf291b67b74a067f7a8c722eb034',
-  )
-  winter.set(
-    'public/sound/cabin-bell.mp3',
-    '09c17ea08e4fcdb1b9248d9f075bae2e370d56e6b8eae639193812a6b97ea696',
-  )
-  winter.set(
-    'public/sound/recorder-king.mp3',
-    '3f86cacf4b806f8893863b18ffd5c76d82b6b7b2a7cbffa3afa290faff5a4dac',
-  )
-  winter.set(
-    'public/sound/recorder-nowell.mp3',
-    'f5dee891ebf5ba41dddfc1c9013e1fa1b55ea1cad35b6d7b49745ce16598b2b3',
-  )
-  winter.set(
-    'public/sound/recorder-squeak.mp3',
-    '941e4c6ad473275f76b8b2a54cd3f16bec68110160be2d4ec6d45efdba692f25',
-  )
+  // Keep the original release hashes intact. The later kitchen, Slumber,
+  // recorder and ski changes added files. All model packs now use byte
+  // normals, and two procedural maps have fewer levels per channel.
+  const changes = {
+    'models/beasts.glb': '5c9b96b15341d9a9a7ea0f97dc6dae472f9c816ea058cb8f020899355305d49b',
+    'models/cabin.glb': '31b873fc29c29523f1d5f5c1c1e4451ea886c907d679f10746cc6b309455e5ff',
+    'models/cast.glb': 'ceb53c209fd22baea422c94a9293765e9d19190df2ef29e316a1a80317e87ef2',
+    'models/grove.glb': '9e81dc024f765a7e7ba4e66e5a5fde7664fb5902b649551def52b0984f269b20',
+    'models/heads.glb': '616743a2834aa915d312518347faf4bc080be240090b87e183480ef70cca2d86',
+    'models/horse.glb': 'fab394863968230ef547a3ebc8364a7c4f660761897a4eae69701040fcc49856',
+    'models/kit.glb': '66d4be0ed5bee49d72f227f3e12dff1844d26a854ad83abdb85f6bcf5b3bb2ff',
+    'models/landmarks.glb': '428e92886fd1876d078c11eb351d207215b21933a0a612d277563f75ed676f01',
+    'models/mill.glb': 'e204b8f10a7923b41d31978a350dc07c9beaad6d3405f9311a196c2dc6fa14b5',
+    'models/outpost.glb': '87c915d986d4b7bba1c3c0acc8f40ac54d2cfd0c848eae97e36fb979f095cfdf',
+    'models/shore.glb': '75e4cae1bec9b82da8a8687ff05fc4fea3e1ee1703eb9b2e1866e2a1aa2a9182',
+    'models/snacks.glb': 'ea7e12ed80fc0369443792f6419f4e031a07a3893e676d815836a9aa344045c6',
+    'paint.webp': '5535b00d3f78953991b4a3239c11e0b03b650c79baa672df0a5609797c8cd0dd',
+    'relief.webp': 'b022730992a63799b258f218da4c208169504085a904dbeed8cddd7e5f4f57bf',
+    'sound/cabin-bell.mp3': '09c17ea08e4fcdb1b9248d9f075bae2e370d56e6b8eae639193812a6b97ea696',
+    'sound/recorder-king.mp3': '3f86cacf4b806f8893863b18ffd5c76d82b6b7b2a7cbffa3afa290faff5a4dac',
+    'sound/recorder-nowell.mp3': 'f5dee891ebf5ba41dddfc1c9013e1fa1b55ea1cad35b6d7b49745ce16598b2b3',
+    'sound/recorder-squeak.mp3': '941e4c6ad473275f76b8b2a54cd3f16bec68110160be2d4ec6d45efdba692f25',
+    'sound/ski-glide.wav': 'f894c644d693ae97044787a42a4323705fe2877b378ab46f4f29d59a103f8ece',
+    'sound/ski-pole.wav': '711bbc9ccdeeaeb85591e47117f8b08a165fd7d3dd35ee2e1e1d2e1211f39e76',
+    'workshop.webp': 'c78818d829d306fe0f48a0811bf5e17149041fd6b2dda0a44616895c540821f2',
+  }
+  for (const [name, hash] of Object.entries(changes)) winter.set('public/' + name, hash)
   for (const [name, hash] of winter)
     assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
   const assets = globSync([

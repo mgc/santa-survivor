@@ -29,6 +29,9 @@ const macro = noise(9),
   warp = noise(5, 9),
   fiber = noise(160, 13),
   bark = noise(71, 7)
+// Discard sub-visible noise before lossless encoding. Keep all samples
+// and independent channels, especially the two slopes of the snow.
+const pigment = (data, step) => data.map((n) => Math.round(n / step) * step)
 const img = Buffer.alloc(size ** 2 * 3)
 for (let i = 0; i < size ** 2; i++) {
   let u = (i % size) / size,
@@ -52,7 +55,7 @@ for (let i = 0; i < size ** 2; i++) {
     ),
   )
 }
-await sharp(img, { raw: { width: size, height: size, channels: 3 } })
+await sharp(pigment(img, 5), { raw: { width: size, height: size, channels: 3 } })
   .webp({ lossless: true, effort: 6 })
   .toFile('public/paint.webp')
 
@@ -101,7 +104,7 @@ for (let y = 0; y < size; y++) {
     img[i * 3 + 1] = clamp(127.5 + 1020 * (h(0, -1) - h(0, 1)))
   }
 }
-await sharp(img, { raw: { width: size, height: size, channels: 3 } })
+await sharp(pigment(img, 3), { raw: { width: size, height: size, channels: 3 } })
   .webp({ lossless: true, effort: 6 })
   .toFile('public/relief.webp')
 
