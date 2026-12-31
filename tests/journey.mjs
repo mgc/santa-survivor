@@ -28,10 +28,11 @@ import { forward } from '../src/game/geometry.ts'
 import { onPond } from '../src/game/ice.ts'
 import { wispAt, wispSites } from '../src/game/wisps.ts'
 import { fen, patches, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
-import { crossesCreek } from './crossing.ts'
+import { coneTrip } from '../src/game/planner.ts'
+import { crossesIce, crossesCreek } from './crossing.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
-export async function walkTo(a, goal, tol = 0.37, turn = true) {
+export async function walkTo(a, goal, tol = 0.37, turn = true, crossing = crossesCreek) {
   const begin = Date.now()
   let path = [],
     last = a.p,
@@ -39,7 +40,7 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
     updated = 0,
     stuck = 0
   const timeout = begin + Math.max(14000, dist(a.p, goal) * 780 + 6000)
-  const freeLine = (v, r) => !crossesCreek(a.p, v, r) && clear(a.p, v, undefined, a.s, undefined, r)
+  const freeLine = (v, r) => !crossing(a.p, v, r) && clear(a.p, v, undefined, a.s, undefined, r)
   try {
     while (dist(a.p, goal) > tol) {
       if (!a.p.hp) throw Error(a.p.name + ' down on the trail')
@@ -69,7 +70,7 @@ export async function walkTo(a, goal, tol = 0.37, turn = true) {
         lastMove = Date.now()
       }
       if (!path.length) {
-        path = freeLine(goal, 0.429) ? [goal] : [...pathTo(a.p, goal, 0.582, crossesCreek), goal]
+        path = freeLine(goal, 0.429) ? [goal] : [...pathTo(a.p, goal, 0.582, crossing), goal]
         updated = 0
       }
       if (Date.now() > updated) {
@@ -310,21 +311,41 @@ export async function gather(a, item, amount, log, preferTool = false) {
     log?.push({ item, site: site.id, load, seconds: seconds(a.s) })
   }
 }
-// Both couriers approach the actual bough at Holly Hollow. A solo hop
-// isn't a valid harvest, even while the picker is at the right height.
+// Find a clear approach from the south for staged lifts on this map.
+export function pineSpot(high) {
+  const site = patches.find((q) => {
+    if (q.item !== 'cone' || q.high !== high || q.trunk.z > q.z) return false
+    const back = { x: q.x, z: q.z + 2 }
+    const front = { x: q.x, z: q.z - 0.6 }
+    return free(back, 0.46) && free(front, 0.46) &&
+      clear(back, front, undefined, undefined, undefined, 0.46)
+  })
+  assert(site, 'No open approach to a height ' + high + ' cone')
+  return site
+}
+
 export async function pickCones(d, base, picker, log, amount = tune.capacity) {
-  const site = patches.find((q) => q.id === 'cone2')
   assert(amount > 0 && amount <= tune.capacity)
-  await Promise.all([
-    walkTo(base, { x: site.x, z: site.z + 1.65 }, 0.27),
-    walkTo(picker, { x: site.x + 1.2, z: site.z + 1.65 }, 0.27),
-  ])
-  await face(base, picker.p)
-  await key(base, 'q')
-  await agree(d.crew, (a) => a.s.players[picker.p.id].on === base.p.id)
-  await face(picker, site)
-  await shots([base, picker], 'pine-' + log.day)
-  for (let i = 0; i < amount; i++) {
+  const route = coneTrip(base.s, amount)
+  assert.equal(route.length, amount)
+  for (const [i, site] of route.entries()) {
+    const feet = pickupSpots(base, site).find((q) => {
+      const other = { x: q.x + 0.65 * (q.x - site.x), z: q.z + 0.65 * (q.z - site.z) }
+      return i || (free(other, 0.48, base.s) && clear(q, other, undefined, base.s))
+    })
+    assert(feet, 'No room to lift at ' + site.id)
+    if (!i) {
+      const other = { x: feet.x + 0.65 * (feet.x - site.x), z: feet.z + 0.65 * (feet.z - site.z) }
+      await Promise.all([
+        walkTo(base, feet, 0.22, true, crossesIce),
+        walkTo(picker, other, 0.22, true, crossesIce),
+      ])
+      await face(base, picker.p)
+      await key(base, 'q')
+      await agree(d.crew, (a) => a.s.players[picker.p.id].on === base.p.id)
+    } else await walkTo(base, feet, 0.22, true, crossesIce)
+    await face(picker, site)
+    if (!i) await shots([base, picker], 'pine-' + log.day)
     await use(picker)
     await until(() => picker.p.hand?.items.length === i + 1)
   }
@@ -334,7 +355,7 @@ export async function pickCones(d, base, picker, log, amount = tune.capacity) {
   await store(picker)
   log.loads.push({
     item: 'cone',
-    site: site.id,
+    site: route.map((q) => q.id).join(', '),
     by: picker.p.name,
     base: base.p.name,
     load: amount,

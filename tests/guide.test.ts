@@ -259,12 +259,16 @@ test('Pinecones direct the crew to the right bough, from a low cone to a three-e
   const { s, p, next } = morning()
   s.orders = [{ kind: 'bird', day: 3, qty: 1, done: 0 }]
   s.stock.stick = 2
+  const cone = (level: number) => patches.find((q) => q.item === 'cone' && q.high === level)!
+  const at = (level: number) => ({ x: cone(level).x, z: cone(level).z + 0.5 })
+  Object.assign(p, at(0))
   assert.match(next()!.tip, /low pinecone/)
   for (const site of patches) if (site.item === 'cone' && !site.high) s.patches[site.id] = 0
-  assert.match(next()!.tip, /Chop a blue-green pine/)
+  Object.assign(p, at(1))
+  assert.match(next()!.tip, /Chop the pine/)
   p.hand = { kind: 'axe', id: ++s.serial }
-  const pine = patches.find((q) => q.id === 'cone2')!.trunk!
-  const route = destination('cone2', s, p)!
+  const pine = cone(1).trunk!
+  const route = destination('cone', s, p)!
   assert.equal(route.x, pine.x)
   assert.equal(route.z, pine.z)
   assert.match(route.tip, /Chop the trunk/)
@@ -279,30 +283,36 @@ test('Pinecones direct the crew to the right bough, from a low cone to a three-e
   assert.equal(next()?.high, 1)
   assert.match(next()!.tip, /Lift a friend/)
   blue.on = p.id
+  Object.assign(blue, at(1))
   assert.match(next()!.tip, /top elf/)
   assert.match(destination('cone', s, blue)!.tip, /Press E/)
   const green = newElf(2)
   s.players[green.id] = green
   green.on = blue.id
+  for (const player of [p, blue, green]) Object.assign(player, at(2))
   assert.equal(next()?.high, 2)
   assert.equal(destination('cone', s, green)?.high, 2)
   for (const site of patches) if (site.item === 'cone') s.patches[site.id] = 0
   assert.equal(destination('cone', s, p), undefined)
 })
 
-test('The west switchback and uphill trail both support pins. An empty branch retires.', () => {
+test('the map offers a search area first and only points to a cone up close', () => {
   const { s, p } = morning()
-  s.players.blue = newElf(1, 'blue')
-  for (const id of ['switchback', 'uphill'] as const) {
-    const branch = patches.find((q) => q.id === id)!
-    const found = destination(id, s, p)!
-    assert.equal(found.x, branch.x)
-    assert.equal(found.z, branch.z)
-    assert.equal(found.high, 1)
-    assert.equal(found.icon, 'cone')
-    s.patches[id] = 0
-    assert.equal(destination(id, s, p), undefined)
-  }
+  const fruit = patches.find((q) => q.item === 'cone' && q.high === 0)!
+  for (const q of patches) if (q.item === 'cone' && q !== fruit) s.patches[q.id] = 0
+  const found = () => destination('cone', s, p)
+  p.x = fruit.x + 25
+  p.z = fruit.z
+  const area = found()!
+  assert.equal(area.label, 'Pinecone search area')
+  assert(Math.hypot(area.x - fruit.x, area.z - fruit.z) < 15)
+  assert.notEqual(area.x, fruit.x)
+  p.x = area.x
+  p.z = area.z
+  assert.equal(found()?.x, fruit.x)
+  assert.equal(found()?.z, fruit.z)
+  s.patches[fruit.id] = 0
+  assert.equal(found(), undefined)
 })
 
 test('the guide takes axe ingredients straight to the Workbench and counts a held bundle once', () => {

@@ -286,7 +286,12 @@ test('each eligible dawn independently brings the Timber Run flock 80% of the ti
   }
 })
 
-test('dawn, not attendance, determines the flock across replays without changing orders or dusk', () => {
+test('dawn, not attendance, determines the flock across replays without changing orders or dusk', (t) => {
+  // Replay both crews in the same new valley, including the same foraging routes.
+  t.mock.method(crypto, 'getRandomValues', (out: Uint32Array) => {
+    out[0] = 2
+    return out
+  })
   const quiet = new Trial(2, 628),
     loud = new Trial(2, 628)
   for (const expected of [

@@ -15,6 +15,7 @@ import {
   until,
   use,
 } from '../driver.mjs'
+import { pineSpot } from '../journey.mjs'
 import { guide } from '../field.mjs'
 import { designs } from '../../src/game/designs.ts'
 import { bowMat, mill, paperMat, routes, tree, wrap } from '../../src/game/yard.ts'
@@ -182,7 +183,8 @@ async function load(d, t) {
 async function orchard(d, t) {
   const [red, blue] = d.crew
   t.change(grown)
-  await places(d, t, [-49, -24.8, 0.37, -40], [-48, -24.8, -0.1, -6])
+  const cone = pineSpot(1)
+  await places(d, t, [cone.x, cone.z + 1.7, 0, -40], [cone.x, cone.z + 0.65, 0, -6])
   return async (mark, log) => {
     await sleep(1400)
     mark('lift')
@@ -192,7 +194,7 @@ async function orchard(d, t) {
     if (d.seat === 1) await d.frame('trim')
     await sleep(975)
     const q = target(blue.p, blue.s)
-    assert.equal(q?.patch?.id, 'cone2')
+    assert.equal(q?.patch?.id, cone.id)
     assert(!q.blocked)
     mark('pick')
     await key(blue, 'e')

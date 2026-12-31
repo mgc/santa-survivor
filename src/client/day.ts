@@ -729,14 +729,16 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   }
   if (q.patch?.high && !p.on && q.blocked) {
     const icy = q.patch.item === 'ice'
-    if (t?.kind === 'bow' || t?.kind === 'shotgun')
+    if (t?.kind === 'bow' || t?.kind === 'shotgun') {
+      const aim = icy ? 'the cluster' : 'the cone'
       return (
-        (icy ? '<span>Icicles<small>' : '<span>Pinecones<small>') +
-        (t.kind === 'bow' ? 'Aim up at the cluster and release' : 'Face the cluster and shoot') +
+        (icy ? '<span>Icicles<small>' : '<span>Pinecone<small>') +
+        (t.kind === 'bow' ? 'Aim up at ' + aim + ' and release' : 'Face ' + aim + ' and shoot') +
         '</small></span>'
       )
+    }
     if (!icy && t?.kind === 'axe')
-      return '<span>Pinecones<small>Chop the trunk to drop every cone</small></span>'
+      return '<span>Pinecone<small>Chop the trunk to drop the cone</small></span>'
     const n = q.patch.high + 1
     if (!icy && n === 2 && hasHighJump(p, s)) {
       if (p.y < tune.liftHeight)

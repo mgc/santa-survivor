@@ -3,6 +3,7 @@
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
 import { bowHeight, drawTime, neutralAngle } from '../src/game/bow.ts'
+import { clear, free } from '../src/game/movement.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { bench, hangingTargets, oreVeins, patches } from '../src/game/yard.ts'
 import { tune } from '../src/game/rules.ts'
@@ -77,7 +78,12 @@ try {
   )
   console.log('The starting Workbench trades four sticks for wood on both clients.')
 
-  const q = hangingTargets.find((q) => q.id === 'cone2')
+  // One fruit per tree. Take two separate clear shots from the west.
+  const [q, other] = hangingTargets.filter((b) => {
+    const p = { x: b.x - 5, z: b.z }
+    return b.patch.item === 'cone' && b.patch.high === 1 && free(p, tune.radius) &&
+      clear(p, b, undefined, undefined, undefined, 0.25)
+  })
   room.pose(1, q.x - 5, q.z)
   await hold('bow')
   const pitch = Math.atan2(elevation(q.x, q.z) + q.height - elevation(q.x - 5, q.z) - bowHeight, 5)
@@ -93,12 +99,14 @@ try {
   await page.keyboard.up('c')
   const count = (a) => a.s.dropped.filter((item) => item.source === q.id).length
   await both((a) => count(a) === 1, 'one arrow drop')
+  room.pose(1, other.x - 5, other.z, Math.PI / 2)
   await hold('shotgun')
   await page.waitForSelector('#dot.tracking:not(.archery):not(.cooling)')
   await shot(guest, 'shotgun-cones')
   await key(guest, 'c')
   await both(
-    (a) => count(a) === 2 && a.s.patches[q.id] === q.patch.capacity - 2,
+    (a) => count(a) === 1 && a.s.dropped.some((d) => d.source === other.id) &&
+      !a.s.patches[q.id] && !a.s.patches[other.id],
     'one more from the blast',
   )
   await sleep(800)
@@ -106,7 +114,7 @@ try {
   await shown('#prompt', 'Pick up pinecone')
   await key(guest, 'e')
   await both(
-    (a) => count(a) === 1 && a.s.players[guest.id].hand?.items?.[0] === 'cone',
+    (a) => count(a) === 0 && a.s.players[guest.id].hand?.items?.[0] === 'cone',
     'collect fallen cone',
   )
   console.log('A guest hit and collected pinecones with bow and shotgun.')

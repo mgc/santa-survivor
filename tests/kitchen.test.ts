@@ -576,8 +576,8 @@ test('a hotdog lets a solo elf jump to a pair branch for a minute, with taller t
   const t = new Trial(1)
   t.ok('a', 'solo')
   const { a, s } = t
-  const branch = patches.find((p) => p.id === 'uphill')!
-  const high = patches.find((p) => p.id === 'crown3')!
+  const branch = patches.find((p) => p.item === 'cone' && p.high === 1)!
+  const high = patches.find((p) => p.item === 'cone' && p.high === 2)!
   const n = s.patches[branch.id]
   t.by('a', branch)
   t.ok('a', 'jump')
@@ -601,7 +601,8 @@ test('a hotdog lets a solo elf jump to a pair branch for a minute, with taller t
   t.ok('a', 'jump')
   t.step(16)
   assert.match(t.send('a', 'e')!, /Stack 3 elves/)
-  t.by('a', branch)
+  const next = patches.find((p) => p !== branch && p.item === 'cone' && p.high === 1)!
+  t.by('a', next, 0, 0.55)
   t.advance(a.jumpUntil - s.now)
   t.ok('a', 'jump')
   assert.equal(a.vy, tune.jump)

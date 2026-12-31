@@ -1,7 +1,8 @@
+import { pinecones } from './pinecones.ts'
 import { wispSites } from './wisps.ts'
 import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
-import { dist, type Vec, type Obstacle } from './geometry.ts'
+import { type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
 import { tune } from './rules.ts'
 import { isMapSeed } from './map-seed.ts'
@@ -66,6 +67,7 @@ export type Patch = Vec & {
   capacity: number
   starter?: boolean
   trunk?: Vec & { id: string } // overhanging branch on an existing tree
+  coneHeight?: number // centre of a single cone above local ground
   iceMount?: { height: number; yaw: number }
   high?: number // number of supporting elves needed to pick by hand
   radius?: number
@@ -114,7 +116,7 @@ export const porch = [-3.08, 4.73, 15.08].map((x) =>
 export const worktop = box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench')
 export const gateSpruce = { x: -24.24, z: -6.14 }
 export type Stand = {
-  model: 'BlueSpruce' | 'WhitePine' | 'FlagFir' | 'BirchPair'
+  model: 'BlueSpruce' | 'FlagFir' | 'BirchPair'
   width: number
   height: number
   angle: number
@@ -126,11 +128,10 @@ export function spruceHeight(x: number, z: number, scale: number, noise: number)
   return Math.min(scale * (0.919 + noise * 0.32), 1.01 + t * t * (3 - 2 * t))
 }
 
-// Both weapons aim at the same point inside the hanging cluster.
-export const boughHeight = (high: number) => high * tune.liftHeight + 1.314
 export const redwoodMultiplier = 4
 const cell = (x: number, z: number) => Math.floor(x / 8) + 256 * Math.floor(z / 8)
 
+const empty: Obstacle[] = []
 const bins = new Map<number, Obstacle[]>()
 function plant() {
   // Use one continuous side fence at a closed exit. Its collision and
@@ -173,8 +174,6 @@ function plant() {
   add('stick', [4, 4, 16, 16, 16, 4, 16])
   add('stone', [4, 4, 10, 10, 10, 10])
   add('berry', [5, 5, 14, 14, 14, 14, 14, 14])
-  const hollow: Patch = { ...orchard, item: 'cone', id: 'cone2', high: 1, capacity: 16 }
-  patches.push(hollow)
   // Fill these slots once the supporting birches have their permanent IDs.
   const iceIndex = patches.length
   const oakYield = 16
@@ -242,8 +241,7 @@ function plant() {
     roll() // former rotation
     return { x, z, radius }
   })
-  for (const p of Object.values(plan.pines)) fir(p.x, p.z, 1.24 + roll() * 0.21)
-  const firstWild = forest.length
+  for (const p of plan.pines) fir(p.x, p.z, 1.24 + roll() * 0.21)
   for (let i = 0; i < 3050; i++) {
     const x = limits.left + roll() * (limits.right - limits.left)
     const z = limits.north + roll() * (limits.south - limits.north)
@@ -277,19 +275,6 @@ function plant() {
     if (clearings.some(crowded) || forest.some(crowded)) continue
     fir(x, z, 0.72 + roll() * 0.77 - mask * 0.052)
   }
-  // Holly Hollow keeps its mistletoe on the old tree. The cones grow on
-  // the nearest suitable pine with room for a separate hanging cluster.
-  const candidates = forest
-    .slice(firstWild)
-    .filter((t) => dist(t, orchard) >= 6.5 && t.size >= 1)
-    .sort((a, b) => dist(a, orchard) - dist(b, orchard))
-  for (const trunk of candidates) {
-    const site = plan.fruitSite(trunk, forest, 3.51)
-    if (!site) continue
-    Object.assign(hollow, site, { trunk })
-    break
-  }
-  if (!hollow.trunk) throw new Error('Missing Hollow pine on seed ' + valley.seed)
   smallTree(orchard.x, orchard.z, 0.68, 6)
   const birchTrees = birches.map(([x, z]) => smallTree(x, z, 0.71, 7.1))
   // Three old firs just outside the side fences frame the entrances.
@@ -323,71 +308,17 @@ function plant() {
     patches.push({ id, item: 'stick', capacity: 14, ...sites[id] })
   }
 
-  // The first firs planted support these boughs.
-  function supportTree(id: string) {
-    const tree = plan.pines[id]
-    return forest.find((q) => q.x === tree.x && q.z === tree.z)!
-  }
-  for (const [id, high] of [
-    ['switchback', 1],
-    ['uphill', 1],
-    ['fenWest', 2],
-    ['fenEast', 2],
-  ] as const) {
-    patches.push({
-      ...sites[id],
-      id,
-      item: 'cone',
-      high,
-      capacity: high === 1 ? 16 : 4,
-      trunk: supportTree(id),
-    })
-  }
-
-  // One bough for a pair and one for a stack of three.
-  const coneSpruce = supportTree('crown')
-  patches.push({
-    id: 'crown2',
-    trunk: coneSpruce,
-    item: 'cone',
-    high: 1,
-    capacity: 16,
-    ...sites.crown2,
-  })
-  patches.push({
-    id: 'crown3',
-    trunk: coneSpruce,
-    item: 'cone',
-    high: 2,
-    capacity: 4,
-    ...sites.crown3,
-  })
-
-  // At most two low, single cones. A shot, hand pick or axe cut spends
-  // the same finite supply, independently of the high cluster above.
-  let low = 0
-  for (const id of ['uphill', 'switchback', 'fenWest', 'fenEast', 'crown']) {
-    const trunk = supportTree(id)
-    const site = plan.fruitSite(trunk, forest, 3.21)
-    if (!site) continue
-    patches.push({ ...site, id: 'lowCone' + low++, trunk, high: 0, capacity: 1, item: 'cone' })
-    if (low === 2) break
-  }
-
   // Keep the actual trunk sizes and rotations in the valley layout. A worker
   // needs the same length as the standing mesh without loading any artwork.
   const stands = new Map<string, Stand>()
   const smallTrees = new Map<string, Patch>()
-  const supports = new Set(patches.map((p) => p.trunk))
   // Continue the original scenery random streams after the reachable trees.
   seed = 321 ^ valley.seed
   for (let i = 0; i < clearings.length * 2; i++) roll() // former height and tint
   for (const f of forest) {
     const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
     const post =
-      !supports.has(f) &&
-      (gate || f.z < -20) &&
-      flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
+      (gate || f.z < -20) && flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
     if (post) {
       const sapling = Math.hypot(post[0] - f.x, post[1] - f.z) < 3
       const size = gate ? 1.17 : f.size
@@ -399,16 +330,9 @@ function plant() {
         tint: 1,
       })
     } else {
-      // Consume the same two rolls for every full-sized tree so the
-      // special pines don't change the surrounding forest.
       const height = spruceHeight(f.x, f.z, f.size, roll())
       const tint = 0.819 + roll() * 0.393
-      stands.set(
-        f.id,
-        supports.has(f)
-          ? { model: 'WhitePine', width: f.size / 1.32, height: 1, angle: f.angle, tint: 1 }
-          : { model: 'BlueSpruce', width: f.size, height, angle: f.angle, tint },
-      )
+      stands.set(f.id, { model: 'BlueSpruce', width: f.size, height, angle: f.angle, tint })
     }
     smallTrees.set(f.id, stickTrees.get(f.id)!)
   }
@@ -471,17 +395,6 @@ function plant() {
     { ...birchIce(3, true), id: 'ice5', item: 'ice', capacity: 12 },
   )
 
-  const hangingTargets = patches
-    .filter((p) => p.item === 'ice' || p.item === 'cone')
-    .map((patch) => ({
-      x: patch.x,
-      z: patch.z,
-      id: patch.id,
-      height: patch.iceMount ? patch.iceMount.height - 0.46 : boughHeight(patch.high!) + 0.25,
-      patch,
-    }))
-  const highIcicles = hangingTargets.filter((q) => q.patch.iceMount && q.patch.high)
-
   const redwoods = plan.redwoods.map((tree, i) => ({
     id: 'redwood' + i,
     ...tree,
@@ -508,6 +421,18 @@ function plant() {
       }
   }
 
+  patches.push(...pinecones(valley.seed, forest, stands, orchard, nearby))
+  const hangingTargets = patches
+    .filter((p) => p.item === 'ice' || p.item === 'cone')
+    .map((patch) => ({
+      x: patch.x,
+      z: patch.z,
+      id: patch.id,
+      height: patch.iceMount ? patch.iceMount.height - 0.46 : patch.coneHeight!,
+      patch,
+    }))
+  const highIcicles = hangingTargets.filter((q) => q.patch.iceMount && q.patch.high)
+
   return {
     patches,
     oreVeins,
@@ -522,7 +447,6 @@ function plant() {
     orchard,
     birches,
     birchTrees,
-    coneSpruce,
     stands,
     smallTrees,
     distantTreeSeed,
@@ -550,7 +474,6 @@ export let {
   orchard,
   birches,
   birchTrees,
-  coneSpruce,
   stands,
   smallTrees,
   distantTreeSeed,
@@ -590,7 +513,6 @@ export function selectValley(seed: number) {
     orchard,
     birches,
     birchTrees,
-    coneSpruce,
     stands,
     smallTrees,
     distantTreeSeed,
@@ -605,7 +527,6 @@ export function selectValley(seed: number) {
   } = plant())
   for (const change of listeners) change()
 }
-const empty: Obstacle[] = []
 export function nearby(x: number, z: number, radius = 0): Obstacle[] {
   if (indoors({ x, z })) return empty
   return radius > 6 ? obstacles : (bins.get(cell(x, z)) ?? empty)

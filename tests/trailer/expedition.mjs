@@ -17,6 +17,7 @@ import {
   until,
 } from '../driver.mjs'
 import { both, grown, pan, patch, places, weapon } from './stage.mjs'
+import { pineSpot } from '../journey.mjs'
 import { wornHat } from '../../src/game/world.ts'
 import { bench } from '../../src/game/yard.ts'
 import { atRest, newHorse } from '../../src/game/horse.ts'
@@ -193,20 +194,13 @@ async function blaze(d, t) {
   }
 }
 
-// The third elf reaches the high bough at the top of Timber Run.
+// The third elf reaches a high cone.
 async function canopy(d, t) {
   const [red, blue, green] = d.crew
-  const bough = patch('crown3')
-  const x = bough.x + 1.53
-  const z = bough.z - 0.81
+  const bough = pineSpot(2)
+  const { x, z } = bough
   t.change(grown)
-  await places(
-    d,
-    t,
-    [x, z, -1.28, -90],
-    [x - 1.04, z + 0.23, -1.33, -49],
-    [x - 2, z + 0.01, bearing({ x, z }, bough), 15],
-  )
+  await places(d, t, [x, z + 1.7, 0, -90], [x, z + 0.65, 0, -49], [x, z - 0.4, 0, 15])
   return async (mark, log) => {
     await sleep(810)
     mark('lift')
@@ -227,11 +221,9 @@ async function canopy(d, t) {
       id: q.patch.id,
       levels: [red, blue, green].map((a) => a.p.name),
     }
-    for (let j = 1; j <= 4; j++) {
-      await key(green, 'e')
-      await both(d, (a) => a.s.players[green.id].hand?.items?.length === j, 1100, 'pinecone ' + j)
-      await sleep(316)
-    }
+    await key(green, 'e')
+    await both(d, (a) => a.s.players[green.id].hand?.items?.length === 1, 1100, 'pinecone')
+    await sleep(1264)
     mark('basket')
     log.cones.held = green.p.hand.items
     await sweep
@@ -528,7 +520,7 @@ async function millinery(d, t) {
     await sleep(1420)
     // A cut separates the workbench from the low pine branch.
     mark('reset')
-    const branch = patch('uphill')
+    const branch = pineSpot(1)
     await places(d, t, [branch.x + 3, branch.z + 1.4, -1.9, 10], [branch.x, branch.z + 1.65, 0, 20])
     await sleep(430)
     mark('hop')

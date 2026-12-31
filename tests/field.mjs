@@ -25,7 +25,8 @@ import {
   until,
   use,
 } from './driver.mjs'
-import { arrive, collect, equip, make, stow, walkTo } from './journey.mjs'
+import { crossesIce } from './crossing.ts'
+import { arrive, collect, equip, make, pineSpot, stow, walkTo } from './journey.mjs'
 import { chest, bench, patches, routes } from '../src/game/yard.ts'
 import { cargoSize } from '../src/game/hauling.ts'
 import { placement, flightTime } from '../src/game/inventory.ts'
@@ -498,7 +499,7 @@ async function stacking(d, report, t) {
   const base = crew[0],
     top = crew[5]
   const low = patches.find((q) => q.item === 'stick' && q.z < -70)
-  const high = patches.find((q) => q.id === 'crown3')
+  const high = pineSpot(2)
   await mark(t, base, low.x, low.z - 1.65, low)
   await face(top, low)
   await rest()
@@ -510,7 +511,7 @@ async function stacking(d, report, t) {
   const picker = crew[2]
   await key(picker, 'q')
   await same(d, (a) => !a.s.players[crew[3].id].on, 'lower to three elves')
-  await walkTo(base, { x: high.x + 1.13, z: high.z - 1.19 }, 0.21)
+  await walkTo(base, { x: high.x, z: high.z + 1.65 }, 0.21, true, crossesIce)
   await Promise.all([
     look(base, bearing(base.p, high) - 0.4, -102),
     look(crew[1], bearing(crew[1].p, high) + 0.38),

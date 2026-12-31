@@ -371,7 +371,6 @@ test('12 Days on Hard sends the two gate packs at 30 and 15 seconds left', () =>
 })
 
 function outOfWood() {
-  // This valley has just too few loose sticks to finish without an axe.
   const { s } = new Trial(4, 19, 'hard', 12, 2)
   s.day = 12
   s.orders = []
@@ -381,6 +380,9 @@ function outOfWood() {
 
 test('only long Hard can require crafted wood, and sticks for birds are separate', () => {
   const s = outOfWood()
+  // Leave enough loose sticks to make the axe, but not all the wood.
+  for (const p of patches)
+    if (p.item === 'stick' && !p.tool) s.patches[p.id] = Math.min(4, s.patches[p.id])
   const order = offer(s, () => 0.7)
   const plan = budget(s, workForToday(s, order))
   assert(plan.ok)

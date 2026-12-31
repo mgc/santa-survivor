@@ -492,20 +492,6 @@
   border-color: var(--gold);
   box-shadow: 0 0.09rem 0.25rem #0a182877;
 }
-.map-pin.bough {
-  border-radius: 50%;
-  width: 1.66em;
-  aspect-ratio: 1;
-  padding: 0;
-  background: #15383c;
-}
-.map .map-line {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .map .map-pin,
 #modal .map .map-pin {
   font-size: min(0.83rem, 2.5cqw);
@@ -515,7 +501,7 @@
   line-height: 1;
   text-wrap: balance;
 }
-.map .map-pin:not(.bough) .icon {
+.map .map-pin .icon {
   margin-inline-start: 0.35em;
 }
 .map-elf,

@@ -62,7 +62,7 @@ for (const file of await readdir('public/models')) {
         }
       }
       if (
-        ['BlueSpruce', 'WhitePine', 'FlagFir', 'MarkedPine', 'ArchSprays', 'ConeBough', 'Yule'].includes(
+        ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ArchSprays', 'Yule'].includes(
           name,
         )
       ) {

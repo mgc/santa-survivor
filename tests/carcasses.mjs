@@ -210,7 +210,7 @@ try {
   )
   await portrait('both-hats')
 
-  const branch = patches.find((p) => p.id === 'uphill')
+  const branch = patches.find((p) => p.item === 'cone' && p.high === 1)
   await near(blue, branch)
   await prompt(blue, 'Jump for pinecones')
   await key(blue, 'Space')

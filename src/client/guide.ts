@@ -32,7 +32,7 @@ import { departureFor, trailMetres } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
 import { snowCover } from '../game/snowpack.ts'
-import { valley } from '../game/terrain.ts'
+import { mapCenter, valley } from '../game/terrain.ts'
 import { recipeFor } from '../game/tuning.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
@@ -90,13 +90,21 @@ const landmarks = () => ({
   tree: mark(tree, 'tree', 'Courtyard fir'),
 })
 export let places: ReturnType<typeof landmarks>
-export const branches = {
-  cone2: 'Hollow pine',
-  switchback: 'Switchback',
-  uphill: 'Uphill trail',
-  crown2: 'Timber bough',
+export type Destination = keyof typeof places | Ingredient
+
+// Show the general search area on the stock button.
+// Refine it to the real branch only inside the sight range of the fruit.
+function coneGuide(p: Vec, tree: Guide): Guide {
+  if (dist(p, tree) <= 15) return tree
+  const x = mapCenter.x + 20 * Math.round((tree.x - mapCenter.x) / 20)
+  const z = mapCenter.z + 20 * Math.round((tree.z - mapCenter.z) / 20)
+  return mark(
+    { x, z },
+    'cone',
+    'Pinecone search area',
+    'Look under the tips of small pine branches. Pick low cones or chop the tree.',
+  )
 }
-export type Destination = keyof typeof places | keyof typeof branches | Ingredient
 
 const departures = new Map<Destination, Vec & { label: string }>()
 export function departure(where: Destination, p: Vec) {
@@ -155,7 +163,7 @@ export function fenLead(s: World) {
 }
 
 // Every member of a stack should see the same branch, even though only
-// the top elf can harvest. A group on foot looks for a two-elf bough first.
+// the top elf can harvest.
 function stackSize(s: World, p: Elf) {
   let count = 1
   for (let q = p; q?.on && count < spawn.length; q = s.players[q.on]) ++count
@@ -173,9 +181,10 @@ function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, 
   if (!cones && crew < need) return 'Shoot down icicles or press I to invite a friend for a lift.'
   if (!jumping && crew < need)
     return need === 2
-      ? 'Chop a blue-green pine to drop its cones, or jump with a crow hat or hotdog.'
-      : 'Invite more elves for this high branch.'
-  if (size > need) return 'Q to climb down · This cluster takes ' + need + ' elves.'
+      ? 'Chop the pine or jump with a crow hat or hotdog.'
+      : 'Chop the pine or stack three elves to reach the cone.'
+  if (size > need)
+    return 'Q to climb down · This ' + (cones ? 'cone' : 'cluster') + ' takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
     return 'Free your hands before gathering ' + what + '.'
   if (p.hand?.kind === 'bundle' && p.hand.items.length >= capacity(p, s))
@@ -187,7 +196,7 @@ function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, 
     return 'Lift a friend with Q. The rider picks ' + what + ' with E.'
   }
   return above(s, p)
-    ? 'Move alongside the cluster. The top elf picks with E.'
+    ? 'Move alongside the ' + (cones ? 'branch' : 'cluster') + '. The top elf picks with E.'
     : 'Press E to pick ' + what + '.'
 }
 export function destination(
@@ -234,8 +243,7 @@ export function destination(
     return { ...places.bench, tip: 'Craft an axe at the Workbench with 2 sticks and 1 stone.' }
   if (where === 'meadow') return places.meadow
   if (Object.hasOwn(places, where)) return places[where as keyof typeof places]
-  const branch = Object.hasOwn(branches, where) ? (where as keyof typeof branches) : undefined
-  const k = branch ? 'cone' : (where as Ingredient)
+  const k = where as Ingredient
   const title = ingredients[k].singular
   const label = title[0].toUpperCase() + title.slice(1)
   const hanging = k === 'cone' || k === 'ice'
@@ -246,7 +254,7 @@ export function destination(
   let best = Infinity,
     result: Guide | undefined
   for (const source of patches) {
-    if (source.item !== k || !s.patches[source.id] || (branch && source.id !== branch)) continue
+    if (source.item !== k || !s.patches[source.id]) continue
     const site = k === 'wisp' ? wispAt(s, source) : timberTarget(s, source, p)
     if (!site || site.tool === 'saw') continue
     if (chop && site.high && site.trunk) {
@@ -256,15 +264,19 @@ export function destination(
         result = mark(
           site.trunk,
           'cone',
-          branch ? branches[branch] : 'White pine',
-          'Chop the trunk to drop the pinecones. Pick them up with E.',
+          'Pinecone',
+          'Chop the trunk to drop the pinecone. Pick it up with E.',
         )
       }
       continue
     }
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
-    const heightPenalty = hanging && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
+    // A pair can meet at a nearby cone, even if there is a low cone
+    // farther away. An existing stack should keep its current height.
+    const liftCost = k === 'cone' && size === 1 ? 8 : 200
+    const heightPenalty =
+      hanging && !shoot ? (n > crew ? 2000 : 0) + liftCost * Math.abs(size - n) : 0
     const score = dist(p, site) + (inconvenient ? 60 : 0) + heightPenalty
     if (score < best) {
       const need = site.high
@@ -278,15 +290,13 @@ export function destination(
         ...mark(
           site,
           k,
-          branch
-            ? branches[branch]
-            : site.high && shoot
-              ? (k === 'ice' ? 'Icicles' : 'Pinecones') + ' · Shoot down'
-              : k === 'cone' && site.high === 1 && size === 1 && hasHighJump(p, s)
-                ? 'Pinecone · High jump'
-                : site.high
-                  ? label + ' · ' + n + ' elves'
-                  : label,
+          site.high && shoot
+            ? (k === 'ice' ? 'Icicles' : 'Pinecone') + ' · Shoot down'
+            : k === 'cone' && site.high === 1 && size === 1 && hasHighJump(p, s)
+              ? 'Pinecone · High jump'
+              : site.high
+                ? label + ' · ' + n + ' elves'
+                : label,
           need,
         ),
         tool: site.tool,
@@ -295,28 +305,27 @@ export function destination(
       best = score
     }
   }
-  if (!branch) {
-    for (const drop of s.dropped) {
-      if (drop.item.kind !== 'bundle' || !drop.item.items.includes(k)) continue
-      const fits =
-        !p.hand ||
-        canStow(p.hand) ||
-        (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= capacity(p, s))
-      if (!fits && result) continue
-      const distance = dist(drop, p)
-      if (distance >= best) continue
-      best = distance
-      result = mark(
-        drop,
-        k,
-        drop.source ? (k === 'wood' ? 'Log' : label) : label + ' bundle',
-        !fits
-          ? 'Free your hands to take the bundle.'
-          : drop.source
-            ? 'Pick up the loose ' + (k === 'wood' ? 'log' : title) + ' with E.'
-            : 'Pick up the dropped supplies.',
-      )
-    }
+  if (result && k === 'cone') result = coneGuide(p, result)
+  for (const drop of s.dropped) {
+    if (drop.item.kind !== 'bundle' || !drop.item.items.includes(k)) continue
+    const fits =
+      !p.hand ||
+      canStow(p.hand) ||
+      (p.hand.kind === 'bundle' && p.hand.items.length + drop.item.items.length <= capacity(p, s))
+    if (!fits && result) continue
+    const distance = dist(drop, p)
+    if (distance >= best) continue
+    best = distance
+    result = mark(
+      drop,
+      k,
+      drop.source ? (k === 'wood' ? 'Log' : label) : label + ' bundle',
+      !fits
+        ? 'Free your hands to take the bundle.'
+        : drop.source
+          ? 'Pick up the loose ' + (k === 'wood' ? 'log' : title) + ' with E.'
+          : 'Pick up the dropped supplies.',
+    )
   }
   // Long Hard orders can outlast the hand piles and ordinary timber.
   // Follow a physical saw or the four-stick recipe when that happens.

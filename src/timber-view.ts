@@ -322,7 +322,6 @@ export function stemLayout(id: string) {
 type ForestStock = {
   near: T.InstancedMesh
   signs: T.InstancedMesh
-  pines: T.InstancedMesh
   far: T.InstancedMesh
   card: T.Material
 }
@@ -435,7 +434,7 @@ export function forestModels(m: Models, stock?: ForestStock) {
       // Exclude the two multi-metre trunk spans. Keep the original
       // branches, snow, painted needles and their low-poly shadow.
       const birch = model === 'BirchPair'
-      const low = model === 'WhitePine' ? 1.55 : model === 'BlueSpruce' ? 1.17 : birch ? 0.95 : 0.89
+      const low = model === 'BlueSpruce' ? 1.17 : birch ? 0.95 : 0.89
       pair = { full: section(m.geometry(model), low, Infinity, 3) }
       if (birch) needleBounds(pair.full, grovePadding)
       else pair.shadow = section(m.geometry(model + 'Shadow'), low, Infinity, 3)
@@ -520,15 +519,7 @@ export function forestModels(m: Models, stock?: ForestStock) {
         )
       : undefined
     const source = (card: boolean) => {
-      const batch = birch
-        ? undefined
-        : card
-          ? stock?.far
-          : fir
-            ? stock?.signs
-            : model === 'WhitePine'
-              ? stock?.pines
-              : stock?.near
+      const batch = birch ? undefined : card ? stock?.far : fir ? stock?.signs : stock?.near
       const geometry = batch?.geometry ?? m.geometry(model)
       const original =
         (card ? stock?.card : batch?.material) ?? (birch ? groveMaterial(canopy, m) : material)

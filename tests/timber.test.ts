@@ -21,7 +21,6 @@ import {
 import { forward } from '../src/game/geometry.ts'
 import {
   birchTrees,
-  coneSpruce,
   forest,
   patches,
   redwoods,
@@ -315,8 +314,9 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert(!near.visible && !mid.visible && !shadows.visible)
   assert(has(cards, tree) && cards.count < allCards)
   assert.notStrictEqual(cards.material, regular)
-  const anchors = batch('WhitePine')
-  assert.notStrictEqual(anchors.geometry, near.geometry)
+  const coneSpruce = patches.find((p) => p.item === 'cone')!.trunk!
+  const anchors = batch('ConeSpruce')
+  assert.strictEqual(anchors.geometry, near.geometry)
   for (const p of patches) {
     if (p.item !== 'cone' || !p.trunk) continue
     const { x, z } = p.trunk
@@ -329,7 +329,7 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   models.low = false
   update.setLow(false)
   update(camera, t.s)
-  assert(!has(cards, coneSpruce))
+  assert(has(cards, coneSpruce))
   assert(has(near, tree) && near.visible)
   assert.strictEqual(cards.material, regular)
   assert.equal(cards.count, allCards)
@@ -709,7 +709,7 @@ test('spruces draw solid faces first and preserve every triangle and the origina
 test('the trunk, boughs and their shadows carry matching wind weights and culling margins', async () => {
   const { needleBounds } = await import('../src/scenery-lod.ts')
   const { windPadding } = await import('../src/tree-wind.ts')
-  for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ConeBough', 'ArchSprays', 'Yule']) {
+  for (const name of ['BlueSpruce', 'FlagFir', 'MarkedPine', 'ArchSprays', 'Yule']) {
     const g = models.geometry(name)
     const uv = g.getAttribute('uv'),
       xyz = g.getAttribute('position')
@@ -748,7 +748,7 @@ test('the trunk, boughs and their shadows carry matching wind weights and cullin
           limbs.add([x, z, trunk].join(','))
         }
         assert(flexible > 1 && limbs.size > 4, name + ' lacks moving limbs')
-        if (name === 'ArchSprays' || name === 'ConeBough') assert.equal(swaying, 0)
+        if (name === 'ArchSprays') assert.equal(swaying, 0)
         else assert(fixed && swaying, name + ' needs a rooted trunk and a moving crown')
         return limbs
       }

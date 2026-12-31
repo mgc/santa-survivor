@@ -355,7 +355,7 @@ try {
   await together((q) => q.s.stock.wood === 10, 'unload eight')
   await near(
     b,
-    patches.find((p) => p.id === 'uphill'),
+    patches.find((p) => p.item === 'cone' && p.high === 1),
   )
   await prompt(b, 'Jump for pinecones')
   await shot(b, 'jump-hint')

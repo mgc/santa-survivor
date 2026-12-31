@@ -1,14 +1,14 @@
 import { wispAt, wispSites } from '../game/wisps.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { keyName } from './keys.ts'
-import { arch, berry, wood, crane, patches, flags, onYard, redwoods } from '../game/yard.ts'
+import { arch, berry, wood, crane, flags, onYard, redwoods } from '../game/yard.ts'
 import { bridge, pond, valley } from '../game/terrain.ts'
 import type { Valley } from '../game/valley.ts'
 import { dist, type Vec } from '../game/geometry.ts'
 import { freezing, icePatches } from '../game/ice.ts'
 import { hasHighJump, type Elf } from '../game/player.ts'
 import { type World, online } from '../game/world.ts'
-import { branches, departure, destination, places, type Destination } from './guide.ts'
+import { departure, destination, places, type Destination } from './guide.ts'
 import { icon } from './icons.ts'
 import { colors, duskTime, txt } from './signs.ts'
 import { compassPosition, mapScaleY, projectMap as xy, valleyArt } from './valley-art.ts'
@@ -31,7 +31,6 @@ const pin = (k: keyof typeof places, x: number, y: number, size = '') =>
   '</button>'
 
 type Box = { x: number; y: number; w: number; h: number }
-const boughs = new Map<string, Box>()
 const dimensions = ({ w, h }: Box) =>
   ';width:' + (100 * w) / width + '%;height:' + (100 * h) / height + '%'
 
@@ -107,17 +106,13 @@ function drawValley(v: Valley) {
       }
     }
   }
-  const sources = patches
-    .filter((p) => Object.hasOwn(branches, p.id))
-    .map((p) => ({ ...box(p, 3.5, 3.5), p }))
   const leaders: [number, number, number, number][] = []
-  function place(p: Vec, labelWidth?: number, heightHint = 10) {
+  function place(p: Vec, labelWidth: number, heightHint = 10) {
     const [u, v] = xy(p)
-    const bough = labelWidth === undefined
     const station = p === places.kitchen || p === places.chest
     const side = p === places.kitchen ? -1 : 1
     const preferBelow = v > 54
-    const best = { x: u, y: v, w: labelWidth ?? 9.5, h: bough ? 9.5 : heightHint }
+    const best = { x: u, y: v, w: labelWidth, h: heightHint }
     let cost = Infinity
     function tryAt(x: number, y: number, w: number, h: number, penalty: number) {
       // The two workshop labels can tuck into the edges of the yard.
@@ -125,7 +120,7 @@ function drawValley(v: Valley) {
       if (station && (side * (x - yard.x) < w / 2 + 5 || y < yard.y + 4)) return
       const distance2 = (x - u) ** 2 + (y - v) ** 2
       let score = distance2 + 4 * Math.max(0, distance2 - 1089) + penalty
-      if (!bough && (preferBelow ? y < v : y > v)) score += 110
+      if (preferBelow ? y < v : y > v) score += 110
       if (
         score >= cost ||
         x < w / 2 + 1 ||
@@ -136,24 +131,17 @@ function drawValley(v: Valley) {
         return
       const overlaps = (b: Box) =>
         Math.abs(b.x - x) < (w + b.w) / 2 + 1 && Math.abs(b.y - y) < (h + b.h) / 2 + 1
-      if (
-        (!station && overlaps(yard)) ||
-        occupied.some(overlaps) ||
-        sources.some((b) => b.p !== p && overlaps(b))
-      )
-        return
-      if (!bough) {
-        const label = { x, y, w, h }
-        if (leaders.some(([a, b, c, d]) => cutsLabel(a, b, c, d, label))) score += 1800
-        for (const b of landmarks) if (overlaps(b)) score += station ? 195 : 75
-        if (pins.some((b) => cutsLabel(x, y, u, v, b))) score += 1800
-      }
+      if ((!station && overlaps(yard)) || occupied.some(overlaps)) return
+      const label = { x, y, w, h }
+      if (leaders.some(([a, b, c, d]) => cutsLabel(a, b, c, d, label))) score += 1800
+      for (const b of landmarks) if (overlaps(b)) score += station ? 195 : 75
+      if (pins.some((b) => cutsLabel(x, y, u, v, b))) score += 1800
       // Crossing a trail costs space, but a long leader across several
       // valleys makes the destination even harder to read.
       let roadCost = 0
       for (const b of roads) {
         if (!overlaps(b)) continue
-        roadCost += bough ? 18 : 250
+        roadCost += 250
         if (score + roadCost >= cost) return
       }
       score += roadCost
@@ -165,7 +153,7 @@ function drawValley(v: Valley) {
       cost = score
     }
     function search(w: number, h: number, penalty = 0) {
-      tryAt(u, bough ? v : v + (preferBelow ? 10 : -10), w, h, penalty)
+      tryAt(u, v + (preferBelow ? 10 : -10), w, h, penalty)
       // Expand from the destination. All penalties are nonnegative,
       // so a more distant ring can stop as soon as it cannot win.
       for (let r = 2; r < width && r * r + penalty < cost; r += 2) {
@@ -189,7 +177,6 @@ function drawValley(v: Valley) {
   }
   const kitchen = place(places.kitchen, 23, 9)
   const chest = place(places.chest, 27, 11)
-  for (const { p } of sources) boughs.set(p.id, place(p))
   let anchors = '',
     buttons = ''
   for (const [id, b] of [
@@ -217,7 +204,6 @@ function drawValley(v: Valley) {
 let backdrop = ''
 onYard(() => {
   backdrop = ''
-  boughs.clear()
 })
 // A lobby preview can share the illustration and named places without a
 // running shift, its crew or the remaining pinecone stock.
@@ -262,41 +248,6 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .map((k) => `<span class="map-wisp" data-wisp="${k.id}" title="Wisp"></span>`)
           .join('')
       : ''
-  // Mark the four boughs in reach of a lift or a high jump. Stacks of three can
-  // use the pinecone stock button to find the nearest high bough.
-  const cones =
-    s.phase === 'working'
-      ? patches
-          .filter((k) => s.patches[k.id] && Object.hasOwn(branches, k.id))
-          .map((k) => {
-            const title =
-              branches[k.id as keyof typeof branches] +
-              ' · Chop the pine, shoot down cones, get a lift or jump with a crow hat or hotdog'
-            const [x, y] = xy(k)
-            const b = boughs.get(k.id)
-            const line =
-              b && Math.hypot(b.x - x, b.y - y) > b.w / 2
-                ? '<svg aria-hidden="true" class="map-line" viewBox="0 0 160 133">' +
-                  leader(k, b) +
-                  '</svg>'
-                : ''
-            return (
-              line +
-              '<button class="map-pin bough" data-pin="' +
-              k.id +
-              '" aria-label="' +
-              title +
-              '" title="' +
-              title +
-              '" style="' +
-              (b ? at(b.x, b.y) + dimensions(b) : at(x, y)) +
-              '">' +
-              icon('cone') +
-              '</button>'
-            )
-          })
-          .join('')
-      : ''
   const key = where
     ? '<button data-clear>Clear waypoint</button>'
     : '<button data-guide>' +
@@ -305,7 +256,6 @@ export function mapView(s: World, p: Elf, where?: Destination) {
   return (
     '<div class="map">' +
     chart +
-    cones +
     wisps +
     crew +
     '<i class="map-target" hidden></i></div><div class="map-note"><span></span>' +

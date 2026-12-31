@@ -206,7 +206,7 @@ function checkExtended(logs, events) {
   }
   for (const { cones } of [logs.needles, logs.branch]) {
     assert.deepEqual(cones.levels, ['Red', 'Blue', 'Green'])
-    assert.deepEqual(cones.held, Array(4).fill('cone'))
+    assert.deepEqual(cones.held, ['cone'])
     assert(cones.height > 3)
   }
   const { crow, shot, victim, damage, weapon, by, remaining } = logs.returnfire.crows
@@ -509,7 +509,7 @@ function checkCrossing(logs, events) {
   )
   if (current) {
     assert(!logs.angel && !('angel' in events) && !logs.revive.saw.pose)
-    for (const take of [logs.needles, logs.branch]) assert.equal(take.cones.id, 'crown3')
+    for (const take of [logs.needles, logs.branch]) assert.match(take.cones.id, /^cone-/)
   }
   for (const { saw } of [logs.crosscut, logs.teeth, logs.revive ?? logs.angel]) {
     assert.match(saw.tree, /^redwood/)

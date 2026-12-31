@@ -147,7 +147,7 @@ test('a pair can pay for robots and then consoles by the second night', () => {
   e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 25)
+  assert.equal(second.bank, 24)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -222,7 +222,7 @@ for (const days of [5, 12] as const)
       const e = new PreparedCrew(4, 301, 'bankWisps', 'easy', days)
       const campaign = e.campaign()
       assert.equal(campaign.outcome, 'vacation')
-      assert.equal(campaign.days[0].outstanding, days === 5 ? 8 : 7)
+      assert.equal(campaign.days[0].outstanding, days === 5 ? 9 : 8)
       assert(campaign.days.slice(1).every((day) => day.outstanding === 0))
       assert.deepEqual(campaign.errors, ['Bell interrupted work on day 1'])
     },
@@ -534,14 +534,11 @@ test('an automatic start just after dawn cannot spend ore promised to another or
   assert(budget(s, []).ok)
 })
 
-test('only two single pinecones hang low and a running jump cannot reach a full bough', () => {
+test('a running jump cannot replace a second elf at a pair-height cone', () => {
   const branches = patches.filter((p) => p.item === 'cone')
-  assert.deepEqual(
-    branches.filter((p) => !p.high).map((p) => p.capacity),
-    [1, 1],
-  )
+  assert(branches.every((p) => p.capacity === 1))
   const low = branches.filter((p) => p.high === 1)
-  assert.equal(low.length, 4)
+  assert(low.length > branches.length / 2)
   for (const site of low) {
     const e = new Expedition(2, 1, 'wooden')
     const t = e.t

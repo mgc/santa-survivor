@@ -1838,12 +1838,12 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   const original = suit.geometry.index!
   const panel = suit.geometry.getAttribute('panel')
   const indices = new Map(Array.from(models.meshes, ([k, g]) => [k, g.index]))
-  const firs = ['FlagFir', 'Yule', 'WhitePine', 'MarkedPine', 'ArchSprays'].map((name) => {
+  const firs = ['FlagFir', 'Yule', 'BlueSpruce', 'MarkedPine', 'ArchSprays'].map((name) => {
     const source = models.geometry(name)
-    const geometry = ['FlagFir', 'Yule', 'WhitePine'].includes(name) ? solidFirst(source) : source
+    const geometry = ['FlagFir', 'Yule', 'BlueSpruce'].includes(name) ? solidFirst(source) : source
     if (geometry !== source) {
       const mesh = new T.Mesh(geometry)
-      mesh.name = name
+      mesh.name = name === 'BlueSpruce' ? 'ConeSpruce' : name
       scene.add(mesh)
     }
     return { name, geometry, full: geometry.index! }
@@ -1866,7 +1866,7 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
     assert(camera.far < 60)
     assert.strictEqual(scene.fog!.color, mist.color)
     assert.strictEqual(models.geometry('BlueSpruce').index, indices.get('BlueSpruce'))
-    for (const support of ['BirchPair', 'IceLedge', 'FlagFir', 'WhitePine', 'ConeBough'])
+    for (const support of ['BirchPair', 'IceLedge', 'FlagFir'])
       assert.strictEqual(models.geometry(support).index, indices.get(support))
     for (const { name, geometry, full } of firs) {
       const low = geometry.index!

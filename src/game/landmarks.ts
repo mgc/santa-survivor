@@ -158,31 +158,34 @@ export function landmarks(v: Valley, chest: Vec) {
   })
 
   const sites: Record<string, Vec> = {}
-  const pines: Record<string, Vec> = {}
-  function bough(id: string, center: Vec, dx: number, dz: number) {
+  // Keep the trail clearings for existing seeds. These are ordinary
+  // spruces and take the same chance of a cone as the rest of the forest.
+  const pines: Vec[] = []
+  function trailside(center: Vec, dx: number, dz: number) {
     const trunk = place(center, 1.92, 4.55, 0, (p) => {
       const q = shifted(p, dx, dz)
       return open(q, 1.18, 0.45) && Math.abs(elevation(q.x, q.z) - elevation(p.x, p.z)) < 1.1
     })
-    pines[id] = trunk
-    sites[id] = reserve(shifted(trunk, dx, dz), 1.18)
+    pines.push(trunk)
+    reserve(shifted(trunk, dx, dz), 1.18)
   }
   const midway = (path: Vec[]) => path[Math.floor(path.length * 0.5)]
   const quarry = v.links.find((l) => l.from === 'split' || l.to === 'split')!
   const quarryRoad = quarry.path
-  bough('uphill', shifted(fork, 0, -11), 3.44, 1.53)
-  bough('switchback', midway(quarryRoad), -3.69, -0.79)
-  bough('fenWest', shifted(pond, -10, -14.4), -1.26, -2.74)
-  bough('fenEast', shifted(pond, 10, -14.4), -2.25, -1.85)
-  const crown = (pines.crown = place(
+  trailside(shifted(fork, 0, -11), 3.44, 1.53)
+  trailside(midway(quarryRoad), -3.69, -0.79)
+  trailside(shifted(pond, -10, -14.4), -1.26, -2.74)
+  trailside(shifted(pond, 10, -14.4), -2.25, -1.85)
+  const crown = place(
     shifted(timber, -8.6, 6.2),
     1.91,
     4.48,
     0,
     (p) => open(shifted(p, -0.67, -4.09), 1.18, 0.4) && open(shifted(p, 1.86, -2.08), 1.18, 0.4),
-  ))
-  sites.crown2 = reserve(shifted(crown, -0.67, -4.09), 1.18)
-  sites.crown3 = reserve(shifted(crown, 1.86, -2.08), 1.18)
+  )
+  pines.push(crown)
+  reserve(shifted(crown, -0.67, -4.09), 1.18)
+  reserve(shifted(crown, 1.86, -2.08), 1.18)
 
   // Draw clearings with replacement. Several can follow the same trail,
   // leaving another gate with nothing nearby. The north lane runs into
@@ -270,20 +273,8 @@ export function landmarks(v: Valley, chest: Vec) {
       shifted(timber, d * Math.cos(a), d * Math.sin(a))
     sites['wood' + i] = place(center, 2.14, 3.92)
   }
-  // Fit the new branches to trees that are already in the seeded forest.
-  // Reserving an extra trunk before planting would renumber old save files.
-  function fruitSite(trunk: Vec, trees: Vec[], reach: number) {
-    for (let i = 0; i < 16; i++) {
-      const a = (Math.PI * i) / 8
-      const q = shifted(trunk, -Math.cos(a) * reach, Math.sin(a) * reach)
-      if (!open(q, 1.18, 0.45) || dist(q, orchard) < 5) continue
-      if (Math.abs(elevation(q.x, q.z) - elevation(trunk.x, trunk.z)) > 0.75) continue
-      if (trees.every((t) => t === trunk || dist(q, t) > 2.38)) return reserve(q, 1.18)
-    }
-  }
   return {
     ...signs,
-    fruitSite,
     sites,
     orchard,
     birches,

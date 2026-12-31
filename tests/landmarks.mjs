@@ -14,7 +14,7 @@ import {
   tune,
   until,
 } from './driver.mjs'
-import { cutLoad } from './journey.mjs'
+import { cutLoad, pineSpot } from './journey.mjs'
 import { patches } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
@@ -111,17 +111,18 @@ export async function harvest(d, report, t) {
   await sleep(1250)
   await shot(red, 'ore')
   await drop(red)
+  const cone = pineSpot(1)
   await Promise.all([
     place(red, -47.8, -19.72, patch('berry4'), -0.069),
-    place(blue, -49, -24.8, 1.57),
-    place(green, -48, -24.8, patch('cone2'), -0.1),
+    place(blue, cone.x, cone.z + 1.7, 0),
+    place(green, cone.x, cone.z + 0.65, 0),
   ])
   await key(blue, 'q')
   await agree(crew, (a) => a.s.players[green.p.id].on === blue.p.id)
   await sleep(619)
   await shot(red, 'orchard')
   await shot(green, 'reach')
-  await collect(green, 'cone2', 'cone', red)
+  await collect(green, cone.id, 'cone', blue)
   await collect(red, 'berry4', 'berries', blue)
   await key(blue, 'q')
   await agree(crew, (a) => !a.s.players[green.p.id].on)

@@ -45,14 +45,14 @@ import { evade } from './scripted-fight.ts'
 import { attackSpec } from '../src/game/combat.ts'
 import { isToolWeapon, shotTargets } from '../src/game/damage.ts'
 import { slapTarget } from '../src/game/slap.ts'
-import { budget, workForToday } from '../src/game/planner.ts'
+import { budget, coneTrip, workForToday } from '../src/game/planner.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { wispAt, wispSites } from '../src/game/wisps.ts'
 import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
 
-import { crossesCreek } from './crossing.ts'
+import { crossesCreek, crossesIce } from './crossing.ts'
 
 // Deterministic movement scripts. No inventory or position writes,
 // shortcuts, forced deliveries or time acceleration inside the simulation.
@@ -272,8 +272,12 @@ export class Expedition {
     // Head out on a job. Do not let an idle guard order override it.
     this.guards.delete(id)
     const p = this.s.players[id]
+    const cones =
+      ('item' in look && look.item === 'cone') ||
+      (p.hand?.kind === 'bundle' && p.hand.items.includes('cone'))
+    const crossing = cones ? crossesIce : crossesCreek
     const avoid = (a: Vec, b: Vec, pad: number) =>
-      crossesCreek(a, b, pad) ||
+      crossing(a, b, pad) ||
       highIcicles.some(
         (q) =>
           this.s.patches[q.id] &&
@@ -578,27 +582,28 @@ export class Expedition {
     if (this.s.difficulty === 'hard') this.guards.add(id)
     return requested - n
   }
-  // A pine bird needs a real lift. Walk out together, then separate at
-  // the bough so the base can also bring home a bundle of sticks.
+  // Walk the stack between trees, then separate so the base can
+  // bring home a bundle of sticks.
   *pine(
     base: string,
     picker: string,
     cones: number,
     sticks: number,
   ): Generator<void, number, void> {
-    const p = this.s.players[base]
     while (cones > 0) {
-      const site = patches
-        .filter((q) => q.item === 'cone' && q.high === 1 && this.s.patches[q.id])
-        .sort((a, b) => dist(a, p) - dist(b, p))[0]
-      assert(site, 'No paired branches left')
-      const pos = this.approach(base, site, false, true)
-      const other = partner(site, pos)
-      yield* this.together(this.go(base, pos, site), this.go(picker, other, site))
-      yield* this.press(base, 'lift', {}, this.s.players[picker])
-      assert.equal(this.s.players[picker].on, base)
-      const n = Math.min(cones, tune.capacity, this.s.patches[site.id])
-      for (let j = 0; j < n; j++) yield* this.press(picker, 'e', {}, site)
+      const route = coneTrip(this.s, cones)
+      const n = route.length
+      assert(n, 'No paired branches left')
+      for (const [j, site] of route.entries()) {
+        const pos = this.approach(base, site, false, j === 0)
+        if (!j) {
+          const other = partner(site, pos)
+          yield* this.together(this.go(base, pos, site), this.go(picker, other, site))
+          yield* this.press(base, 'lift', {}, this.s.players[picker])
+        } else yield* this.go(base, pos, site)
+        assert.equal(this.s.players[picker].on, base)
+        yield* this.press(picker, 'e', {}, site)
+      }
       const load = this.s.players[picker].hand
       assert(
         load?.kind === 'bundle' &&

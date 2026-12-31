@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { branches, destination, fenLead, guidance, places } from '../src/client/guide.ts'
+import { destination, fenLead, guidance, places } from '../src/client/guide.ts'
 import { atlasView, mapView, valleyArt, valleyIllustration } from '../src/client/valley-map.ts'
 import { duskDuration } from '../src/game/campaign.ts'
 import { stockYard, trailMetres } from '../src/game/planner.ts'
@@ -65,15 +65,14 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
       assert.equal(trailLamps[i].z, z)
     })
 
-    // Generated pin sizes use map percentages. Verify the whole hit area,
-    // including the four independently disappearing pinecone buttons.
+    // Generated pin sizes use map percentages. Verify the whole hit area.
     const full = mapView(s, p)
     const pins = [
       ...full.matchAll(
         /data-pin="(\w+)"[^>]*style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;height:([\d.]+)%"/g,
       ),
     ].map((m) => ({ id: m[1], x: +m[2], y: +m[3], w: +m[4], h: +m[5] }))
-    assert.equal(pins.length, (v.south ? 8 : 7) + Object.keys(branches).length)
+    assert.equal(pins.length, v.south ? 8 : 7)
     for (const a of pins) {
       assert(a.x >= a.w / 2 && a.x + a.w / 2 <= 100)
       assert(a.y >= a.h / 2 && a.y + a.h / 2 <= 100)
@@ -103,8 +102,7 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
           )
         }
     }
-    for (const k of patches) if (Object.hasOwn(branches, k.id)) s.patches[k.id] = 0
-    assert(!mapView(s, p).includes('class="map-pin bough"'))
+    assert(!full.includes('data-pin="cone-'), 'hunting locations stay off the map')
     assert(drawing === valleyIllustration())
   }
   selectValley(0)

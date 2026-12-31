@@ -4,13 +4,13 @@ import { bearing, dist, type Vec } from '../src/game/geometry.ts'
 import { crossesBox, speed, free } from '../src/game/movement.ts'
 import { southGate } from '../src/game/valley.ts'
 import { pathTo } from '../src/game/navigation.ts'
-import { elevation, valley, pond, fen } from '../src/game/terrain.ts'
+import { valley, pond, fen } from '../src/game/terrain.ts'
 import { cargoSize } from '../src/game/hauling.ts'
 import { target } from '../src/game/interaction.ts'
 import { flightTime } from '../src/game/inventory.ts'
 import { tune } from '../src/game/rules.ts'
 import { designs } from '../src/game/designs.ts'
-import { bench, chest, coneSpruce, patches, routes } from '../src/game/yard.ts'
+import { bench, chest, patches, routes } from '../src/game/yard.ts'
 import { wispNeed, wispMissing, starLit } from '../src/game/orders.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { Trial } from './simulation.ts'
@@ -262,7 +262,7 @@ test('a teammate can take the last log or ore, with one winner for simultaneous 
 test('six-elf stacks overshoot the highest bough, follow a jumping carrier and separate safely on a slap', () => {
   const t = new Trial(6),
     { s } = t
-  const high = patches.find((p) => p.id === 'crown3')!
+  const high = patches.find((p) => p.item === 'cone' && p.high === 2)!
   t.by('f', high, 1.36, -0.34)
   assert.match(t.send('f', 'e')!, /Stack/)
   for (let i = 4; i >= 0; i--) {
@@ -575,19 +575,18 @@ test('taking a sled by the handles cannot snap the riders and cargo through the 
   assert.deepEqual(v.cargo, parked.cargo)
 })
 
-test('three elves can hike up from Wisp Fen and pick both uphill-facing boughs', () => {
+test('three elves can hike out from Wisp Fen and pick two high cones', () => {
   const t = new Trial(3)
-  const west = patches.find((p) => p.id === 'fenWest')!
-  const east = patches.find((p) => p.id === 'fenEast')!
+  const [west, east] = patches.filter((p) => p.item === 'cone' && p.high === 2)
   assert.notEqual(west.trunk, east.trunk)
   for (const [i, id] of t.ids.entries()) t.by(id, fen, 0, -1.25 * i)
   t.ok('b', 'lift', {}, 0)
   t.ok('a', 'lift', {}, 0)
   const ice = { ...pond, w: pond.r, d: pond.r }
   for (const spot of [west, east]) {
-    assert(spot.trunk && elevation(spot.x, spot.z) > elevation(spot.trunk.x, spot.trunk.z))
+    assert(spot.trunk && spot.coneHeight! > 2 * tune.liftHeight)
     assert.equal(spot.high, 2)
-    const goal = { x: spot.x - 1.5, z: spot.z }
+    const goal = { x: spot.x, z: spot.z + 0.57 }
     const path = pathTo(t.a, goal, 0.5, (a, b, r) => crossesBox(a, b, ice, r))
     assert(path.length > 0)
     follow(t, [...path, goal])
@@ -599,9 +598,9 @@ test('three elves can hike up from Wisp Fen and pick both uphill-facing boughs',
   assert.deepEqual(item.items, ['cone', 'cone'])
 })
 
-test('Timber Run has two boughs for stacks of two and three elves', () => {
+test('separate pines support stacks of two and three elves', () => {
   const wood = patches.find((p) => p.id === 'wood')!
-  const boughs = patches.filter((p) => p.trunk === coneSpruce)
+  const boughs = [1, 2].map((high) => patches.find((p) => p.item === 'cone' && p.high === high)!)
   assert.deepEqual(boughs.map((p) => p.high), [1, 2])
   for (let n = 2; n <= 6; n++) {
     const t = new Trial(n),

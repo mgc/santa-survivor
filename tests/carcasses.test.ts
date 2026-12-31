@@ -360,8 +360,8 @@ test('the bear crown adds one slot, drops excess safely, and can pass to another
 test('the crow hat lets its wearer jump for low pinecones without a hotdog', () => {
   const t = new Trial()
   const { s, a, b } = t
-  const low = patches.find((q) => q.id === 'uphill')!
-  const high = patches.find((q) => q.id === 'crown3')!
+  const low = patches.find((q) => q.item === 'cone' && q.high === 1)!
+  const high = patches.find((q) => q.item === 'cone' && q.high === 2)!
   const id = ++s.serial
   s.crowns[id] = { ...spot, at: s.now, yaw: 0, by: a.id, kind: 'crowHat' }
   t.by('a', low)

@@ -61,7 +61,7 @@ for (const name of process.argv.slice(2)) {
   if (name === 'landmarks') {
     for (const mesh of doc.getRoot().listMeshes()) {
       // The shadow wedges have no spray UVs.
-      if (/^(BlueSpruce|WhitePine|FlagFir|MarkedPine|ArchSprays|ConeBough)(Shadow)?$/.test(mesh.getName()))
+      if (/^(BlueSpruce|FlagFir|MarkedPine|ArchSprays)(Shadow)?$/.test(mesh.getName()))
         packPairs(mesh.listPrimitives()[0], mesh.getName().endsWith('Shadow') ? 0 : 1, '_WIND')
     }
   }

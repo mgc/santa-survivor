@@ -72,6 +72,7 @@ export function loadTime(metres: number, pace: number, qty: number) {
   return (metres / pace + metres / (0.868 * pace) + 4 + 0.3 * qty) * 1000
 }
 let sources: { p: Patch; m: number }[]
+let branches: Patch[]
 let grove: { p: (typeof redwoods)[number]; m: number }[]
 let saplings: { p: Patch; m: number }[]
 onYard(() => {
@@ -80,11 +81,12 @@ onYard(() => {
     // Standing redwoods require two elves and a physical saw. Account
     // for them separately when planning the long Hard campaign.
     .filter((p) => p.tool !== 'saw')
-    // Budget for two-elf branches. Taller stacks, felling and the rare
-    // single cones at ground level are optional help on the route.
+    // Plan for pairs. A low cone, taller stack or felled tree is a bonus.
+    // Never assign a solo elf a required trip to find a wild cone.
     .filter((p) => p.high === 1 || (!p.high && p.item !== 'cone'))
     .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
     .sort((a, b) => a.m - b.m)
+  branches = sources.filter(({ p }) => p.item === 'cone').map(({ p }) => p)
   grove = redwoods.map((p) => ({ p, m: trailMetres(p) })).sort((a, b) => a.m - b.m)
   saplings = [...smallTrees.values()]
     .map((p) => ({ p, m: trailMetres(p) }))
@@ -178,6 +180,42 @@ export function stockYard(s: World, crew: number) {
 
 function available(p: Patch, s: World) {
   return !p.tool || s.owned.includes(p.tool) ? (s.patches[p.id] ?? 0) : 0
+}
+
+// The closest cone to the workshop can be a long way from the next one.
+// Try each starting tree, then walk to its closest remaining neighbour.
+// A full pack needs at most four stops. Nobody sees this list on the map.
+export function coneTrip(s: World, count: number, used?: Set<Patch>) {
+  if (count <= 0) return []
+  const trees = branches.filter((p) => available(p, s) && !used?.has(p))
+  const stops = Math.min(trees.length, count, tune.capacity)
+  let route: Patch[] = []
+  let metres = Infinity
+  for (const first of trees) {
+    const path = [first]
+    let length = dist(first, chest)
+    while (path.length < stops) {
+      const last = path[path.length - 1]
+      let next: Patch | undefined
+      let nearest = Infinity
+      for (const q of trees) {
+        if (path.includes(q)) continue
+        const d = dist(last, q)
+        if (d < nearest) {
+          nearest = d
+          next = q
+        }
+      }
+      path.push(next!)
+      length += nearest
+    }
+    length += dist(path[path.length - 1], chest)
+    if (length < metres) {
+      metres = length
+      route = path
+    }
+  }
+  return route
 }
 
 function extraTimber(s: World, crew: number) {
@@ -356,6 +394,28 @@ export function budget(
       wisp = units
       continue
     }
+    if (item === 'cone' && units) {
+      // A walking stack can carry one bundle between several trees.
+      const used = new Set<Patch>()
+      while (crew >= 2 && units > 0) {
+        const route = coneTrip(s, units, used)
+        if (!route.length) break
+        const last = route.length - 1
+        const m = (trailMetres(route[0]) + trailMetres(route[last])) / 2
+        // Both elves spend time lifting, detouring around trees and aiming.
+        let trip = loadTime(m, pace, route.length) + 3000 + 1000 * route.length
+        for (const [i, tree] of route.entries()) {
+          used.add(tree)
+          take?.patches.set(tree, 1)
+          if (i) trip += (1200 * dist(route[i - 1], tree)) / pace
+        }
+        loads.push(trip, trip)
+        lifts++
+        units -= route.length
+      }
+      shortages.cone = units
+      continue
+    }
     for (const { p, m } of sources) {
       if (!units) break
       if (p.item !== item || (p.high && crew < 2)) continue
@@ -365,7 +425,7 @@ export function budget(
       while (n > 0) {
         const qty = Math.min(tune.capacity, n)
         const travel = loadTime(m, pace, qty)
-        // Each trip for pinecones ties up two elves until they climb
+        // A lifted harvest ties up two elves until they climb
         // down. Count both, including time to align shoulders and pick.
         if (p.high) {
           loads.push(travel + 4000, travel + 4000)
@@ -544,7 +604,7 @@ export function offer(
   const rules = rulesFor(s)
   const count = baseGoal(day, crew, rules, s.days)
   if (day === 1) {
-    // One lift can fill a pack with pinecones. Solo has no partner.
+    // A pair can fill one pack while walking between trees.
     // Split the timber jobs so the berry trail matters from the start.
     const birds = crew === 1 ? 0 : Math.min(crew, tune.capacity, count - 2)
     const timberToys = count - birds

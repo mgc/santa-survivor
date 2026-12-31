@@ -40,7 +40,6 @@ import { canRestart, crownFor, ended, live, maxHealth, online, wornHat, type Wor
 import { santaHits } from './santa-hits.ts'
 import { dayView } from './day.ts'
 import {
-  branches,
   destination,
   guidance,
   learning,
@@ -763,12 +762,11 @@ export function createHud(
       }
       if (pinned === 'kitchen' && indoors(p)) pinned = undefined
       if (pinned) {
-        const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
         const landmark = places[pinned as keyof typeof places]
         const reached =
           pinned === 'bench' ? stationAt(p, s) === 'bench' : landmark && dist(p, landmark) < 2.8
-        const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
-        if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
+        const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === pinned)
+        if (reached || (gathered && (learning(s) || pinned === 'cone'))) pinned = undefined
       }
       const visible = others.filter((q) => indoors(q) === indoors(p))
       guide = indoors(p)

@@ -10,7 +10,7 @@ import { tune } from '../src/game/rules.ts'
 import { trailDistance, valley } from '../src/game/terrain.ts'
 import { entrances, openGates } from '../src/game/trail-network.ts'
 import { newWorld } from '../src/game/world.ts'
-import { patches, selectValley, spawn } from '../src/game/yard.ts'
+import { forest, patches, selectValley, spawn, stands } from '../src/game/yard.ts'
 
 afterEach(() => selectValley(0))
 
@@ -34,7 +34,10 @@ test('moving supplies preserves the yard, site IDs and opening stock for every c
       stock: spawn.map((_, i) => {
         const s = newWorld()
         stockYard(s, i + 1)
-        return s.patches
+        // Cone IDs follow the selected trees and vary with the seed.
+        return Object.fromEntries(
+          Object.entries(s.patches).filter(([id]) => !id.startsWith('cone-')),
+        )
       }),
     }
   }
@@ -42,6 +45,25 @@ test('moving supplies preserves the yard, site IDs and opening stock for every c
   for (const seed of [0, 1, 3871873900, 2888529120, 0xffff_ffff]) {
     assert.deepEqual(record(seed), baseline)
   }
+})
+
+test('cone locations follow the seed and one small spruce in ten bears a single cone', () => {
+  function survey(seed: number) {
+    selectValley(seed)
+    const eligible = forest.filter((q) => stands.get(q.id)?.model === 'BlueSpruce')
+    const cones = patches.filter((q) => q.item === 'cone')
+    assert.equal(cones.length, Math.round(eligible.length / 10))
+    assert.equal(new Set(cones.map((q) => q.trunk!.id)).size, cones.length)
+    for (const q of cones) {
+      assert.equal(q.capacity, 1)
+      assert.equal(stands.get(q.trunk!.id)?.model, 'BlueSpruce')
+      assert(free(q, tune.radius))
+    }
+    return cones
+  }
+  const first = survey(1)
+  for (const seed of [0, 2, 3, 4, 5, 6, 7, 8, 0xffff_ffff]) assert.notDeepEqual(survey(seed), first)
+  assert.deepEqual(survey(1), first)
 })
 
 test('each open exit can offer axe materials or a longer search, with clear pickup spots', () => {
