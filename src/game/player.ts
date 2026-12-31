@@ -198,7 +198,6 @@ export const keys = [
   'restart',
   'difficulty',
   'campaign',
-  'map',
   'buy',
   'undo',
   'e',

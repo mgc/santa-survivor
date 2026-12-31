@@ -335,10 +335,16 @@ async function campaign() {
     await sample({ device: 'connected', buttons: [1] })
     await sample()
     assert.equal(red.p.hand?.kind, 'bow')
+    // Reload can take long enough for the other peer to notice the
+    // disconnect. The belt survives that handoff, held items drop.
+    await tap(14)
+    await until(() => !red.p.hand && red.p.pack[0]?.kind === 'bow')
     await page.reload()
     await page.waitForSelector('#play:visible', { timeout: 25000 })
     await text('#context', 'Menu Help')
     await sample({ device: 'connected' })
+    await tap(14)
+    await until(() => red.p.hand?.kind === 'bow')
     await tap(9)
     await text('.pad-status', 'Controller connected')
     assert.equal(await layout.inputValue(), 'Controller')

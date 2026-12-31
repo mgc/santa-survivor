@@ -12,19 +12,19 @@ import { flags, laterSpawn, patches, selectValley } from '../src/game/yard.ts'
 import { lampLight, trailLamps } from '../src/lamp-light.ts'
 
 test('workshop lighting survives texture disposal and changing maps', (t) => {
-  t.after(() => selectValley())
-  const classic = lampLight()
-  const pixels = classic.image.data
-  classic.dispose()
+  t.after(() => selectValley(0))
+  const first = lampLight()
+  const pixels = first.image.data
+  first.dispose()
   selectValley(7)
   const next = lampLight()
-  assert.notEqual(next, classic)
+  assert.notEqual(next, first)
   assert.equal(next.image.data, pixels)
   next.dispose()
 })
 
 test('a new valley moves the drawing, guides and lamps together, then restores the original', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const original = valleyIllustration()
   const before = places
   const sheets = new Map<number, string>()
@@ -36,9 +36,9 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
     s.mapSeed = seed
     s.phase = 'working'
     stockYard(s, 2)
-    const v = valley!
+    const v = valley
     const drawing = valleyIllustration()
-    assert(drawing !== original)
+    assert.equal(drawing === original, seed === 0)
     assert(!/NaN|undefined|Infinity/.test(drawing))
     assert(drawing.includes('viewBox="0 0 160 133"'))
     assert(!valleyArt().includes('data-pin'))
@@ -107,13 +107,13 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
     assert(!mapView(s, p).includes('class="map-pin bough"'))
     assert(drawing === valleyIllustration())
   }
-  selectValley()
+  selectValley(0)
   assert.deepEqual(places, before)
   assert(original === valleyIllustration())
 })
 
 test('waypoints point through an open gate before switching to the final landmark', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const s = newWorld()
   s.phase = 'working'
   s.day = 2
@@ -131,17 +131,15 @@ test('waypoints point through an open gate before switching to the final landmar
     Object.assign(p, { x, z })
     assert.deepEqual(guidance(s, p, [], id), places[id])
   }
-  selectValley()
-  assert.deepEqual(guidance(s, newElf(0), [], 'fen'), places.fen)
 })
 
 test('rescue guidance follows the ice sheet when the river and fen trade sides', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const s = newWorld(),
     p = newElf(0),
     friend = newElf(1)
   friend.hp = 0
-  for (const seed of [1, 2, 3, 4, undefined]) {
+  for (const seed of [1, 2, 3, 4, 0]) {
     selectValley(seed)
     for (const sheet of ['fen', 'hollowNorth', 'hollowSouth'] as const) {
       const { x, z } = sheet === 'fen' ? pond : creek
@@ -149,14 +147,14 @@ test('rescue guidance follows the ice sheet when the river and fen trade sides',
       friend.z = z
       s.iceHoles = { [sheet]: { x, z, at: 0, openedAt: 0, victim: friend.id } }
       const help = guidance(s, p, [friend])
-      const label = sheet === 'fen' ? 'Wisp Fen' : valley ? 'River crossing' : 'Holly Hollow'
+      const label = sheet === 'fen' ? 'Wisp Fen' : 'River crossing'
       assert(help?.label.endsWith(label))
     }
   }
 })
 
 test('long Fen trails advance the dusk reminder with snow cover and walking speed', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const s = newWorld(0, 'easy', 12)
   s.phase = 'working'
   s.day = 8 // Bank a wisp for the next morning's first console.
@@ -168,7 +166,7 @@ test('long Fen trails advance the dusk reminder with snow cover and walking spee
     }
     return 0
   }
-  assert.equal(lead(), 28)
+  const initial = lead()
   // This route takes a detour out to the river.
   selectValley(231)
   const running = trailMetres(places.fen) / tune.speed
@@ -178,6 +176,8 @@ test('long Fen trails advance the dusk reminder with snow cover and walking spee
   assert(lead() < dry)
   s.lastStormDay = 7
   assert(lead() > dry)
-  selectValley()
-  assert.equal(lead(), 28)
+  selectValley(0)
+  s.owned = []
+  s.lastStormDay = undefined
+  assert.equal(lead(), initial)
 })

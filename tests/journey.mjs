@@ -22,16 +22,15 @@ import {
   menu,
 } from './driver.mjs'
 import { logPatch, timberTarget } from '../src/game/timber.ts'
-import { free, clear, crossesBox } from '../src/game/movement.ts'
+import { free, clear } from '../src/game/movement.ts'
 import { pathTo } from '../src/game/navigation.ts'
 import { forward } from '../src/game/geometry.ts'
 import { onPond } from '../src/game/ice.ts'
 import { wispAt, wispSites } from '../src/game/wisps.ts'
-import { fen, patches, creekBanks, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
+import { fen, patches, mill, chest, bench, tree, wrap } from '../src/game/yard.ts'
+import { crossesCreek } from './crossing.ts'
 
 const letters = ['w', 'wd', 'd', 'ds', 's', 'sa', 'a', 'aw']
-// The shortcut to Holly Hollow crosses breakable ice. Take the bridge.
-const crossesCreek = (a, b, r) => creekBanks.some((o) => crossesBox(a, b, o, r))
 export async function walkTo(a, goal, tol = 0.37, turn = true) {
   const begin = Date.now()
   let path = [],

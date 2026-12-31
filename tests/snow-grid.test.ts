@@ -29,7 +29,7 @@ function landscape() {
 const { grid, scene } = landscape()
 
 test('the fine patch follows boots into the shifted valley on both graphics settings', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const camera = new T.PerspectiveCamera()
   for (const seed of [38, 180]) {
     selectValley(seed)
@@ -241,9 +241,9 @@ test('flurries prepare the detail buffers before cutting into the visible snow',
 
 test('the moving 7 cm patch mates with the base across tiles and reuses six blocks per step', () => {
   const camera = new T.OrthographicCamera(-80, 80, 80, -80, 0.01, 90)
-  camera.position.set(0, 45, -36)
+  camera.position.set(mapCenter.x, 45, mapCenter.z)
   camera.up.set(0, 0, -1)
-  camera.lookAt(0, 0, -36)
+  camera.lookAt(mapCenter.x, 0, mapCenter.z)
   camera.updateMatrixWorld()
   const blocks = () =>
     scene.children
@@ -279,7 +279,9 @@ test('the moving 7 cm patch mates with the base across tiles and reuses six bloc
       const index = g.index!
       function point(j: number) {
         const v = index.getX(j)
-        return Math.round((pos.getZ(v) + 108) * 14) * span + Math.round((pos.getX(v) + 72) * 14)
+        const u = pos.getX(v) - mapCenter.x + 72
+        const w = pos.getZ(v) - mapCenter.z + 72
+        return Math.round(w * 14) * span + Math.round(u * 14)
       }
       for (let i = start; i < Math.min(index.count, start + count); i += 3) {
         const a = point(i),
@@ -298,18 +300,19 @@ test('the moving 7 cm patch mates with the base across tiles and reuses six bloc
     assert.equal(edges.size, (4 * (stride - 1)) / skip)
     assert.equal(blocks().length, 9)
   }
-  check(-0.02, 0.01)
+  const { x, z } = mapCenter
+  check(x - 0.02, z + 0.01)
   const first = blocks()
-  grid.update(camera, 1, { x: 0.12, z: -0.07 })
+  grid.update(camera, 1, { x: x + 0.12, z: z - 0.07 })
   assert.deepEqual(blocks(), first)
-  check(1, 0)
+  check(x + 1, z)
   assert.equal(blocks().filter((version, i) => version === first[i]).length, 6)
-  check(-69.8, -99)
-  check(69.9, 26.5)
+  check(x - 69.8, z - 63)
+  check(x + 69.9, z + 62.5)
   grid.setLow({ snow: powder, ice })
-  check(0, -35.9, coarseStep)
-  check(63, 25, coarseStep)
-  check(-52, -71, coarseStep)
+  check(x, z + 0.1, coarseStep)
+  check(x + 63, z + 61, coarseStep)
+  check(x - 52, z - 35, coarseStep)
   grid.setLow()
   check(13.5, -50.5)
   grid.update(camera, 0)

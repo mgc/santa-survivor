@@ -5,7 +5,7 @@ import { maxDepth } from './game/snowpack.ts'
 import type { Vec } from './game/geometry.ts'
 import { detailGrid } from './snow-detail.ts'
 
-// The horizon bake covers 8 × 8 squares of 18 metres. One strip has
+// The horizon grid covers 8 × 8 squares of 18 metres. One strip has
 // 673 × 85 vertices, small enough for a shared pair of 16-bit index buffers.
 const across = 8
 export const dense = 84

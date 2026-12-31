@@ -23,7 +23,10 @@ import type { Sled } from '../src/game/world.ts'
 import { snowHeight } from '../src/snow.ts'
 import { replica } from './replica.ts'
 import { iceSeeds } from './ice-seeds.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// A broad eastern sheet for unpowered sled crossings.
+trialMap(16)
 
 const [west, east] = icePatches
 const dt = 1 / tune.hz
@@ -37,15 +40,15 @@ function travel(t: Trial, x: number, ticks = 1, z = 0) {
 }
 
 test('two level, walkable sheets leave snow at spawn and up the central lane', () => {
-  assert.equal(icePatches.length, 2)
+  assert.equal(icePatches.filter((p) => Math.abs(p.x) < 23 && p.z > -14 && p.z < 26).length, 2)
   assert(west.x < wood.x && west.z > wood.z + 6)
-  assert(onIce(-15, 18) && !onIce(cabin.x, 3.42))
+  assert(onIce(west.x, west.z) && !onIce(cabin.x, 3.42))
   for (const p of spawn) assert(!onIce(p.x, p.z))
   for (let z = -3; z < 16; z += 0.25) {
     for (const x of [-5, 0, 5]) assert(!onIce(x, z))
   }
-  for (const p of icePatches) {
-    for (let x = p.x - 4; x <= p.x + 4; x += 0.25) {
+  for (const p of [west, east]) {
+    for (let x = p.x - p.rx * 0.75; x <= p.x + p.rx * 0.75; x += 0.25) {
       assert(onIce(x, p.z) && free({ x, z: p.z }, 0.79))
       assert.equal(snowHeight(x, p.z), 0)
     }
@@ -627,9 +630,9 @@ test('three grounded strides trigger a harmless slide, even after letting go of 
 })
 
 test('holding a direction across either patch gives fresh steps between two falls and gets out', () => {
-  for (const patch of icePatches) {
+  for (const patch of [west, east]) {
     const t = new Trial()
-    const p = t.by('a', patch, -3.35, 0)
+    const p = t.by('a', patch, -patch.rx + 0.1, 0)
     const falls: number[] = []
     let recovered = 0
     for (let tick = 0; tick < 125; tick++) {

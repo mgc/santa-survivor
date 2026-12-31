@@ -7,7 +7,6 @@ import { cabin, deck } from './game/yard.ts'
 import { elevation, valley } from './game/terrain.ts'
 import { winterSun, winterWind } from './air.ts'
 import { splitMix } from './random.ts'
-import sunSettings from '../art/sun.json' with { type: 'json' }
 import { glow, mix, random, sunLayer, type Models } from './models.ts'
 import { lampShader, trailShader } from './lamp-light.ts'
 import { turbulence } from './noise.ts'
@@ -146,7 +145,7 @@ const skyShader = `
 // velocity gives each flake a short, camera-relative exposure streak.
 function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const n = 20500,
-    rng = random(371 ^ (valley?.seed ?? 0))
+    rng = random(371 ^ valley.seed)
   const seeds = new Float32Array(n * 3)
   for (let i = 0; i < seeds.length; i++) seeds[i] = rng()
   const g = new T.BufferGeometry()
@@ -157,7 +156,7 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       uniforms: {
         time: { value: 0 },
         gust: { value: 0 },
-        crossWind: { value: valley ? valley.snow.wind - 0.16 : 0 },
+        crossWind: { value: valley.snow.wind - 0.16 },
         travel: { value: 0 },
         resolution: { value: 1 },
         daylight: m.daylight,
@@ -300,17 +299,13 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const mist = new T.FogExp2(0xacbee3, 0.014)
   s.fog = mist
   const horizon = winterSun()
-  const weatherFrame = new T.Vector4(1, 0, 0, 0)
-  const moonAxis = new T.Vector2(-0.097, -1)
-  if (valley) {
-    // Rotate the texture plane, preserving its seamless clock cycle.
-    // The pattern travels opposite its (+4,-1) lookup velocity.
-    const wind = winterWind()
-    const angle = Math.atan2(wind.y, wind.x) - Math.atan2(1, -4)
-    const roll = splitMix(valley.seed ^ 0x9ec01495)
-    weatherFrame.set(Math.cos(angle), Math.sin(angle), roll(), roll())
-    moonAxis.set(horizon.x, horizon.z)
-  }
+  // Rotate the texture plane, preserving its seamless clock cycle.
+  // The pattern travels opposite its (+4,-1) lookup velocity.
+  const wind = winterWind()
+  const angle = Math.atan2(wind.y, wind.x) - Math.atan2(1, -4)
+  const roll = splitMix(valley.seed ^ 0x9ec01495)
+  const weatherFrame = new T.Vector4(Math.cos(angle), Math.sin(angle), roll(), roll())
+  const moonAxis = new T.Vector2(horizon.x, horizon.z)
   const skydome = new T.Mesh(
     new T.SphereGeometry(202, 48, 28),
     new T.ShaderMaterial({
@@ -381,7 +376,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     0xffc886, 0x93b5ff, 0xff8c3d, 0x98b6ef, 0x6685c9, 0xffde93, 0xbab6c9, 0x6879a9, 0x91b1dd,
     0x334f7e, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
   ].map((v) => new T.Color(v))
-  const azimuth = new T.Vector3().fromArray(valley?.sun ?? sunSettings.direction).normalize()
+  const azimuth = horizon.clone().normalize()
   m.sunlight = new ValleyShadows(azimuth, renderer.capabilities.maxTextureSize)
   const flakes = snowflakes(s, renderer, m)
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),

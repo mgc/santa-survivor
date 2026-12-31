@@ -10,7 +10,10 @@ import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/terrain.ts'
 import type { Sled } from '../src/game/world.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// Broad eastern ice and a steep approach to Timber Run.
+trialMap(16)
 
 const yard = { x: 0, z: 19 }
 function rig(mode: 'push' | 'ride', start: Vec = yard, yaw = 0, loaded = false) {
@@ -120,13 +123,16 @@ test('a released sled rolls through the foot of the hill, then stops in the leve
     for (let i = 0; i < 9; i++) step()
     assert(v.vz > 9 && v.vz < 10.5 && v.gliding)
     for (let i = 0; i < 3 * tune.hz; i++) step(0, 0, Math.PI, true)
-    assert(v.z > -10 && v.z < -6)
+    assert(v.z > -10 && v.z < 0)
     assert.equal(v.vz, 0)
     assert(!v.gliding)
   }
 })
 
-test('the downhill run builds up to full speed on the long steep section', () => {
+test('the downhill run builds up to full speed on the long steep section', (t) => {
+  // This descent keeps a straight, unobstructed stretch for two seconds.
+  trialMap(24)
+  t.after(() => trialMap(16))
   for (const mode of ['push', 'ride'] as const) {
     const { v, step, t } = rig(mode, timber, Math.PI)
     t.s.day = 3
@@ -177,7 +183,8 @@ test('a second rider adds no uphill power, and a pusher takes priority over a ri
 })
 
 test('a reversing pusher hits the yard boundary with the handles still attached and can pull clear', () => {
-  const { t, v, step } = rig('push')
+  // Back into the fence beside the south gate.
+  const { t, v, step } = rig('push', { x: 5, z: 19 })
   for (let i = 0; i < 60; i++) step(-1)
   assert.equal(v.vz, 0)
   assert(Math.abs(dist(v, t.a) - 1.45) < 1e-6)

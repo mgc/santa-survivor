@@ -163,7 +163,7 @@ test('The guide finds radio sticks, uses daylight while waiting on wisps and fin
   s.stock.stick = 4
   assert.match(next()!.tip, /Queue a car/)
   s.now = s.deadline - tune.duskStart - 20000
-  assert.equal(next()?.label, 'Wisp Fen')
+  assert.equal(next()?.onward, 'Wisp Fen')
   p.pack[1] = { id: ++s.serial, kind: 'walkieTalkie' }
   assert.equal(next()?.label, 'Wrapping table')
   assert.match(next()!.tip, /2 to equip the Walkie Talkie/)
@@ -196,7 +196,7 @@ test('At dusk minus 28 seconds, suggest the Fen without overriding pins or gifts
   assert.equal(next()?.label, 'Magic Mill')
   s.now++
   assert.equal(fenLead(s), 28)
-  assert.equal(next()?.label, 'Wisp Fen')
+  assert.equal(next()?.onward, 'Wisp Fen')
   assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
   p.hand = { id: ++s.serial, kind: 'car' }
   assert.equal(next()?.label, 'Wrapping table')
@@ -218,7 +218,7 @@ test('12 Days gives the crew time to bank wisps for tomorrow even before buying 
   assert.equal(fenLead(s), 0)
   s.day++
   assert.equal(fenLead(s), 28)
-  assert.equal(next()?.label, 'Wisp Fen')
+  assert.equal(next()?.onward, 'Wisp Fen')
   assert.deepEqual(s.orders, [])
   s.stock.wisp = 1
   assert.equal(fenLead(s), 0)
@@ -460,7 +460,7 @@ test('an approaching wolf clears automatic tool guidance until the fight ends', 
 
 test('the axe guide tracks a nearby notched stick tree until the last cut', () => {
   const { s, p } = morning()
-  const tree = smallTrees.get('forest3')!
+  const tree = smallTrees.values().next().value!
   p.hand = { id: ++s.serial, kind: 'axe' }
   p.x = tree.x
   p.z = tree.z - 1.68

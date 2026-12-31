@@ -8,7 +8,7 @@ import { bowMat, mill, wrap, tree } from '../src/game/yard.ts'
 import { target } from '../src/game/interaction.ts'
 
 function room(saw: boolean, qty = 1) {
-  const game = new Shift(42)
+  const game = new Shift(42, 1)
   for (const id of ['red', 'blue']) game.join(id, 100)
   for (const id of ['red', 'blue']) game.press(id, { key: 'ready', seq: 1, round: 0, yaw: 0 }, 101)
   const s = game.s
@@ -19,7 +19,7 @@ function room(saw: boolean, qty = 1) {
 }
 
 function peer(base: A.Doc<GameDoc>, seat: string, now: number) {
-  const game = new Shift(42),
+  const game = new Shift(42, 1),
     projection = new Projection()
   game.coordinator = seat === 'red'
   game.localSeat = seat

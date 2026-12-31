@@ -14,7 +14,7 @@ import type { snowLayer } from './snow-layer.ts'
 export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof snowLayer>) {
   const sheet = new T.PlaneGeometry(1, 1, 27, 2)
   const g = new T.InstancedBufferGeometry()
-  const rng = random(763 ^ (valley?.seed ?? 0))
+  const rng = random(763 ^ valley.seed)
   g.instanceCount = 72
   g.setIndex(sheet.index)
   g.setAttribute('position', sheet.getAttribute('position'))
@@ -28,7 +28,7 @@ export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof sno
     snowPack: { value: snow.map },
     cover: snow.cover,
     axis: {
-      value: valley ? winterWind() : new T.Vector2(0.9874, 0.158),
+      value: winterWind(),
     },
     daylight: m.daylight,
     time: { value: 0 },

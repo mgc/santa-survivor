@@ -13,7 +13,7 @@
 | [Difficulty tuning](difficulty-tuning.md) | Edit the six shared presets, compare forecasts and publish changes from the Workbench |
 | [Graphics lab](graphics.md) | [Interactive comparison](../evidence/graphics/index.html), rendering techniques and 18-route timing results |
 | [Combat playtest](wolf-combat.md) | Guard and dodge timing, weapon comparisons and encounter checks |
-| [Random maps](procedural-valleys.md) | Try the atlas, replay a seed and test trails, gates and terrain |
+| [Valley atlas](procedural-valleys.md) | Explore maps and test trails, gates and terrain |
 | [Cannon](cannon.md) | How to lift, steer and fire it, plus the rules for sharing one load across the room |
 | [Proximity voice](voice.md) | Microphone controls, [one-way audio checks](voice.md#if-only-one-player-can-hear), hearing range and snowy forest acoustics |
 | [Game analytics](analytics.md) | Privacy settings, team sizes, return rates, local preview and private Cloudflare deployment |
@@ -24,7 +24,7 @@ Up to ten elves share one workshop in the run-up to Christmas. Make the toys on 
 
 Choose a campaign next to **Team difficulty** in the lobby. Dusk is part of the shift.
 
-**Classic** keeps the original valley. Turn on **Random map** under the campaign duration for new terrain, trails and gates. **Reroll** changes the valley for everyone and clears ready votes. The same map lasts all campaign. A restart or replay rolls a new one. See the [atlas and seed guide](procedural-valleys.md).
+Each campaign gets a new valley. Share your room invite to bring everyone to the same map. You keep the same trails, landmarks and gates until you restart or play again. Explore other layouts in the [valley atlas](procedural-valleys.md).
 
 | Campaign | Dates | Shift | Dusk | Scheduled play | With two minutes per upgrade vote |
 |---|---|---|---|---|---|
@@ -56,7 +56,7 @@ To customize your elf, click the pencil beside **You** in the lobby. During a sh
 
 The same link works throughout the game. Friends can drop in on a working shift, join a decision in Dream Upgrades, help in the siege or vote for a replay. Use **I** to copy it again. Orders, wildlife and Santa’s strength use the number of elves at dawn. They adapt next morning. At ten occupied or reserved seats a visitor can wait and retry with the same link.
 
-The lobby opens while the yard loads and the game checks the room. You can open **Controls**, copy an existing invite or choose a difficulty and campaign. You can even confirm a solo start and cancel it while you wait. Those choices apply only if you open the lobby yourself. If your crew is already playing, you join their game.
+The progress bar tracks the yard loading. While **Connecting…** spins, you can edit your elf, open **Controls**, copy an existing invite or choose a difficulty and campaign. When the room opens, the snow clears and the button changes to **Start** if you’re alone. With friends, you can mark yourself ready. A crew you join keeps its own settings. If your friends are already playing, you join their game.
 
 If nobody answers for five seconds and there’s a free seat, a new player can host a recent game and keep it going. Reload the original tab to reclaim your seat and belt. If all ten seats are held, wait for one to open or choose **New Room**. Once a deserted game’s reconnect time runs out, the next crew gets a fresh lobby with the same link, difficulty and campaign length.
 
@@ -224,7 +224,7 @@ Snowshoes and skis keep you near the surface and add 30% of base speed on snow. 
 
 A hard crash throws you off and drops the item in your hand. **Skis** cost 35 HP on every difficulty. Press **E** to put them back on. **Horse and sled crashes** cost 35 HP on Easy. On Medium and Hard, everyone aboard goes down, including the sled pusher and passengers in a towed sled. Strapped cargo stays aboard. A teammate hit at top speed also goes down. Hold **E** beside a fallen elf to revive them.
 
-On Classic, look for blue ice in the southwest corner of the yard and by the workshop. On Random maps the ice moves around the yard and can cover part of a meadow. **Snowshoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
+Look for blue ice in the yard and in meadows. Its location varies between valleys. **Snowshoes** give you traction on ice. Without them, your elf slips and slides on their seat after about three steps. **Hold a movement key to get up** and take a few more steps. You keep your health and whatever you’re carrying. Aim a sled before you reach the ice, since it coasts a long way. Enemies can skid past you, too.
 
 At dusk, blue wisps drift over the ice at Wisp Fen, sometimes near the middle. Even the closest one takes a few steps to reach. Bring a partner who can pull you out.
 
@@ -236,11 +236,11 @@ The count by **Invite** includes everyone connected, even elves inside the cabin
 
 Pick up the **recorder** by the blue bed with **E**. Hold the left mouse button or **C** to play. You walk 40% slower immediately. After one second, enemies within 90 metres follow you, even into the cabin. Release to stop luring them. The first outdoor note of the campaign calls a wolf from the Wisp Fen trail. Even a quick tap starts that hunt, and the wolf keeps following you after you stop.
 
-On Classic, head west for Holly Hollow and the Split Crown mine, or pass the cabin for the two uphill shortcuts. Timber Run is on the ridge. Four big oaks grow in the clearings east of it. On Random maps, read the signs by each open gate or check the map for a route. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.
+Read the signs by each open gate or check the map for a route to Holly Hollow, Split Crown or Timber Run. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.
 
 **Use the two-handled saw together.** Unlock it for 3 points, then craft one at the Workbench with 1 wood and 2 stones. Find it on the snow in front of the bench. With empty hands, stand at opposite ends and press **E** within a second of each other. Steer together with **WASD**, just like the [cannon](cannon.md). Bring the middle of the blade to a trunk. Release the movement keys and agree on a starting side. Both tap **A** together, then **D** together, or start with **D** and reverse. On the numpad use **1** and **3**, or use **left** and **right** on the D-pad. Call the rhythm out loud. You have 360 ms to match each other, and the saw needs 680 ms between strokes. On a missed beat, the blade nudges sideways and springs back without cutting. An oak takes two matched strokes to fell. Either elf can press **X** to set it down.
 
-**Find the three redwoods.** Press **M** and pin **Redwoods**. On Classic they grow uphill from the rune stones at Wisp Fen. Look for wide reddish trunks. Felling one takes ten synchronized strokes with the two-handled saw. One elf pulls while the other pushes, then they swap on the next matched stroke. If you set the saw down, the tree keeps your progress. The tenth stroke drops four blocks. Once the log settles, chop it alone with an axe or keep sawing together. Each cut releases four more blocks, **64 wood** in all.
+**Find the three redwoods.** Press **M** and pin **Redwoods**. Look for wide reddish trunks. Felling one takes ten synchronized strokes with the two-handled saw. One elf pulls while the other pushes, then they swap on the next matched stroke. If you set the saw down, the tree keeps your progress. The tenth stroke drops four blocks. Once the log settles, chop it alone with an axe or keep sawing together. Each cut releases four more blocks, **64 wood** in all.
 
 On ordinary trees, the first chop cuts a notch and drops one piece. The second fells the tree. Once it lands, chop the fallen trunk for the rest. An oak yields sixteen logs in total. A smaller tree yields four sticks. The Christmas tree and trees supporting pinecone branches give sticks and stay standing. Look for three copper plates rising out of the dark rock. Each pickaxe strike releases one of the vein’s 18 pieces. A barrel blast that reaches the vein knocks all the remaining ore into a pile nearby. Anyone can press **E** to pick up a landed piece. The first pickup stows your tool. You can carry four pieces at once, or eight for a minute after eating a Bearrito.
 
@@ -250,7 +250,7 @@ All pinecones grow on branches. Pin a two-elf branch on the map at Holly Hollow,
 
 You can also **shoot down pinecones and icicles** at any height. Aim a bow at the cluster or face it at close range with a shotgun. Look for a mint ring. Each hit knocks one piece loose. Press **E** to pick it up after it lands.
 
-Follow red cloth home. Dusk begins with **1:00** left in Quick Game or **0:30** in 12 Days. Only then can you collect wild wisps at Wisp Fen. Pin the Fen on the map to find the right gate. Leave early, gather as dusk falls and bank any spares in the chest. Each console or Walkie Talkie needs one wisp and seven seconds in a standard mill. Quick Game can ask for one fresh wisp. In 12 Days, bank a wisp by the end of day 8 for the first guaranteed console. Watch for pursuing animals even after the star lights.
+Follow the **Outpost** signs home. Dusk begins with **1:00** left in Quick Game or **0:30** in 12 Days. Only then can you collect wild wisps at Wisp Fen. Pin the Fen on the map to find the right gate. Leave early, gather as dusk falls and bank any spares in the chest. Each console or Walkie Talkie needs one wisp and seven seconds in a standard mill. Quick Game can ask for one fresh wisp. In 12 Days, bank a wisp by the end of day 8 for the first guaranteed console. Watch for pursuing animals even after the star lights.
 
 On days 2–4 in Quick Game or days 2–11 in 12 Days, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
@@ -260,7 +260,7 @@ Teammate names stay visible across the valley, even when you hide the guide. Arr
 
 **Ride a horse from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face the horse and press **E**. Press **Name** to accept the suggested name, or click the text box to enter your own. Press **E** again to ride. Once tame, the horse keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
 
-On Random maps a second horse with a dark coat may appear in a different clearing on day four. Each horse can carry two elves and tow its own sled.
+A second horse with a dark coat may appear in a different clearing on day four. Each horse can carry two elves and tow its own sled.
 
 The first rider steers with the mouse and **A/D**. Hold **W** to accelerate to 14 m/s, tap **Space** to spur, or hold **S** to brake and back up. A second elf can ride with a full bundle or a parcel. Press **E** to get off with your load. If the driver leaves, the passenger takes the reins.
 
@@ -282,7 +282,7 @@ An exclamation mark at the aim ring and an amber name tag warn when someone coul
 
 From day three, two extra wolves roam at dusk. The chance of a bear at Timber Run doubles to 80% from day four onward. Some hunt in pairs. Watch the animals’ shoulders and jaws to anticipate a bite. A wounded elf leaves blood on the snow. A fallen elf can crawl or tap **E** on snow to make a snow angel. The sweep takes two seconds and leaves a print until dawn. A friend can revive them to half health even during the sweep. If everyone falls, the run ends immediately in **Defeat**, even on day one. The camera settles on your fallen crew. Only points earned before this shift count. Defeated animals and guards fall where they die. You can walk over them. Any unharvested bodies disappear at dawn or on replay.
 
-Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Santa enters through the north gate on Classic. On Random maps he can choose any open gate. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit costs 30 HP. Solo Medium hits for 52 HP. A clean hit downs a healthy elf in Medium co-op and on Hard. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 78 close shotgun hits on Easy, 119 on Medium or 374 on Hard to drive him off without other damage. Each extra elf at the last dawn adds 900, 1,250 or 12,000 HP respectively. A fully drawn arrow does as much damage to Santa as one shotgun hit. An elf must land the final blow. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
+Clear every obligation by the final cutoff to earn **Vacation**. Any remaining shortfall brings a siege. Santa can enter through any open gate. Watch the horns and feet. Dodge the arm sweep, jump as the raised boot comes down, and run out of the marked circle when Santa winds up a flaming lump of coal. A barricade can stop a throw. On Easy, each clean hit costs 30 HP. Solo Medium hits for 52 HP. A clean hit downs a healthy elf in Medium co-op and on Hard. Keep a rescuer clear of the blow. Drive Santa down to the marked retreat threshold for **Freedom**. Bring friends. A pair needs 78 close shotgun hits on Easy, 119 on Medium or 374 on Hard to drive him off without other damage. Each extra elf at the last dawn adds 900, 1,250 or 12,000 HP respectively. A fully drawn arrow does as much damage to Santa as one shotgun hit. An elf must land the final blow. If everyone falls together in the fight, the crew suffers **Defeat**. All connected players can vote to start over together in the same room.
 
 ### Crew stats
 
@@ -336,7 +336,7 @@ The [bow demo](../evidence/bow/bow-demo.mp4) compares a quick shot with a full d
 
 Run `pnpm preview:saw` for a [two-elf saw playtest](http://127.0.0.1:4278/). Invite a teammate before you ready up. Both elves start at the Workbench with the design unlocked and enough materials in the chest for one saw. Open **Tab** to craft it. The first oak is just beyond the north gate.
 
-Run `pnpm preview:redwoods` for the [Fen redwoods playtest](http://127.0.0.1:4280/). Invite a teammate before readying up. Both elves start at the handles of a crafted saw. Lift together and walk forward to the nearest redwood. Stop and alternate **A** and **D** together for ten strokes. After it lands, press **X** to set down the saw and **1** to equip the axe in your belt.
+Run `pnpm preview:redwoods` for the [redwoods playtest](http://127.0.0.1:4280/). Invite a teammate before readying up. Both elves start at the handles of a crafted saw. Lift together and walk forward to the nearest redwood. Stop and alternate **A** and **D** together for ten strokes. After it lands, press **X** to set down the saw and **1** to equip the axe in your belt.
 
 Run `pnpm preview:horse` for a [Holly Hollow playtest](http://127.0.0.1:4268/). Choose **Start** and **Continue** for solo play, or use **Invite** before starting. The horse waits beside a parked sled on day 3. The first elf starts with a berry and the other elves get four logs each. Press **E** to tame the horse, then walk to the gap and press **E** to hitch. The regular campaign still starts on day 1.
 
@@ -382,7 +382,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `RATE=1 PROGRAMS=1 pnpm profile:results fen fen` | [Profile the first solo fall at dusk and its replay](results-performance.md#solo-fall-at-wisp-fen), including shader compiles and first uses |
 | `pnpm profile:results` | [Measure the final tally, ending, awards and replay vote](results-performance.md) in one foreground Chromium tab with nine peers at 6× CPU slowdown |
 | `pnpm test:calendar` | Choose either campaign in two browsers and check the dates, 30-second dusk, eleven upgrade votes, Vacation, replay and a full lobby with a controlled clock |
-| `pnpm test:lobby` | Delay model downloads and room creation. Check the early lobby, controls, solo cancellation, difficulty, audio, invites, playing in the snow and movement into day one |
+| `pnpm test:lobby` | Delay model downloads and room creation. Check the progress bar, lobby layout, early elf edits, controls, solo start, difficulty, audio, invites and movement into day one |
 | `pnpm test:elf-editor` | Check private drafts, saving, blocked storage, duplicate outfits and automatic profile sharing across rooms |
 | `pnpm test:browser` | Real invite, opening delivery, contested parcel, audio, orbits and lift |
 | `pnpm test:relay` | Three players start, two join while a loose car lies at the roots. Follow the tagged car through a slap and recovery. Carry two logs directly to the mill and check that all five guides stay on after two deliveries |
@@ -482,7 +482,7 @@ pnpm build
 
 Run `pnpm test:art` to rebuild the models, textures and audio in a fresh temporary directory and compare the results with the shipped copies. The release check also covers the static WebP images for the lobby letter and morning banner.
 
-[The graphics notes](graphics.md) describe the texture channels and bakes. Changes to the yard obstacles or terrain height function require a fresh horizon map. Run `node art/horizon.mjs` or use the normal art build. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
+[The graphics notes](graphics.md) describe the texture channels and bakes. The game calculates the [horizon grid](../src/horizon.ts) from the terrain and obstacles as each valley loads. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 
 [The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of ten models with Meshopt, then decodes and validates them. To rebuild [the horse](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
 

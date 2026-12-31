@@ -15,23 +15,11 @@ const options = {
   uastc: ['--encode', 'uastc', '--uastc_quality', '3', '--zcmp', '18'],
 }
 const rgba = (buffer) => sharp(buffer).toColourspace('srgb').ensureAlpha().raw().toBuffer()
-for (const key of [
-  'paint',
-  'relief',
-  'ripples',
-  'needles',
-  'bark',
-  'workshop',
-  'banks',
-  'horizon',
-]) {
+for (const key of ['paint', 'relief', 'ripples', 'needles', 'bark', 'workshop', 'banks']) {
   const webp = await readFile('public/' + key + '.webp')
   const source = join(root, key + '.png')
-  const channels = key === 'horizon' ? 1 : 3
-  const png = await sharp(webp)
-    .toColourspace(channels === 1 ? 'b-w' : 'srgb')
-    .png()
-    .toBuffer()
+  const channels = 3
+  const png = await sharp(webp).toColourspace('srgb').png().toBuffer()
   await writeFile(source, png)
   const original = await rgba(png)
   function compare(format, bytes, image) {
@@ -71,8 +59,6 @@ for (const key of [
   const decoded = await rgba(webp)
   assert(original.equals(decoded))
   compare('webp-lossless', webp.length, decoded)
-  // The CPU reads the exact horizon byte at every snow vertex.
-  if (key === 'horizon') continue
   for (const [format, args] of Object.entries(options)) {
     const file = join(root, key + '-' + format)
     const mipmaps = key === 'workshop' ? [] : ['--genmipmap']

@@ -4,29 +4,6 @@ import type { Valley } from './game/valley.ts'
 import { sceneryIndex } from './scenery-index.ts'
 import { splitMix } from './random.ts'
 
-// Plateau heights and the spreads of their rocky shoulders. The gap
-// above the sled lane frames the low winter sun from the courtyard.
-const classic = [
-  [-111, -121, 24, 32, 36],
-  [-83, -145, 27, 36, 39],
-  [-49, -166, 12, 32, 42],
-  [-12, -164, 16, 38, 42],
-  [38, -172, 21, 47, 40],
-  [87, -138, 18, 37, 39],
-  [118, -88, 16, 39, 36],
-  [123, -42, 21, 34, 42],
-  [129, -11, 25, 33, 37],
-  [116, 35, 15, 38, 36],
-  [75, 70, 19, 32, 41],
-  [23, 92, 21, 42, 43],
-  [-17, 96, 13, 39, 42],
-  [-70, 86, 21, 43, 52],
-  [-118, 43, 23, 36, 39],
-  [-120, 7, 19, 42, 43],
-  [-124, -34, 17, 39, 47],
-  [-135, -71, 17, 42, 42],
-  [-144, -92, 28, 32, 42],
-]
 // Stagger the high points around the valley. Keep a low saddle in the
 // direction of the disc from the square, and longer shoulders on ridges
 // adjoining a peak. A separate random stream keeps trails unchanged.
@@ -48,12 +25,12 @@ function mountains({ seed, sun }: Valley) {
   })
 }
 
-export let summits = classic
+export let summits: ReturnType<typeof mountains>
 // Each mountain influences a bounded rectangle in the warped coordinates
 // below. The mesh samples three heights per vertex across the whole ring.
 const ridges = sceneryIndex<number[]>(32)
 onTerrain(() => {
-  summits = valley ? mountains(valley) : classic
+  summits = mountains(valley)
   ridges.clear()
   for (const peak of summits) {
     const [x, z, , w, l] = peak

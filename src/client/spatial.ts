@@ -56,8 +56,6 @@ export function soundPosition(view: Matrix4, point: SoundPoint | undefined, hrtf
   }
 }
 
-// On Classic a full storm still lets the workbench hear the pond (66 m),
-// but cuts off the Timber Run summit (74 m).
 export const voiceRange = 150
 export const stormVoiceRange = 70
 export function voiceDistance(me: Position, source: Position) {

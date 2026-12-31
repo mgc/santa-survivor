@@ -560,7 +560,7 @@ test('small landings keep the snow crunch and use one quieter, shorter thump', a
     return { crash, snow }
   }
   const tall = landing(timberSites[0])
-  const small = landing(smallTrees.get('forest3')!)
+  const small = landing(smallTrees.values().next().value!)
   assert(small.crash.gain > 0 && small.crash.gain < tall.crash.gain * 0.2)
   assert(small.crash.rate > tall.crash.rate && small.crash.excerpt > 0 && small.crash.excerpt < 1)
   assert(small.snow.gain > small.crash.gain && small.snow.gain < tall.snow.gain)

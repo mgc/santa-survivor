@@ -105,7 +105,7 @@ import { settle, wispMissing } from './orders.ts'
 import { register, SledRides } from './stats.ts'
 import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
 import { patches, quarryBarrels, selectValley, spawn } from './yard.ts'
-import { isMapSeed, randomMapSeed } from './map-seed.ts'
+import { randomMapSeed } from './map-seed.ts'
 
 type Pad = Input & {
   at: number
@@ -153,7 +153,7 @@ export class Shift {
     return { frozenAt: this.frozenAt, waveAt: this.battle.waveAt }
   }
   slapEnabled = tune.slap
-  s: World = newWorld()
+  s: World
   pads = new Map<string, Pad>()
   private seed: number
   private orderRoll: () => number
@@ -167,9 +167,9 @@ export class Shift {
   readonly paths = new SnowPaths()
   private flock: Flock
 
-  constructor(seed = Math.floor(Math.random() * 4294967296), mapSeed?: number) {
-    if (isMapSeed(mapSeed)) this.s.mapSeed = mapSeed
-    selectValley(this.s.mapSeed)
+  constructor(seed = Math.floor(Math.random() * 4294967296), mapSeed = randomMapSeed()) {
+    selectValley(mapSeed)
+    this.s = newWorld()
     this.seed = seed >>> 0
     this.orderRoll = orderRolls(this.seed)
     this.gateRoll = gateRolls(this.seed)
@@ -258,7 +258,6 @@ export class Shift {
     s.deadline = deadline
     s.round++
     delete s.restartRound
-    delete s.mapRequest
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.drawing = null
@@ -286,10 +285,7 @@ export class Shift {
       (s.restartRound === s.round && canRestart(s)) ||
       (ended(s) && crew.length && crew.every((p) => p.ready))
     ) {
-      this.resetCampaign(
-        crew.length,
-        s.mapSeed === undefined ? undefined : randomMapSeed(s.mapSeed),
-      )
+      this.resetCampaign(crew.length, randomMapSeed(s.mapSeed))
       this.phase('waiting')
       return
     }
@@ -309,32 +305,18 @@ export class Shift {
       this.morning()
       return
     }
-    if (s.phase === 'waiting') {
-      const request = s.mapRequest
-      if (
-        request?.round === s.round &&
-        (request.seed === null || isMapSeed(request.seed)) &&
-        (request.seed ?? undefined) !== s.mapSeed
-      ) {
-        // Keep the seats but return roaming elves to the square. Their old
-        // positions may be inside trees now. A new round rejects stale votes.
-        this.resetCampaign(crew.length, request.seed ?? undefined, s.difficulty, s.days)
-        this.phase('waiting')
-        return
-      }
-      if (crew.length >= 2 && crew.every((p) => p.ready)) this.startGame(crew.length)
-    }
+    if (s.phase === 'waiting' && crew.length >= 2 && crew.every((p) => p.ready))
+      this.startGame(crew.length)
   }
   private resetCampaign(
     crewSize: number,
-    mapSeed?: number,
+    mapSeed: number,
     difficulty?: Difficulty,
     days?: CampaignDays,
   ) {
     const s = this.s
     selectValley(mapSeed)
     const fresh = (this.s = newWorld(s.round, difficulty, days))
-    if (mapSeed !== undefined) fresh.mapSeed = mapSeed
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     if (s.tuning) fresh.tuning = s.tuning
@@ -754,18 +736,6 @@ export class Shift {
     }
     if (m.key === 'campaign') {
       if (s.phase === 'waiting' && isCampaignDays(m.qty)) s.days = m.qty
-      return
-    }
-    if (m.key === 'map') {
-      if (
-        s.phase !== 'waiting' ||
-        (m.qty !== undefined && !isMapSeed(m.qty)) ||
-        m.qty === s.mapSeed
-      )
-        return
-      // The coordinator publishes the new layout and its stock atomically.
-      s.mapRequest = { round: s.round, seed: m.qty ?? null }
-      this.checkReady()
       return
     }
     if (m.key === 'solo') {

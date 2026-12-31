@@ -19,7 +19,10 @@ import { tune } from '../src/game/rules.ts'
 import { builtIn } from '../src/game/tuning.ts'
 import { newWorld } from '../src/game/world.ts'
 import { bench, timber } from '../src/game/yard.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// A clear orbit around all three trees, including the full wingspan.
+trialMap(0)
 
 function ridge() {
   const t = new Trial(2, 628)
@@ -231,9 +234,11 @@ test('an arrow hits the first target in range and cannot pass through an elf or 
 test('a shotgun can hit multiple birds in its spread and a shot cancels a committed dive', () => {
   const t = ridge()
   const { s, a } = t
-  t.by('a', { x: 8, z: -77.5 }, 0, 0)
+  const [left, right] = crowRoosts
+  const center = { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 }
+  t.by('a', center, 0, 8)
   a.hand = { id: ++s.serial, kind: 'shotgun' }
-  t.ok('a', 'click', {}, 0.2)
+  t.ok('a', 'click', {}, bearing(a, center))
   assert.deepEqual(
     s.crows.map((c) => c.id),
     [2],
@@ -355,7 +360,7 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
       const p = crowPose(c, s.now)
       assert.deepEqual(p, crowPose(view.crows[c.id], s.now))
       assert([p.x, p.y, p.z, p.yaw, p.bank, p.pitch].every(Number.isFinite))
-      assert(p.y >= 1.17 && p.z < -70)
+      assert(p.y >= 1.17 && p.z < timber.z + 9)
       assert(free(p, 1.05, s), 'a wing struck a tree')
       assert(dist(p, crowPose(before[c.id], s.now - 1000 / tune.hz)) < 0.65)
     }

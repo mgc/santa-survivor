@@ -254,12 +254,17 @@ try {
         window.copied = text
       }
     }, sync.url)
-    // Also exercise a worker that finishes loading after the scene.
+    // Delay only a fresh host. On retry the invite needs its worker to
+    // fetch the saved seed before the scene can be built.
     if (path !== '/') {
-      await page.route('**/assets/worker-*.js', async (route) => {
-        await page.waitForFunction(() => document.querySelector('#load-progress').value >= 92)
-        await route.continue()
-      })
+      await page.route(
+        '**/assets/worker-*.js',
+        async (route) => {
+          await page.waitForFunction(() => document.querySelector('#load-progress').value >= 92)
+          await route.continue()
+        },
+        { times: 1 },
+      )
     }
     await page.goto(origin + path)
     await page.locator(joinedInvite).waitFor()
@@ -269,12 +274,8 @@ try {
       ['start', 'ready', 'join'],
     )
     assert.equal(paths.filter((p) => /\/worker-.*\.js$/.test(p)).length, 1)
-    assert.equal(
-      stages[0][2],
-      Object.keys(files).filter((path) => path.endsWith('.glb')).length,
-      'the models have finished downloading before the worker starts',
-    )
-    assert.ok(stages[0][1] < 75, 'worker loads while the scene is built')
+    assert.equal(stages[0][2], 0, 'worker starts in parallel with the model downloads')
+    assert.ok(stages[0][1] < 61, 'worker starts before the scene is built')
     assert.ok(stages[2][1] >= 92, 'room opens after the scene is prepared')
     assert.ok(page.url().startsWith(origin + path + '#') && new URL(page.url()).hash.length > 1)
     assert.equal(
@@ -292,7 +293,7 @@ try {
       /\/worker-.*\.js$/,
       /\.wasm$/,
       /\/models\/.*\.glb$/,
-      ...['paint', 'ripples', 'banks', 'workshop', 'horizon', 'needles', 'relief', 'bark'].map(
+      ...['paint', 'ripples', 'banks', 'workshop', 'needles', 'relief', 'bark'].map(
         (name) => new RegExp('/' + name + '\\.webp$'),
       ),
       /\/sound\//,
@@ -331,6 +332,10 @@ try {
     await context.setOffline(false)
     await page.getByRole('button', { name: 'Try again' }).click()
     await page.locator(joinedInvite).waitFor()
+    const lookup = await page.evaluate(() =>
+      window.workerStages.find(([stage]) => stage === 'join'),
+    )
+    assert.ok(lookup[1] < 92, 'reopening an invite looks up its seed before building the scene')
     assert.equal(page.url(), invite)
     assert.deepEqual(errors, [])
     await page.close()

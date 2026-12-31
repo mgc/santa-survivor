@@ -66,7 +66,7 @@ body.explorer {
     0 1.2em 2em #02081770,
     inset 0 0 0 3px #0c2230;
 }
-.chart .map.generated {
+.chart .map {
   border: 1px solid #f9dea7;
   border-radius: 0.1em;
 }
@@ -84,14 +84,14 @@ body.explorer {
   border-color: #fff5bc;
   box-shadow: 0 0 0 2px #443623aa;
 }
-.chart .map.generated .map-pin {
+.chart .map .map-pin {
   font:
     bold 2cqw Georgia,
     serif;
   background: linear-gradient(#234659, #102831);
   border-radius: 0.46em;
 }
-.chart .map.generated .map-pin[data-pin='meadow'] {
+.chart .map .map-pin[data-pin='meadow'] {
   white-space: normal;
   padding-inline: 1em;
   line-height: 1.04;
@@ -210,7 +210,9 @@ body.explorer {
   margin: 0.38em auto 0;
   padding: 0.25em 0.52em;
   color: #ffe6ac;
-  text-decoration: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   font-size: 1.05em;
 }
 .play-map span {
@@ -295,7 +297,7 @@ body.explorer {
   .chart {
     padding: 0.26em;
   }
-  .chart .map.generated .map-pin {
+  .chart .map .map-pin {
     font-size: 2.58cqw;
   }
   .tools {

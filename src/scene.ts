@@ -92,7 +92,7 @@ function releaseDraws(...roots: T.Object3D[]) {
   // Three releases a WebGL program with its last material. Keep one
   // generation of materials alive until their replacements have drawn.
   // This transfers shared program references without retaining old maps
-  // between rerolls or touching renderer internals.
+  // between campaigns or touching renderer internals.
   return () => {
     for (const material of materials) material.dispose()
     materials.clear()

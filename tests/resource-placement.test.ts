@@ -12,7 +12,7 @@ import { entrances, openGates } from '../src/game/trail-network.ts'
 import { newWorld } from '../src/game/world.ts'
 import { patches, selectValley, spawn } from '../src/game/yard.ts'
 
-afterEach(() => selectValley())
+afterEach(() => selectValley(0))
 
 const supplies = new Set([
   'fallen0',
@@ -27,7 +27,7 @@ const supplies = new Set([
 ])
 
 test('moving supplies preserves the yard, site IDs and opening stock for every crew size', () => {
-  function record(seed?: number) {
+  function record(seed: number) {
     selectValley(seed)
     return {
       yard: patches.filter((q) => q.starter),
@@ -38,9 +38,9 @@ test('moving supplies preserves the yard, site IDs and opening stock for every c
       }),
     }
   }
-  const classic = record()
+  const baseline = record(2)
   for (const seed of [0, 1, 3871873900, 2888529120, 0xffff_ffff]) {
-    assert.deepEqual(record(seed), classic)
+    assert.deepEqual(record(seed), baseline)
   }
 })
 
@@ -52,7 +52,7 @@ test('each open exit can offer axe materials or a longer search, with clear pick
   const samples = 96
   for (let seed = 0; seed < samples; seed++) {
     selectValley(seed)
-    const v = valley!
+    const v = valley
     const gates = openGates(v)
     const closed = v.frame.closed && entrances[v.frame.closed]
     const sites = patches.filter((q) => supplies.has(q.id))

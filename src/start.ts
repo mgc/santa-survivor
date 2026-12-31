@@ -1,7 +1,15 @@
 import { startAnalytics } from './client/analytics.ts'
 
+// Discard old map hints before even a pending invite can be copied.
+const url = new URL(location.href)
+if (url.searchParams.has('seed') || url.searchParams.has('random')) {
+  url.searchParams.delete('seed')
+  url.searchParams.delete('random')
+  history.replaceState(history.state, '', url)
+}
+
 // The inline mobile path has already replaced the game markup on touch devices.
-if (new URLSearchParams(location.search).has('explore')) {
+if (url.searchParams.has('explore')) {
   await import('./client/explorer.ts')
 } else if (document.getElementById('yard')) {
   startAnalytics()

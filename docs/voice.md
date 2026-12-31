@@ -68,17 +68,17 @@ The sample call “Help! I’m stuck in Wisp Fen!” was made with OpenAI Sound 
 
 The lobby and the breaks between shifts have a single centred conversation. During play, you listen from your elf’s head. The camera controls which way you hear, including when you turn or tilt the view. A friend between the camera and your elf sounds behind you. Zoom, camera shake and obstacles pushing the camera closer leave the listening point in place. Voice range, volume and muffling follow the path between the elves’ heads, including jumps, lifts and horse rides. Your own Walkie Talkie stays centred. Only a Walkie Talkie call can cross the cabin door.
 
-The game measures straight-line distance in metres, including terrain height. On a clear day, voices are full volume through 3 m, about 0.9 dB down at 10 m and 3.1 dB down at 20 m. They fade completely over the last 4 m before the 150 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. With your elf at the workbench on Classic, the [map landmarks](../src/game/terrain.ts) give these direct levels before filtering, the volume control and spatial audio.
+The game measures straight-line distance in metres, including terrain height. On a clear day, voices are full volume through 3 m, about 0.9 dB down at 10 m and 3.1 dB down at 20 m. They fade completely over the last 4 m before the 150 m limit. The [distance curve](../src/client/spatial.ts) is the same in both directions. Distances vary with the valley. Here are the direct levels at the workbench on [atlas seed 32](procedural-valleys.md#exploring-without-a-room) before filtering, the volume control and spatial audio.
 
 | Caller | Distance | Level relative to nearby speech |
 | --- | ---: | ---: |
-| Holly Hollow | 53.5 m | −10.0 dB |
-| Wisp Fen | 61.4 m | −11.2 dB |
-| Centre of the Fen pond | 66.0 m | −11.8 dB |
-| Timber Run summit | 73.7 m | −12.5 dB |
-| Split Crown | 86.0 m | −13.4 dB |
+| Wisp Fen | 39.3 m | −7.4 dB |
+| Centre of the Fen pond | 41.5 m | −7.8 dB |
+| Holly Hollow | 63.0 m | −11.4 dB |
+| Timber Run summit | 76.3 m | −12.7 dB |
+| Split Crown | 79.8 m | −13.0 dB |
 
-During a [snowstorm](winter-storm.md), voice range drops smoothly from **150 m to 70 m** as the wind picks up. Press **Y** to see the current range. At full strength a call from Wisp Fen still reaches the workbench faintly, while both summits fall out of earshot. Distance alone reduces the call by about 5 dB at 20 m and 15.5 dB at 61 m. The final fade runs from 68 to 70 m.
+During a [snowstorm](winter-storm.md), voice range drops smoothly from **150 m to 70 m** as the wind picks up. Press **Y** to see the current range. In this valley a call from Wisp Fen still reaches the workbench at full storm strength, while both summits fall out of earshot. Distance alone reduces the call by about 5 dB at 20 m and 15.5 dB at 61 m. The final fade runs from 68 to 70 m.
 
 In a two-player test across the level yard, the other elf was barely visible around 30–32 m on High and 18–20 m on Low. We looked straight ahead at full storm strength and hid the name tags. Both settings use the same voice range, so a graphics change never drops a call.
 

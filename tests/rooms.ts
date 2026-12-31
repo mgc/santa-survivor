@@ -16,8 +16,8 @@ import { toysOutsideMill } from '../src/game/orders.ts'
 import { hitchedSled } from '../src/game/tow.ts'
 import { cannonOrigin, selectValley } from '../src/game/yard.ts'
 
-async function room(t: TestContext) {
-  const r = await fixtures()
+async function room(t: TestContext, mapSeed = 1) {
+  const r = await fixtures(undefined, undefined, mapSeed)
   t.after(() => r.close())
   return r
 }
@@ -30,7 +30,7 @@ async function until(condition: () => boolean, ms = 9000) {
   }
 }
 
-function oldCampaign(seats = 1, mapSeed?: number) {
+function oldCampaign(seats = 1, mapSeed = 1) {
   const game = new Shift(42, mapSeed)
   game.join('red', Date.now())
   game.press('red', { key: 'solo', seq: 1, yaw: 0, round: 0 }, game.s.now)
@@ -487,10 +487,10 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
 })
 
 // These peers share one JS realm in the fixture. Run the seeded campaigns
-// separately from the concurrent classic tests above.
+// separately from the concurrent tests above.
 test('An abandoned lobby keeps its chosen valley. An expired game gets a new one', async (t) => {
   const r = await room(t)
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const game = new Shift(1, 0)
   game.join('old')
   const lobby = createDoc(game, 'old')
@@ -509,15 +509,14 @@ test('An abandoned lobby keeps its chosen valley. An expired game gets a new one
 })
 
 test('A coordinator handoff keeps the map and the elected guest can restart it', async (t) => {
-  const r = await room(t)
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const seed = Array.from({ length: 64 }, (_, i) => i).find((i) =>
     Object.values(oldCampaign(1, i).world.presents).some((box) => box.unmarked),
   )
   assert(seed !== undefined)
+  const r = await room(t, seed)
   const host = await r.join('host')
   const guest = await r.join('guest')
-  guest.send('map', { qty: seed })
   await until(() => host.s.mapSeed === seed && guest.s.mapSeed === seed)
   host.send('ready')
   guest.send('ready')
@@ -549,8 +548,8 @@ test('A coordinator handoff keeps the map and the elected guest can restart it',
 })
 
 test('two guest drivers keep their own horses and sleds through a late join and host election', async (t) => {
-  const r = await room(t)
-  t.after(() => selectValley())
+  const r = await room(t, 123)
+  t.after(() => selectValley(0))
   const host = await r.join('host')
   const teams = [
     { driver: await r.join('left'), x: -4, slot: 'horse' },
@@ -558,7 +557,6 @@ test('two guest drivers keep their own horses and sleds through a late join and 
   ] as const
   const guests = teams.map(({ driver }) => driver)
   const agree = (ok: (p: Player) => boolean) => until(() => guests.every(ok))
-  host.send('map', { qty: 123 })
   await agree((p) => p.s.mapSeed === 123)
   for (const p of [host, ...guests]) p.send('ready')
   await agree((p) => p.s.phase === 'working')

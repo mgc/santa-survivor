@@ -14,11 +14,11 @@ import { horsePress, target } from '../src/game/interaction.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
-import { elevation, holly, onBridge, pond, routes } from '../src/game/terrain.ts'
+import { bridge, elevation, onBridge, pond, routes } from '../src/game/terrain.ts'
 import type { Sled } from '../src/game/world.ts'
 import { bench } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
 
 function rig(gap = 3.4, start = { x: 0, z: 19.8, yaw: 0 }) {
   const t = new Trial(4)
@@ -323,10 +323,10 @@ test('a low-speed U-turn swings the runners around without flinging them sideway
 })
 
 test('the ropes can brush the corner of the bridge without pinning the team', () => {
-  // A tight entry from Holly Hollow, with the horse just inside the north
+  // A tight entry from the west bank, with the horse just inside the north
   // railing and the sled still partway around the corner.
-  const { t, s, h, v, mount } = rig(3.5, { x: -41.63, z: -11.55, yaw: 1.78 })
-  Object.assign(v, { x: -44.95, z: -12.75, yaw: 1.95, hitched: true })
+  const { t, s, h, v, mount } = rig(3.5, { x: bridge.x - 4.63, z: bridge.z - 1.55, yaw: 1.78 })
+  Object.assign(v, { x: bridge.x - 7.95, z: bridge.z - 2.75, yaw: 1.95, hitched: true })
   mount()
   for (let i = 0; i < 48; i++) {
     drive(t, 1, 1.78)
@@ -335,8 +335,11 @@ test('the ropes can brush the corner of the bridge without pinning the team', ()
   assert(onBridge(v.x, v.z) && v.hitched)
 })
 
-test('a full load and four elves cross the Holly Hollow bridge and return to the yard', () => {
-  const { t, s, h, v, hitch, mount } = rig(3.55, { ...holly, yaw: 1.93 })
+test('a full load and four elves cross the Holly Hollow bridge and return to the yard', (test) => {
+  trialMap(6)
+  test.after(() => trialMap(1))
+  const road = routes.west.toReversed()
+  const { t, s, h, v, hitch, mount } = rig(3.55, { ...road[0], yaw: bearing(road[0], road[1]) })
   for (let i = 0; i < 4; i++) {
     t.by('b', v, 0, 1.3)
     t.b.hand = { id: ++s.serial, kind: 'bundle', items: ['wood', 'wood', 'wood', 'wood'] }
@@ -345,14 +348,14 @@ test('a full load and four elves cross the Holly Hollow bridge and return to the
   assert.equal(cargoSize(v), tune.sledCapacity)
   hitch()
   mount()
-  t.by('b', h.motion, 0, -1.5)
+  t.by('b', h.motion, -1.5, 0)
   t.ok('b', 'e')
   for (const id of ['c', 'd']) {
     t.by(id, v, 0, 1.28)
     t.ok(id, 'ride')
   }
   let crossed = false
-  for (const q of routes.west.slice(0, 6).reverse()) {
+  for (const q of road.slice(1)) {
     for (let i = 0; dist(h.motion, q) > 1.65; i++) {
       assert(i < 120, 'stuck on the way to ' + JSON.stringify(q))
       drive(t, 1, bearing(h.motion, q), 0.6)
@@ -440,7 +443,7 @@ test('a motion packet can precede the hitch, but cannot move the sled after rele
   const { t, s, h, v, hitch, mount, ropes } = rig()
   t.by('b', v, -1.3, 0)
   t.ok('b', 'ride')
-  const remote = new Shift(42)
+  const remote = new Shift(42, 1)
   remote.coordinator = false
   const incoming = new Projection()
   const out = new MotionStream()

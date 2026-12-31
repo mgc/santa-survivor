@@ -8,7 +8,10 @@ import { dist } from '../src/game/geometry.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// The mine and both trails have space for a second hunter on this map.
+trialMap(0)
 
 test('two extra wolves arrive only from day three, sometimes pairing on the same trail', () => {
   for (const dayCrew of [2, 3, 4, 5, 6]) {

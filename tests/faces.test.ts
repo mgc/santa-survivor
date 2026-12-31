@@ -122,14 +122,17 @@ test('Join and leave ease the original camera back and up, then return it to the
     const last = c.matrixWorld.clone()
     follow.reset(me, true)
     const playing = { ...s, phase: 'working' as const }
+    const chase = setup()
+    chase.update(me, 3, players, undefined, playing)
     follow.update(me, 0, players, undefined, playing)
     assert.deepEqual(c.matrixWorld, last)
     for (let i = 0; i < hz * 3; i++) {
-      const before = c.position.distanceTo(solo.camera.position)
+      const before = c.position.distanceTo(chase.camera.position)
       follow.update(me, 1 / hz, players, undefined, playing)
-      assert(c.position.distanceTo(solo.camera.position) <= before)
+      assert(c.position.distanceTo(chase.camera.position) <= before + 1e-9)
     }
-    assert.deepEqual(c.matrixWorld, solo.camera.matrixWorld)
+    assert(c.position.distanceTo(chase.camera.position) < 1e-8)
+    assert(c.quaternion.angleTo(chase.camera.quaternion) < 1e-6)
   }
 })
 

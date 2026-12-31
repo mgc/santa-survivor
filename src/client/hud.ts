@@ -18,7 +18,6 @@ import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '
 import { designs, type Design } from '../game/designs.ts'
 import { rulesFor } from '../game/tuning.ts'
 import { difficulties, gatePackSize } from '../game/difficulty.ts'
-import { randomMapSeed } from '../game/map-seed.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import {
@@ -93,13 +92,6 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
   html(el('.wordmark span'), icon('tree'))
   const dates = el('.wordmark small')
   const shifts = el('#shift-count')
-  const randomMap = el<HTMLButtonElement>('#random-map')
-  const reroll = el<HTMLButtonElement>('#reroll-map')
-  const classic = el('#classic-map')
-  let mapSeed: number | undefined
-  randomMap.onclick = () =>
-    send({ key: 'map', qty: mapSeed === undefined ? randomMapSeed() : undefined })
-  reroll.onclick = () => send({ key: 'map', qty: randomMapSeed(mapSeed) })
   const campaign = el('#campaign-duration')
   const modes = campaignDays.map((days) => {
     const button = document.createElement('button')
@@ -132,7 +124,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
       n = crew.filter((q) => q.ready).length,
       total = crew.length
     const alone = total < 2
-    const pending = preview && !preview.canStart ? preview.check : undefined
+    const pending = preview && !preview.canChoose ? preview.check : undefined
     // Only identify a player once their actual seat is known.
     const healthy = p.hp === tune.maxHealth
     you.hidden = !!preview || (alone && healthy)
@@ -145,20 +137,12 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
       you.style.left = (1 + hat.x) * 50 + '%'
       you.style.top = (1 - hat.y) * 50 + '%'
     }
-    roster.hidden = !!preview
-    details.hidden = !!pending
     const rule = rulesFor(s)
     const wolves = gatePackSize(s.difficulty, total, rule)
     const odds = wolves && rule.gateChance < 100 ? ' (' + rule.gateChance + '%)' : ''
     const order = openingSize(Math.max(total, 1), s.difficulty, s.days, rule)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
-    mapSeed = s.mapSeed
-    const generated = mapSeed !== undefined
-    randomMap.disabled = reroll.disabled = !!preview
-    if (randomMap.ariaPressed !== String(generated)) randomMap.ariaPressed = String(generated)
-    classic.hidden = generated
-    reroll.hidden = !generated
     for (const button of modes) {
       button.disabled = !!pending
       const days = Number(button.dataset.days) as 5 | 12
@@ -218,19 +202,11 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     } else if (pending?.mode === 'full') {
       title = 'All ten seats held'
       hint = 'Waiting for a seat to open…'
-    } else if (pending) {
-      title = 'Joining your crew'
-      hint = pending.mode === 'checking' ? 'Giving elves time to reconnect…' : 'Waiting for a seat…'
-    } else if (preview?.solo) {
-      title = 'Starting solo'
-      hint = 'Your shift will start when the room opens.'
-    } else if (preview && !preview.check) {
-      title = 'Gather your crew'
-      hint = 'Choose your settings or start solo.'
+    } else if (pending?.mode === 'checking') {
+      hint = 'Giving elves time to reconnect…'
     }
     txt(status, title)
     txt(el('#join-hint'), hint)
-    decision.hidden = !!preview
     const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
     txt(
       decision,
@@ -253,16 +229,14 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
         : n === total - 1
           ? 'Ready & start'
           : 'Ready up'
-    if (preview?.solo) action = 'Cancel start'
-    if (pending)
+    if (preview)
       action =
-        pending.mode === 'full' || pending.mode === 'checking'
+        pending?.mode === 'full' || pending?.mode === 'checking'
           ? 'Waiting · ' + pending.seconds + 's'
-          : 'Joining…'
-    ready.disabled = !!pending
+          : 'Connecting…'
+    ready.disabled = !!preview
     txt(ready, action)
     ready.className = !alone && p.ready ? 'chosen' : 'gold'
-    if (preview) return
     const list = Object.values(s.players).sort((a, b) => a.i - b.i)
     html(
       roster,

@@ -14,9 +14,9 @@ import { trailDistance } from '../src/game/terrain.ts'
 import { chest, inSquare, patches, selectValley } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 
-afterEach(() => selectValley())
+afterEach(() => selectValley(0))
 
-function morning(seed?: number, pair = false) {
+function morning(seed: number, pair = false) {
   const game = new Shift(1234, seed)
   game.join('a', 10000)
   let seq = 0
@@ -37,7 +37,7 @@ function morning(seed?: number, pair = false) {
 }
 
 test('A hidden box is optional, unmarked and can be emptied by one elf without learning the design', () => {
-  assert.equal(morning().box, undefined)
+  assert.equal(morning(0).box, undefined)
   const seed = Array.from({ length: 64 }, (_, i) => i).find((i) => morning(i).box)
   assert(seed !== undefined)
   const { game, s, box, press } = morning(seed)

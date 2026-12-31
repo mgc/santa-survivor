@@ -39,7 +39,10 @@ import {
   type Patch,
 } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// Leave space beside the fallen redwoods to pick up the saw.
+trialMap(5)
 
 const oak = timberSites[0]
 const beside = (p: Patch) => ({ x: p.x, z: p.z + (p.radius ?? 0.68) + 0.34, yaw: 0 })
@@ -327,7 +330,7 @@ test('an axe and a saw share the notch and harvest on large and small trees', ()
   }
 })
 
-test('three Fen redwoods take ten paired strokes, then yield four oak harvests each', () => {
+test('three redwoods take ten paired strokes, then yield four oak harvests each', () => {
   assert.equal(redwoods.length, 3)
   assert.deepEqual(
     patches.filter((p) => p.tool === 'saw'),
@@ -514,7 +517,7 @@ test('a redwood falling near the valley edge lands in bounds and clears both han
 })
 
 test('the Christmas tree and a bough support yield sticks without losing their trunk', () => {
-  for (const id of ['tree', 'forest55']) {
+  for (const id of ['tree', 'forest3']) {
     const t = new Trial()
     const tree = stickTrees.get(id)!
     const saw = setUp(t, beside(tree))

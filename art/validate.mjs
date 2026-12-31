@@ -113,7 +113,6 @@ for (const [name, width, height] of [
   ['ripples', 256, 256],
   ['bark', 512, 512],
   ['needles', 1024, 768],
-  ['horizon', 673, 673],
   ['workshop', 128, 192],
   ['banks', 512, 384],
 ]) {
@@ -134,18 +133,6 @@ for (const [name, width, height] of [
     }
     if (name === 'ripples')
       assert(channels[2].max > 220 && channels[2].mean < 80, 'lost caustic highlights')
-  }
-  if (name === 'horizon') {
-    const shade = (x, z) =>
-      data[
-        (Math.round(((z + 108) / 144) * (height - 1)) * width +
-          Math.round(((x + 72) / 144) * (width - 1))) *
-          3
-      ]
-    assert(
-      shade(-12, -3.4) > shade(2, 17) + 60,
-      'the cabin should block more sky than the open yard',
-    )
   }
   if (name === 'banks') {
     const pixel = (x, y, c) => data[(x + y * width) * 3 + c]

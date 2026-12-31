@@ -20,7 +20,7 @@ import { craftedWeapons } from '../src/game/items.ts'
 import { clear, free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { slapTarget } from '../src/game/slap.ts'
-import { bench, east, oreRadius, oreVeins } from '../src/game/yard.ts'
+import { bench, east, oreRadius, oreVeins, quarryBarrels } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 test('unlocking barrels costs 24 points, then two ore and eight sticks per barrel', () => {
@@ -344,12 +344,7 @@ test('two yard barrels and two at Split Crown leave firing lanes and wall placem
   const { a, b, s } = t
   assert.deepEqual(
     s.barrels.map(({ x, z }) => [x, z]),
-    [
-      [-19, 4],
-      [20, 7.5],
-      [-49.5, -79.5],
-      [-42.75, -73.5],
-    ],
+    [[-19, 4], [20, 7.5], ...quarryBarrels.map(({ x, z }) => [x, z])],
   )
   for (const powder of s.barrels) assert(free(powder, 1.1, s))
   t.by('b', east, -6, 4.3)
@@ -368,7 +363,8 @@ test('two yard barrels and two at Split Crown leave firing lanes and wall placem
 })
 
 test('both Split Crown barrels turn the nearby copper into a single reachable pile each', () => {
-  const t = new Trial()
+  // In this quarry the two kegs sit beside different veins.
+  const t = new Trial(2, 72566, 'easy', 5, 4)
   const { s } = t
   const { sync, join } = replica(t.game)
   const barrels = s.barrels.slice(2)
@@ -379,7 +375,7 @@ test('both Split Crown barrels turn the nearby copper into a single reachable pi
   assert.equal(s.stock.ore, 0)
   assert.equal(s.dropped.length, 36)
   assert.equal(new Set(s.dropped.map((d) => d.item.id)).size, 36)
-  for (const site of oreVeins.slice(-2)) {
+  for (const site of [oreVeins[1], oreVeins[4]]) {
     assert.equal(s.patches[site.id], 0)
     const pile = s.dropped.filter((d) => d.source === site.id)
     assert.equal(pile.length, site.capacity)
@@ -427,9 +423,10 @@ test('blast timing changes both where a pile lands and how the pieces scatter', 
 })
 
 test('one blast extracts the remaining pieces of all exposed veins exactly once', () => {
-  const t = new Trial()
+  const t = new Trial(2, 72566, 'easy', 5, 4)
   const { s, a } = t
-  const [first, second] = oreVeins.slice(2, 4)
+  const first = oreVeins[0],
+    second = oreVeins[5]
   a.hand = { kind: 'pickaxe', id: ++s.serial }
   t.by('a', first)
   t.ok('a', 'click', { choice: first.id })
@@ -437,7 +434,7 @@ test('one blast extracts the remaining pieces of all exposed veins exactly once'
   t.ok('a', 'e')
   assert.equal(t.a.hand?.kind, 'bundle')
   assert.deepEqual(t.a.hand.items, ['ore'])
-  const midpoint = { x: first.x, z: (first.z + second.z) / 2 }
+  const midpoint = { x: (first.x + second.x) / 2, z: (first.z + second.z) / 2 }
   const [keg, next] = s.barrels
   Object.assign(keg, midpoint)
   Object.assign(next, midpoint, { x: midpoint.x + 1.5 })

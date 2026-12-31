@@ -5,7 +5,7 @@ import { beforeStep, MotionStream, type Motion } from '../src/coop/motion.ts'
 import { packMotion, readMotion } from '../src/coop/pose-wire.ts'
 
 function seat() {
-  const game = new Shift(42)
+  const game = new Shift(42, 1)
   game.join('red', 100)
   const stream = new MotionStream()
   const frame = () => stream.frame(game, 'red', beforeStep(game.s))!

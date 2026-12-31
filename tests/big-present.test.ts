@@ -381,7 +381,7 @@ function simultaneous(t: Trial, key: 'e' | 'craft') {
   const owner = new Projection()
   owner.remember(t.game)
   const [left, right] = ['b', 'c'].map((id) => {
-    const guest = new Shift(),
+    const guest = new Shift(undefined, 1),
       local = new Projection()
     guest.coordinator = false
     local.read(guest, doc, s.now, true)
@@ -444,7 +444,7 @@ test('motion is ephemeral and cannot rewind a parked present or displace the can
   const sync = replica(t.game)
   const stream = new MotionStream(),
     received = new MotionStream()
-  const remote = new Shift()
+  const remote = new Shift(undefined, 1)
   remote.s = sync.sync()
   remote.coordinator = false
   lift(t, box)
@@ -477,7 +477,7 @@ test('two teams can haul independently even with equal revisions and early motio
   const sync = replica(t.game)
   const stream = new MotionStream()
   const received = new MotionStream()
-  const remote = new Shift()
+  const remote = new Shift(undefined, 1)
   remote.s = sync.sync()
   remote.coordinator = false
   lift(t, box)
@@ -529,7 +529,7 @@ function packedSnatch(stow: boolean) {
   const base = A.from(createDoc(t.game, 'a'))
   const owner = new Projection()
   owner.remember(t.game)
-  const guest = new Shift()
+  const guest = new Shift(undefined, 1)
   guest.coordinator = false
   const local = new Projection()
   local.read(guest, base, s.now, true)
@@ -569,7 +569,7 @@ function packedSnatch(stow: boolean) {
   assert.equal(saved.world.players.b.hand, null)
   assert.equal(saved.world.players.b.pack[1], null)
   assert.equal(saved.owners[id], undefined)
-  const late = new Shift()
+  const late = new Shift(undefined, 1)
   new Projection().read(late, saved, s.now, true)
   assert.deepEqual(
     goods(late.s).map((toy) => toy.id),

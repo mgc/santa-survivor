@@ -6,7 +6,7 @@ import { clear, free } from '../src/game/movement.ts'
 import { landing } from '../src/game/slap.ts'
 import { target } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
-import { tree, mill, wrap, wood, chest, obstacles, porch } from '../src/game/yard.ts'
+import { tree, mill, wrap, wood, chest, obstacles, porch, limits } from '../src/game/yard.ts'
 import { recipes } from '../src/game/recipes.ts'
 import { starLit } from '../src/game/orders.ts'
 import type { Action, Elf } from '../src/game/player.ts'
@@ -17,7 +17,7 @@ const hand = (p: Elf) => p.hand
 const aim = (p: Elf, q: Vec) => bearing(p, q)
 
 test('only an explicit solo start opens a shift for one connected elf', () => {
-  const g = new Shift(142)
+  const g = new Shift(142, 1)
   g.join('one', 100)
   g.join('two', 100)
   g.press('one', { seq: 1, round: 0, key: 'difficulty', choice: 'hard', yaw: 0 }, 101)
@@ -129,7 +129,7 @@ test('a lone voter can return to the lobby and welcome a disconnected teammate b
 })
 
 test('a private crew starts with all connected votes and refuses an eleventh elf', () => {
-  const g = new Shift(142)
+  const g = new Shift(142, 1)
   g.join('one', 100)
   g.press('one', { seq: 1, round: 0, key: 'ready', yaw: 0 }, 110)
   assert.equal(g.s.phase, 'waiting')
@@ -354,7 +354,7 @@ test('landing stays clear at the south fence, gate post, tree, corner and chute'
     { x: 0, z: 26.3 },
     { x: 22.35, z: 3.46 },
     { x: tree.x, z: tree.z + 1.8 },
-    { x: -69.6, z: -99.6 },
+    { x: limits.left + 0.4, z: limits.south - 0.4 },
     { x: mill.x, z: mill.z + 1.02 },
   ]) {
     Object.assign(b, q)

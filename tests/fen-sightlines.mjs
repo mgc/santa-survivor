@@ -2,13 +2,15 @@
 // Reuse these shots across builds to check both near and distant tree models.
 import { browserGame } from './browser-game.mjs'
 import { assert, bearing, dist, driver, key, look, ready, shot, sleep, until } from './driver.mjs'
+import { fen, pond, valley } from '../src/game/terrain.ts'
 
-const game = await browserGame({ staged: true })
+// Seed 36 has an open east gate and a grove beyond the pond.
+const game = await browserGame({ staged: true, mapSeed: 36 })
 const d = await driver(game, {
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
 })
 const { crew, room } = d
-const grove = { x: 55, z: -77 }
+const { grove } = valley.nodes
 try {
   const [red, blue] = await d.pair(1440, 810)
   await ready(crew)
@@ -35,8 +37,11 @@ try {
     await shot(a, name)
   }
   await sleep(2100)
-  await Promise.all([view(red, 'square', 1, 10, -83), view(blue, 'fen', 55, -40, -165)])
-  await Promise.all([view(red, 'east-gate', 22, 1, -8), view(blue, 'north-bank', 62, -56, -69)])
+  await Promise.all([view(red, 'square', 1, 10, -83), view(blue, 'fen', fen.x, fen.z, -165)])
+  await Promise.all([
+    view(red, 'east-gate', 22, 1, -8),
+    view(blue, 'north-bank', pond.x + 7, pond.z - pond.r - 2, -69),
+  ])
   await key(blue, 'm')
   await sleep(600)
   await shot(blue, 'map')

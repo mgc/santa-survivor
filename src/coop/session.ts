@@ -21,9 +21,10 @@ export class Session {
   roomId = ''
   practice = false
   openedLobby = false
-  readonly prepared?: Promise<void>
-  constructor(prepared?: Promise<void>) {
-    this.prepared = prepared
+  private readonly prepare?: (seed: number) => Promise<void>
+  prepared?: Promise<void>
+  constructor(prepare?: (seed: number) => Promise<void>) {
+    this.prepare = prepare
   }
   // Load the module and Wasm while the yard is being built. Save early failures
   // for open() so they use the same retry path as a refused connection.
@@ -61,7 +62,10 @@ export class Session {
       let previous: World | undefined
       this.worker.onmessage = ({ data: { type, data } }) => {
         if (type === 'error') return fail(data)
-        if (type === 'waiting') this.handlers.waiting?.(data)
+        if (type === 'valley' && this.prepare) {
+          this.prepared = this.prepare(data)
+          this.prepared.then(() => this.send('prepared', null), reject)
+        } else if (type === 'waiting') this.handlers.waiting?.(data)
         else if (type === 'join') {
           this.roomId = data.roomId
           this.sessionId = data.sessionId
@@ -89,13 +93,12 @@ export class Session {
         id,
         url,
         practice,
-        mapSeed: valley?.seed,
+        ...(!room && { mapSeed: valley.seed }),
         profile: savedElf(),
         packageUrl,
         preset,
-        preparing: !!this.prepared,
+        preparing: !!this.prepare,
       })
-      this.prepared?.then(() => this.send('prepared', null), reject)
     })
   }
 }

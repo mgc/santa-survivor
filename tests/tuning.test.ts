@@ -54,7 +54,7 @@ test('all six presets default independently and reject malformed or out-of-calen
   const legacy = createDoc(t.game, 'a')
   delete legacy.difficultyTuning
   delete legacy.proposedDifficultyTuning
-  const replica = new Shift()
+  const replica = new Shift(undefined, 1)
   const projection = new Projection()
   projection.read(replica, legacy, t.s.now, true)
   assert.equal(rulesFor(replica.s), builtIn['easy-5'])
@@ -109,7 +109,7 @@ test('two editors merge by field, publish every preset together, and retain conc
     set('car_wood', 3, 'medium-5'),
   )
   const merged = A.merge(left, right)
-  const reader = new Shift()
+  const reader = new Shift(undefined, 1)
   const projection = new Projection()
   projection.read(reader, merged, 1000000, true)
   assert.equal(rulesFor(reader.s).damagePercent, 0)
@@ -163,7 +163,7 @@ test('live changes reach host and guest but keep the current orders, clock and p
     set('crewPerWolf', 1),
     publish,
   )
-  for (const game of [t.game, new Shift()]) {
+  for (const game of [t.game, new Shift(undefined, 1)]) {
     const projection = new Projection()
     projection.read(game, doc, t.s.now)
     const s = game.s
@@ -231,7 +231,7 @@ test('Santa retains merged damage across HP edits, handoff and replay', () => {
     set('retreatPercent', 20, 'hard-5'),
     publish,
   )
-  for (const game of [new Shift(), t.game]) {
+  for (const game of [new Shift(undefined, 1), t.game]) {
     const projection = new Projection()
     projection.read(game, doc, t.s.now, true)
     const santa = game.s.enemies.find((e) => e.kind === 'santa')!
@@ -280,7 +280,7 @@ test('each per-calendar document field has an editor and a reversible live overr
       }
     }
     assert.deepEqual([...fields].sort(), Object.keys(builtIn[id]).sort())
-    const save = createDoc(new Shift(), 'a')
+    const save = createDoc(new Shift(undefined, 1), 'a')
     for (const key of fields as Set<Setting>) {
       const n = builtIn[id][key]
       editTuning(save, set(key, validSetting(id, key, n + 1) ? n + 1 : n - 1, id))
@@ -347,7 +347,7 @@ test('Snowflake scales each paid price and preserves the original refund through
   assert.equal(edit(s, t.a, 'walk', false, 6), undefined)
   assert.equal(buyBlock(s, 'swiftMill'), 'Need 17 more points')
   const doc = change(A.from(createDoc(t.game, 'a')), set('upgradeCostPercent', 50), publish)
-  const guest = new Shift()
+  const guest = new Shift(undefined, 1)
   new Projection().read(guest, doc, s.now, true)
   const restored = guest.s
   assert.equal(priceFor(restored, 'walk'), 6)

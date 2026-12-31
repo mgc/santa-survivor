@@ -22,11 +22,8 @@ import { splitMix } from '../random.ts'
 
 // Both SVG terrain and live map markers use the moving snow grid.
 // The top margin above the playable area is one metre.
-export const mapScaleY = () => (valley ? 133 / 139 : 1)
-export const projectMap = (p: Vec) => [
-  p.x - mapCenter.x + 80,
-  (p.z - mapCenter.z + 65) * mapScaleY(),
-]
+export const mapScaleY = 133 / 139
+export const projectMap = (p: Vec) => [p.x - mapCenter.x + 80, (p.z - mapCenter.z + 65) * mapScaleY]
 const f = (n: number) => Math.round(n * 10) / 10
 const xy = (p: Vec) => f(p.x + 80) + ' ' + f(p.z + 101)
 const use = (name: string, x: number, y: number, scale = 1) =>
@@ -336,12 +333,11 @@ let artwork = ''
 // Cache only the static sheet. Party members, wisps and waypoints move
 // independently of it, even while the menu stays open through dusk.
 export function valleyArt(): string {
-  if (!valley) return ''
   if (cached === valley) return artwork
   artwork = `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="map-art" viewBox="0 0 160 133" stroke-linejoin="round">
     ${symbols()}
     <rect width="160" height="133" fill="#85b0bf"/>
-    <g transform="scale(1 ${mapScaleY()})">
+    <g transform="scale(1 ${mapScaleY})">
     ${relief(valley)}
     <rect width="160" height="139" fill="#f2f9f8" opacity="${f(valley.snow.cover * 0.42)}"/>
     ${skyline(valley)}

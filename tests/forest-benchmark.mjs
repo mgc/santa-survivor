@@ -421,13 +421,10 @@ if (import.meta.main) {
       if (m.type() === 'error') errors.push(m.text().slice(0, 1000))
     })
     if (pngs) {
-      await page.route(
-        /\/(paint|horizon|needles|bark|relief|ripples|workshop|banks)\.webp$/,
-        (route) => {
-          const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
-          return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
-        },
-      )
+      await page.route(/\/(paint|needles|bark|relief|ripples|workshop|banks)\.webp$/, (route) => {
+        const file = new URL(route.request().url()).pathname.slice(1).replace(/\.webp$/, '.png')
+        return route.fulfill({ path: join(pngs, file), contentType: 'image/png' })
+      })
     }
     if (low)
       await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))

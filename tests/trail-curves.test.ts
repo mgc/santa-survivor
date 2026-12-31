@@ -12,9 +12,9 @@ const turn = (a: Vec, b: Vec, c: Vec) =>
 const example = 3871873900
 
 test('the west gate eases onto a woodland trail without a sudden change of direction', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   selectValley(example)
-  const v = valley!
+  const v = valley
   const path = v.routes.west
   assert.equal(path[0], v.nodes.west)
   assert(v.links.some((l) => l.from === 'west' && l.path === path))
@@ -25,7 +25,7 @@ test('the west gate eases onto a woodland trail without a sudden change of direc
 })
 
 test('individual turns and through trails stay smooth over real walking distances', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   // Include near-reversals, close approaches to the pond and steep bank entries.
   for (const seed of [
     0,
@@ -51,7 +51,7 @@ test('individual turns and through trails stay smooth over real walking distance
     example,
   ]) {
     selectValley(seed)
-    const { links, nodes, river, routes } = valley!
+    const { links, nodes, river, routes } = valley
     const hint = 'seed ' + seed
     for (const road of links) {
       const path = road.path

@@ -8,8 +8,11 @@ import { speed, walk } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { limits, timber } from '../src/game/terrain.ts'
 import { wornHat } from '../src/game/world.ts'
-import { bench } from '../src/game/yard.ts'
-import { Trial } from './simulation.ts'
+import { bench, smallTrees } from '../src/game/yard.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// Keep the landing zone clear for a full jump from Timber Run.
+trialMap(5)
 
 test('skis cost two wood and two sticks per pair and land individually at the Workbench', () => {
   const t = new Trial()
@@ -198,10 +201,11 @@ test('skiing uphill shortens the glide and a tree stops the downhill run', () =>
   const flat = run('skis')
   for (const { step } of [flat, hill]) step(12, 1, 0)
   assert(hill.step(8, 0) < flat.step(8, 0))
-  const trees = run('skis', { x: 13.5, z: -44 })
+  const tree = smallTrees.get('forest11')!
+  const trees = run('skis', { x: tree.x, z: tree.z - 4 })
   trees.step(9, 1)
   assert.equal(trees.step(30, 0), 0)
-  assert(trees.a.z < -38)
+  assert(trees.a.z < tree.z && dist(trees.a, tree) < 1.5)
 })
 
 test('a tree crash releases one pair of skis and hand cargo, then another elf can wear the skis', () => {

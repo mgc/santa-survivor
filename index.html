@@ -61,6 +61,7 @@
   </head>
   <body hidden>
     <canvas id="yard" hidden></canvas>
+    <div id="whiteout" aria-hidden="true"></div>
 
     <main>
       <div id="loading" class="plaque">
@@ -100,20 +101,6 @@
           <div id="campaign" role="group" aria-labelledby="campaign-label">
             <span id="campaign-label">Campaign</span>
             <div id="campaign-duration"></div>
-            <div id="map-choice" role="group" aria-label="Team map">
-              <button
-                id="random-map"
-                aria-pressed="false"
-                title="Generate a different valley for each game"
-              >Random map</button>
-              <span id="classic-map">Classic</span>
-              <button id="reroll-map" aria-label="Reroll map" title="Roll a new map" hidden>
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M17 9a7 7 0 1 0-2 6M17 4v5h-5" />
-                </svg>
-                Reroll
-              </button>
-            </div>
           </div>
           <div
             id="difficulty"
@@ -126,7 +113,7 @@
             <small id="difficulty-detail" aria-live="polite"></small>
           </div>
           <button id="ready" class="gold"></button>
-          <small id="decision" hidden></small>
+          <small id="decision"></small>
         </section>
         <footer id="lobby-keys">
           <span><kbd>L</kbd> Fullscreen</span>
@@ -412,7 +399,7 @@
         <h3>Recent changes:</h3>
         <ul>
           <li>Voices now carry up to 150 m, or 70 m in a full snowstorm. Clear-day sound returns as soon as the storm ends. Press Y to check your range.</li>
-          <li>Turn on Random map under Campaign to explore a new valley. Look for signs at the gates and try a different trail home. Leave it off for Classic.</li>
+          <li>Each new campaign takes you to a different valley. Look for signs at the gates and try a different trail home.</li>
           <li>Fresh snow catches the light across the square. Watch the shadows change as you fell trees, and look for the saw cut deepening with each pull.</li>
           <li>Listen from your elf’s head and turn the camera to follow a sound. A wolf between the camera and your elf now sounds behind you. Try 3D audio with headphones.</li>
           <li>From day four, the daily target can shift by one gift either way. Dream Upgrades shows the range. The nightly tally now takes five seconds until Christmas Eve.</li>

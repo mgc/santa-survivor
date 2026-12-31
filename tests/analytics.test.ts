@@ -56,7 +56,7 @@ async function database(t: TestContext) {
 test('only milestones advance a seated browser, and one replay vote survives cancellation', () => {
   const records: Milestone[] = []
   const tracker = new Milestones(uuid(), (e) => records.push(e))
-  const game = new Shift(42)
+  const game = new Shift(42, 1)
   game.join('red', 10)
   tracker.observe(game.s)
   game.press('red', { round: 0, seq: 1, key: 'solo', yaw: 0 }, 11)

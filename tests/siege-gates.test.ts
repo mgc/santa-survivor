@@ -11,12 +11,12 @@ import { newWorld } from '../src/game/world.ts'
 import { inSquare, lane, laterSpawn, selectValley } from '../src/game/yard.ts'
 
 test('Santa crosses the selected open gate and the two guards use other entrances', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const visited = new Set()
   const closures = new Set()
   for (let seed = 0; seed < 12; seed++) {
     selectValley(seed)
-    const v = valley!
+    const v = valley
     const gates = openGates(v)
     closures.add(v.frame.closed)
     assert.equal(gates.length, v.frame.closed ? 3 : 4)
@@ -51,12 +51,4 @@ test('Santa crosses the selected open gate and the two guards use other entrance
   }
   assert.deepEqual(visited, new Set(['west', 'east', 'south', 'lane']))
   assert.deepEqual(closures, new Set(['west', 'east', 'south', undefined]))
-})
-
-test('the Classic siege still enters via the north lane and does not consume a gate roll', () => {
-  selectValley()
-  const s = newWorld()
-  arrive(s, () => assert.fail('Classic entrance should be fixed'))
-  assert.equal(s.enemies[0].x, lane.x)
-  assert.equal(s.enemies[0].z, -18.6)
 })

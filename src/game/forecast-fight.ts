@@ -9,7 +9,7 @@ import { preset, type Rules } from './tuning.ts'
 // final bell so gear, spawn points, AI and the reinforcement clock follow
 // exactly the same code path as the multiplayer game.
 export function forecastFight({ difficulty, days, crew }: Scenario, rules: Rules) {
-  const game = new Shift(72566, valley?.seed)
+  const game = new Shift(72566, valley.seed)
   game.s.tuning = { active: { [preset(difficulty, days)]: rules }, proposed: {} }
   const ids = [...'abcdefghij'].slice(0, crew)
   for (const id of ids) game.join(id, 1_000_000)

@@ -6,6 +6,7 @@ import {
   assert,
   driver,
   fit,
+  freeMouse,
   gpu,
   phase,
   save,
@@ -23,7 +24,10 @@ async function copy(a, selector = '#invite') {
   await a.page.bringToFront()
   await a.page.evaluate(() => navigator.clipboard.writeText(''))
   if (selector === 'i') await a.page.keyboard.press('i')
-  else await a.page.click(selector)
+  else {
+    await freeMouse(a)
+    await a.page.click(selector)
+  }
   await a.page.waitForFunction(async () => !!(await navigator.clipboard.readText()))
   return a.page.evaluate(() => navigator.clipboard.readText())
 }

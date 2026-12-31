@@ -15,7 +15,7 @@ import { LobbySlaps, lobbyPortrait } from '../src/lobby.ts'
 import { replica } from './replica.ts'
 
 function lobby(count = 2) {
-  const g = new Shift(409)
+  const g = new Shift(409, 1)
   const people = Array.from({ length: count }, (_, i) => g.join(String(i), 10_000))
   let seq = 0
   function press(i: number, key: Action['key'], extra?: Partial<Action>) {
@@ -260,7 +260,7 @@ test('Two guest contacts on one tick add up and refreshed poses cannot repeat ei
     people: [a, b, c],
     press,
   } = lobby(3)
-  const host = new Shift()
+  const host = new Shift(undefined, 1)
   host.localSeat = a.id
   new Projection().read(host, createDoc(g, a.id), g.s.now, true)
   g.coordinator = false
@@ -354,7 +354,7 @@ test('Reloading a roaming seat returns it to the lineup on the other screens', (
     people: [host, guest],
     move,
   } = lobby()
-  const observer = new Shift()
+  const observer = new Shift(undefined, 1)
   const saved = createDoc(g, host.id)
   new Projection().read(observer, saved, g.s.now, true)
   const receiver = new MotionStream()
@@ -369,7 +369,7 @@ test('Reloading a roaming seat returns it to the lineup on the other screens', (
   move(1, 0, 1, 20)
   assert(view(g).roaming)
   receiver.forget(guest.id)
-  const fresh = new Shift()
+  const fresh = new Shift(undefined, 1)
   new Projection().read(fresh, saved, g.s.now, true)
   const guestView = view(fresh)
   assert(!observer.s.players[guest.id].roaming)

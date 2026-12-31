@@ -40,7 +40,7 @@ Allow roughly 34 or 72 minutes with two minutes per upgrade night and the normal
 
 ### Starting and joining
 
-The lobby opens while the yard loads and the game checks for other elves. You can open **Controls**, share an existing invite or choose the difficulty and calendar. If you find a crew, their game takes precedence over your local choices. Santa’s letter shows the selected length and ends with “If I’m one gift short, prepare to get stomped.” Arrival and ready bells distinguish a new friend from a vote.
+The lobby opens while the yard loads and the game checks for other elves. The progress bar tracks the yard. The **Connecting…** button shows that the room is still opening. You can edit your elf, open **Controls**, share an existing invite or choose the difficulty and calendar. If you find a crew, their game takes precedence over your local choices. Santa’s letter shows the selected length and ends with “If I’m one gift short, prepare to get stomped.” Arrival and ready bells distinguish a new friend from a vote.
 
 Open **Your elf** from the pencil in your **You** tile in the lobby or from **Workbench → Character** during a shift. You start with your assigned outfit and color name. Click the name to replace it. Use the arrows to change your clothes, hair, skin, face, glasses, ears and details. Click the preview to zoom, or drag to turn. **Save elf** stores your choices in this browser and shares them with the crew on this visit and future connections. Closing the editor without saving discards the draft.
 

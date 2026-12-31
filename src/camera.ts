@@ -197,6 +197,12 @@ export class Follow {
     const rise = depth * Math.max(float, 0.36 * (1 - this.archery))
     const bed = elevation(focus.x, focus.z) + (p.y ?? 0) - 0.39 * seated
     const height = bed + Math.max(support, rise)
+    if (this.approach?.age === 0) {
+      // The lineup is framed at ground level. Include the starting snow
+      // in the dolly so it cannot lift the lens before the turn begins.
+      this.approach.offset.y += a.y - height
+      a.y = height
+    }
     a.y += (height - 0.93 * this.towing - a.y) * (1 - Math.exp(-dt * 13))
     let pull = 0
     if (state?.phase === 'waiting' && people.length) {

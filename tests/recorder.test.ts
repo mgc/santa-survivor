@@ -12,7 +12,10 @@ import { speed } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { east, spawn, split } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// The fen is east of camp and Split Crown is beyond the recorder's reach.
+trialMap(32)
 
 function pickup(t: Trial) {
   t.by('a', bedside, 1.48, 1.25)

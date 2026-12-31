@@ -23,6 +23,7 @@ import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { speed } from '../src/game/movement.ts'
 import { icePatches } from '../src/game/ice.ts'
 import { pin } from '../src/game/player.ts'
+import { actorRise } from '../src/game/snowpack.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
@@ -147,7 +148,7 @@ test('the displayed arrow tip and direction coincide with launch at different el
   const pose = longbow(grip)
   a.yaw = 0.67
   a.drawing = { item: a.hand!.id, at: s.now }
-  root.position.set(a.x, elevation(a.x, a.z), a.z)
+  root.position.set(a.x, elevation(a.x, a.z) + actorRise(s, a), a.z)
   root.rotation.y = -a.yaw
   for (const angle of [-0.72, 0, 0.77, maxAngle])
     for (const elapsed of [0, 500, drawTime]) {
@@ -215,7 +216,7 @@ test('the nocked arrow and sight lead the same crow that the shot hits between t
     const root = new T.Group(),
       grip = new T.Group()
     root.add(grip)
-    root.position.set(a.x, elevation(a.x, a.z), a.z)
+    root.position.set(a.x, elevation(a.x, a.z) + actorRise(s, a), a.z)
     root.rotation.y = -a.yaw
     longbow(grip)(a, s.now, a.yaw, true, preview)
     const tip = grip.getObjectByName('Nocked arrow')!

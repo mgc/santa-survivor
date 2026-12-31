@@ -1,3 +1,4 @@
+import { valley } from './terrain.ts'
 import { defaultDays, type CampaignDays } from './campaign.ts'
 import type { Arrow } from './bow.ts'
 import type { Horse } from './horse.ts'
@@ -257,7 +258,7 @@ export type Flash = Vec & {
   victimId?: string
 }
 
-// The room sends current state only. The random seed, future orders and
+// The room sends current state only. The private gameplay seed, future orders and
 // player commands are not network state.
 export type World = {
   trial?: {
@@ -273,9 +274,7 @@ export type World = {
   defeated?: Elf[]
   difficulty: Difficulty
   days: CampaignDays
-  // Missing in classic valleys and saves made before the map selector.
-  mapSeed?: number
-  mapRequest?: { round: number; seed: number | null }
+  mapSeed: number
   tuning?: Tuning
   // Pin the dusk window when the shift starts, even if the preset changes.
   shiftDuskMs?: number
@@ -361,6 +360,7 @@ export function newWorld(
 ): World {
   return {
     round,
+    mapSeed: valley.seed,
     players: {},
     stats: {},
     difficulty,

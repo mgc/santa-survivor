@@ -17,12 +17,22 @@ import { use } from '../src/game/interaction.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
 import { bearing } from '../src/game/geometry.ts'
-import { bench, oreVeins, stickTrees, smallTrees, coneSpruce, type Patch } from '../src/game/yard.ts'
+import {
+  selectValley,
+  bench,
+  oreVeins,
+  stickTrees,
+  smallTrees,
+  coneSpruce,
+  type Patch,
+} from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 
+selectValley(1)
+
 function room() {
-  const game = new Shift(42)
+  const game = new Shift(42, 1)
   game.join('red', 100)
   game.join('blue', 100)
   for (const id of ['red', 'blue']) game.press(id, { round: 0, key: 'ready', seq: 1, yaw: 0 }, 101)
@@ -30,7 +40,7 @@ function room() {
   return game
 }
 function peer(doc: A.Doc<GameDoc>) {
-  const replica = new Shift(42),
+  const replica = new Shift(42, 1),
     projection = new Projection()
   replica.coordinator = false
   replica.localSeat = 'blue'
@@ -634,7 +644,7 @@ test('concurrent trimmings on a cone spruce merge, and the last cut drops just o
   assert.equal(late.projection.changes(late.replica).length, 0)
 })
 
-for (const tree of [timberSites[0], smallTrees.get('forest3')!])
+for (const tree of [timberSites[0], smallTrees.values().next().value!])
   test(tree.id + ' concurrent felling, a new coordinator and a contested last piece converge', () =>
     concurrentFelling(tree),
   )

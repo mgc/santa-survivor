@@ -73,7 +73,7 @@ import { capacity, hasHighJump, spawnYaw, trapped, type Elf } from '../game/play
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
-import { elevation, openFlank, valley } from '../game/terrain.ts'
+import { elevation, openFlank } from '../game/terrain.ts'
 import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
@@ -458,7 +458,7 @@ function sawCue(s: World, saw: Saw, now: number) {
   else if (work.kind === 'trim') cue = 'Cut sticks'
   else if (work.kind === 'log')
     cue = isRedwood(work.patch) ? 'Redwood log · ' + s.patches[work.patch.id] + ' wood' : 'Cut log'
-  else if (work.patch.tool === 'saw') cue = valley ? 'Redwood' : 'Fen redwood'
+  else if (work.patch.tool === 'saw') cue = 'Redwood'
   else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
   if (work.kind === 'tree' && work.patch.tool === 'saw')
     cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes

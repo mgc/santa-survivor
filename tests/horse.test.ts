@@ -17,14 +17,14 @@ import {
   seatOffset,
 } from '../src/game/horse.ts'
 import { icePatches, onIce } from '../src/game/ice.ts'
-import { bridge, creek, onBridge, pond } from '../src/game/terrain.ts'
+import { bridge, creek, onBridge, pond, routes } from '../src/game/terrain.ts'
 import { target } from '../src/game/interaction.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { workshopOffset } from '../src/game/outpost.ts'
 import { tune } from '../src/game/rules.ts'
 import { holly, patches } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
 
 function hollow() {
   const t = new Trial(3)
@@ -259,8 +259,11 @@ test('a crash can down both riders without duplicating their cargo or preventing
   assert.equal(t.a.hp, 0)
 })
 
-test('from Holly Hollow across the bridge and ice, a diagonal fence crash separates the riders and their loads', () => {
-  const { t, h } = pair({ ...holly, yaw: 1.93 })
+test('from Holly Hollow across the bridge and ice, a diagonal fence crash separates the riders and their loads', (test) => {
+  trialMap(6)
+  test.after(() => trialMap(1))
+  const road = routes.west.toReversed()
+  const { t, h } = pair({ ...holly, yaw: bearing(road[0], road[1]) })
   const m = h.motion
   t.a.hand = { kind: 'axe', id: ++t.s.serial }
   t.a.pack[0] = { kind: 'pickaxe', id: ++t.s.serial }
@@ -268,15 +271,16 @@ test('from Holly Hollow across the bridge and ice, a diagonal fence crash separa
   t.b.hand = { kind: 'bundle', id: ++t.s.serial, items: Array(8).fill('wood') }
   const cargo = structuredClone([t.a.hand, t.b.hand])
   const belt = structuredClone(t.a.pack)
-  let bridge = false,
+  let crossed = false,
     ice = false
-  for (let i = 0; i < 220 && h.riders.length; i++) {
-    const yaw = m.z < -12.45 ? 2.63 : m.x < -32.9 ? 1.58 : 2.61
-    move(t, 1, 1, 0, yaw)
-    bridge ||= onBridge(m.x, m.z)
-    ice ||= onIce(m.x, m.z)
+  for (const q of [...road, { x: -16, z: 0 }, icePatches[0], { x: -8, z: 28 }]) {
+    for (let i = 0; i < 150 && h.riders.length && dist(m, q) > 2.5; i++) {
+      move(t, 1, 1, 0, bearing(m, q))
+      crossed ||= onBridge(m.x, m.z)
+      ice ||= onIce(m.x, m.z)
+    }
   }
-  assert.ok(bridge && ice && m.z > 24)
+  assert.ok(crossed && ice && m.z > 24)
   assert.equal(m.mode, 'bounce')
   assert.ok(dist(t.a, t.b) > 3.5)
   assert.deepEqual(t.a.pack, belt)

@@ -475,7 +475,8 @@ try {
 }
 
 // Position the two real peers on either side of range and room boundaries.
-const staged = await browserGame({ staged: true })
+// The same generated valley used for the distance table in docs/voice.md.
+const staged = await browserGame({ staged: true, mapSeed: 32 })
 const scene = await driver(staged, { ...options, audio: true })
 try {
   const [red, blue] = await scene.pair()
@@ -498,8 +499,8 @@ try {
   assert.equal(clearing.snow, 0)
   assert.equal(clearing.reflection, 0)
   await a.waitForFunction(() => window.mixer('forest')?.at(-2) === 1)
-  staged.room.pose(0, -6.5, -28)
-  staged.room.pose(1, -6.5, -38)
+  staged.room.pose(0, -14, -28)
+  staged.room.pose(1, -14, -38)
   await a.waitForFunction(() => {
     const { gain, snow, cutoff } = window.sampleVoice()
     return gain > 0.89 && gain < 0.91 && snow < -9 && snow > -10 && cutoff > 7000 && cutoff < 8000
@@ -511,27 +512,33 @@ try {
     staged.room.pose(1, mark.x, mark.z)
     await agree(scene.crew, (p) => dist(p.s.players[blue.id], mark) < 1.5)
   }
-  for (const mark of [holly, fen, pond]) {
+  for (const [mark, level] of [
+    [holly, 0.263],
+    [fen, 0.426],
+    [pond, 0.402],
+  ]) {
     await move(mark)
-    await a.waitForFunction((x) => {
-      const { gain, peak, pan, cutoff, snow } = window.sampleVoice()
-      return (
-        gain > 0.25 &&
-        gain < 0.32 &&
-        peak > 0.001 &&
-        pan * x > 0 &&
-        snow < -15.8 &&
-        cutoff > 2500 &&
-        cutoff < 3400
-      )
-    }, mark.x)
+    await a.waitForFunction(
+      ({ x, level }) => {
+        const { gain, peak, pan, cutoff, snow } = window.sampleVoice()
+        return (
+          Math.abs(gain - level) < 0.01 &&
+          peak > 0.001 &&
+          pan * x > 0 &&
+          snow < -15.8 &&
+          cutoff > 2500 &&
+          cutoff < 3400
+        )
+      },
+      { x: mark.x, level },
+    )
     await sending(true)
-    // Holly Hollow is clear. Standing trunks cross both paths to Wisp Fen.
-    if (mark === holly) assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
+    // Only the line to Holly Hollow crosses standing trunks here.
+    if (mark !== holly) await a.waitForFunction(() => window.sampleVoice().reflection === 0)
     else
       await a.waitForFunction(() => {
         const { reflection } = window.sampleVoice()
-        return reflection > 0.095 && reflection < 0.101
+        return reflection > 0.07 && reflection < 0.08
       })
     if (mark === fen) {
       // Only the listener should hear the background ease back. Even an
@@ -548,16 +555,16 @@ try {
       await a.keyboard.press('y')
     }
   }
-  // Across the diagonal of Classic, move through the final 4 m fade.
+  // Across the valley diagonal, move through the final 4 m fade.
   const room = staged.room
-  const farCorner = { x: -60, z: -90 }
-  room.pose(0, 52, 16)
-  await move({ x: -43, z: -93 }) // 146 m including elevation
+  const farCorner = { x: -53, z: -82 }
+  room.pose(0, 48, 34)
+  await move({ x: -50, z: -74 }) // 146 m including elevation
   await a.waitForFunction(() => {
     const { gain, peak } = window.sampleVoice()
     return gain > 0.12 && gain < 0.14 && peak > 0.001
   })
-  await move({ x: -46, z: -93 }) // 148 m
+  await move({ x: -53, z: -74 }) // 148 m
   await a.waitForFunction(() => {
     const { gain, peak } = window.sampleVoice()
     return gain > 0.05 && gain < 0.08 && peak > 0.001
@@ -750,7 +757,7 @@ try {
   assert(closing.duration > 2 * opening.duration && closing.duration < 0.3)
   assert(closing.rms > opening.rms && closing.peak < 0.5)
   await sound(a)
-  room.pose(0, 52, 16)
+  room.pose(0, 48, 34)
   await move(farCorner)
   // Open mic never broadcasts by itself, even when both elves have sets.
   await sending(false)

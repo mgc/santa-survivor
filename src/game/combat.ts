@@ -102,7 +102,7 @@ export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   const radius = bodyRadius(kind)
   // A clearing can lie on either margin. Start the search for patrol
   // space on playable snow, even if its usual offset reaches the trees.
-  if (valley && !indoors(pos)) {
+  if (!indoors(pos)) {
     const pad = radius + 1.5
     pos = {
       x: clamp(pos.x, limits.left + pad, limits.right - pad),
@@ -187,7 +187,7 @@ export function wildlife(s: World, roll: () => number, gateRoll = roll) {
   )
   if (s.day >= 2) spawnEnemy(s, 'bear', nearSite(holly, -4, -20))
   if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', nearSite(holly, 3, 3))
-  if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', valley?.nodes.grove ?? { x: 27, z: -60 })
+  if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', valley.nodes.grove)
   const { extraEnemies } = rules
   if (extraEnemies >= 1) spawnEnemy(s, 'wolf', nearSite(fork, -5.5, -10))
   // Save the pack size even on a quiet night. A coordinator change or
@@ -197,8 +197,7 @@ export function wildlife(s: World, roll: () => number, gateRoll = roll) {
       ? gatePackSize(s.difficulty, crewSize(s), rules)
       : 0
   attackGate(s, 'east')
-  if (extraEnemies >= 3)
-    spawnEnemy(s, 'bear', nearSite(holly, valley ? -7 * Math.sign(holly.x) : 13, -12))
+  if (extraEnemies >= 3) spawnEnemy(s, 'bear', nearSite(holly, -7 * Math.sign(holly.x), -12))
   if (s.day < 3) return
 
   // A new hunter above the mine. The other either patrols a return
@@ -207,15 +206,7 @@ export function wildlife(s: World, roll: () => number, gateRoll = roll) {
   spawnEnemy(s, 'wolf', nearSite(split, 5, 3))
   const route = roll()
   if (route < 0.5)
-    spawnEnemy(
-      s,
-      'wolf',
-      valley
-        ? alongTrail(route < 0.25 ? routes.split : routes.timber, 22)
-        : route < 0.25
-          ? { x: -20, z: -43 }
-          : { x: 5, z: -50 },
-    )
+    spawnEnemy(s, 'wolf', alongTrail(route < 0.25 ? routes.split : routes.timber, 22))
   else if (route < 2 / 3) spawnEnemy(s, 'wolf', nearSite(split, 10, 7), 2430)
   else if (route < 5 / 6) spawnEnemy(s, 'wolf', nearSite(holly, 0, -2), 2430)
   else spawnEnemy(s, 'wolf', nearStones ? nearSite(fen, -9, -2) : nearSite(fen, 4, 0), 4530)
@@ -234,7 +225,7 @@ const squareEntrance = { x: lane.x, z: 1 }
 function throughGate(e: Vec, target: Vec) {
   if (Math.abs(e.x - lane.x) < 1 && target.z >= deck.south && e.z < Math.min(1, target.z))
     return squareEntrance
-  if (!valley || !inSquare(target)) return target
+  if (!inSquare(target)) return target
   if (e.x > 18 && Math.abs(e.z - east.z) < 1.2 && target.x < e.x) return approach('east', -5)
   if (e.x < -18 && Math.abs(e.z - west.z) < 1.2 && target.x > e.x) return approach('west', -5)
   if (e.z > southGate.z - 5 && Math.abs(e.x) < 1.2 && target.z < e.z) return approach('south', -5)
@@ -243,8 +234,8 @@ function throughGate(e: Vec, target: Vec) {
 
 export function arrive(s: World, roll: () => number) {
   s.enemies = []
-  const gates = valley ? openGates(valley) : undefined
-  const entrance = gates ? gates[Math.floor(roll() * gates.length)] : 'lane'
+  const gates = openGates(valley)
+  const entrance = gates[Math.floor(roll() * gates.length)]
   const santa = spawnEnemy(s, 'santa', approach(entrance, 4.35), 2600)
   if (entrance !== 'lane') santa.yaw = bearing(santa, entrances[entrance])
   s.retreat = santaStats(rulesFor(s), crewSize(s)).retreat
@@ -252,7 +243,7 @@ export function arrive(s: World, roll: () => number) {
   // Send the first two guards through the other openings, so Santa's
   // charge is clear. A lone elf cannot revive and faces one guard.
   const order: Entrance[] = ['east', 'west', 'south', 'lane']
-  const [first, second] = order.filter((g) => g !== entrance && (!gates || gates.includes(g)))
+  const [first, second] = order.filter((g) => g !== entrance && gates.includes(g))
   const solo = crewSize(s) === 1
   spawnEnemy(s, 'minion', approach(first, 0), 1550)
   if (!solo) spawnEnemy(s, 'minion', approach(second, 0), 1950)
@@ -534,7 +525,7 @@ export class Battle {
       const wolf = spawnEnemy(
         s,
         'wolf',
-        valley ? outsideGate(valley.side < 0 ? 'east' : 'west', 18) : { x: 29, z: -15 },
+        outsideGate(valley.side < 0 ? 'east' : 'west', 18),
         tune.recorderDelay,
       )
       hunt.wolf = wolf.id

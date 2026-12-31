@@ -59,7 +59,6 @@ export class Models {
   hidden(p: Vec) {
     return this.wall.normal.x * p.x + this.wall.normal.z * p.z + this.wall.constant < -0.1
   }
-  horizon = new Uint8Array()
   paint = new T.Texture()
   relief = new T.Texture()
   ripples = new T.Texture()
@@ -187,7 +186,7 @@ export class Models {
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
     // One share per model or texture. A server without
     // Content-Length still advances the meter as each mesh finishes decoding.
-    const loaded = new Array<number>(files.length + 8).fill(0)
+    const loaded = new Array<number>(files.length + 7).fill(0)
     function mark(index: number, fraction = 1) {
       loaded[index] = fraction
       progress(loaded.reduce((sum, part) => sum + part, 0) / loaded.length)
@@ -199,19 +198,14 @@ export class Models {
       mark(files.length + index)
       return map
     }
-    const [paint, relief, ripples, needles, workshop, banks, bark, horizon] = await Promise.all([
+    const [paint, relief, ripples, needles, workshop, banks, bark] = await Promise.all([
       tile('paint', 0),
       tile('relief', 1),
       tile('ripples', 2),
       tile('needles', 3),
       tile('workshop', 4),
-      tile('banks', 6),
-      tile('bark', 7),
-      new T.ImageLoader().loadAsync(import.meta.env.BASE_URL + 'horizon.webp').then((image) => {
-        const data = readHorizon(image)
-        mark(files.length + 5)
-        return data
-      }),
+      tile('banks', 5),
+      tile('bark', 6),
       ...files.map(async (name, index) => {
         const { scene } = await loader.loadAsync(
           import.meta.env.BASE_URL + 'models/' + name + '.glb',
@@ -224,7 +218,6 @@ export class Models {
         mark(index)
       }),
     ])
-    this.horizon = horizon
     this.workshop = workshop
     workshop.flipY = false
     workshop.wrapT = T.ClampToEdgeWrapping
@@ -248,13 +241,12 @@ export class Models {
     paint.anisotropy = 4
     this.materials()
   }
-  // A reroll needs fresh light fields, mirrors, instance batches and shader
+  // A new valley needs fresh light fields, mirrors, instance batches and shader
   // uniforms. Keep the decoded assets so it never downloads a second copy.
   forValley() {
     const next = new Models()
     next.meshes = this.meshes
     next.sunFaces = this.sunFaces
-    next.horizon = this.horizon
     for (const key of [
       'paint',
       'relief',
@@ -272,7 +264,7 @@ export class Models {
     const { paint, ripples } = this
     // Keep the shared winter lighting on faces without projecting the
     // scenery's paint grain across the cheeks and animated features.
-    const rim = new T.Vector3().fromArray(valley?.sun ?? [-0.85, 0.43, -0.47])
+    const rim = new T.Vector3().fromArray(valley.sun)
     this.smooth.onBeforeCompile = (s) => {
       s.uniforms.daylight = this.daylight
       s.uniforms.rimSun = { value: rim }
@@ -600,18 +592,6 @@ export class Models {
     for (const cull of this.scenery) cull(this.view)
     return this.view
   }
-}
-// This bake is one byte per vertex. Decode once on the CPU and fold it
-// into the existing snow colours, without another GPU texture or sampler.
-function readHorizon(image: HTMLImageElement) {
-  const canvas = document.createElement('canvas')
-  const n = (canvas.width = canvas.height = image.width)
-  const ctx = canvas.getContext('2d')!
-  ctx.drawImage(image, 0, 0)
-  const pixels = ctx.getImageData(0, 0, n, n).data
-  const data = new Uint8Array(n * n)
-  for (let i = 0; i < data.length; i++) data[i] = pixels[i * 4]
-  return data
 }
 const groundFade: Record<string, Band> = {
   Pebble: [33, 45],

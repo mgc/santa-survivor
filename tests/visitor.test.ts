@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { attackSpec, coalFlight, lungeReach, spawnEnemy } from '../src/game/combat.ts'
 import { strike } from '../src/game/damage.ts'
+import { snowCover } from '../src/game/snowpack.ts'
+import { icePatches } from '../src/game/ice.ts'
 import { snowHeight } from '../src/snow.ts'
 import { dist } from '../src/game/geometry.ts'
 import { deck, elevation, lane } from '../src/game/terrain.ts'
@@ -62,11 +64,12 @@ test('the reflected suit uses the costume mesh and its live folds only while San
   const scene = new T.Scene()
   const update = visitor(scene, m)
   const s = newWorld()
-  const me = { x: 12, z: 10 }
-  const boss = spawnEnemy(s, 'santa', { x: 12, z: 5 })
+  const { x, z, rz } = icePatches[1]
+  const me = { x, z: z + 5 }
+  const boss = spawnEnemy(s, 'santa', { x, z })
   const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 180)
-  camera.position.set(12, 3, 12)
-  camera.lookAt(12, 0, 5)
+  camera.position.set(x, 3, z + 7)
+  camera.lookAt(x, 0, z)
   camera.updateMatrixWorld()
   let pass: T.Scene | undefined
   const renderer = {
@@ -113,10 +116,10 @@ test('the reflected suit uses the costume mesh and its live folds only while San
   s.enemies = [boss]
   assert(!draw(1051).visible)
   assert.equal(u.opacity.value, 0)
-  Object.assign(boss, { x: 12, z: 10.5 })
+  Object.assign(boss, { x, z: z + rz + 2.6 })
   assert(draw(1068).visible)
   assert(u.opacity.value > 0 && u.opacity.value < 1)
-  boss.z = 5
+  boss.z = z
   assert(draw(1085).visible)
   assert.equal(u.opacity.value, 1)
 })
@@ -466,6 +469,7 @@ test('one light follows the burning coal, stays dark on cancellation and flashes
   boss.attackAt = release + coalFlight
   boss.attackPos = { x: boss.x + 3, z: boss.z + 4 }
   function draw(time: number) {
+    models.powder.value = snowCover(s, time)
     frame(time)
     effects.update(s, time, boss, hand, camera)
     assert(light.visible && lights()[0] === light)

@@ -9,7 +9,7 @@ import { fell } from '../src/game/timber.ts'
 import { Flock } from '../src/game/crows.ts'
 import { crowFall, restingHeight, roostTrees } from '../src/game/crow-flight.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
-import { forest } from '../src/game/yard.ts'
+import { snowCover } from '../src/game/snowpack.ts'
 import { newWorld, type Crow, type World } from '../src/game/world.ts'
 
 // Load the actual pivots and vertices of the compressed grove in Node.
@@ -87,7 +87,7 @@ test('a shot bird falls from its current pose and comes to rest on the snow unti
     frame(survivors, s.now + body.duration / 2, [body])
     assert(bird.visible && bird.position.y < start.y)
     frame(survivors, s.now + body.duration + 200, [body])
-    const snow = snowHeight(body.x, body.z)
+    const snow = snowHeight(body.x, body.z, snowCover(s))
     assert(Math.abs(new T.Box3().setFromObject(bird, true).min.y - snow) < 0.1)
     const landed = bird.matrixWorld.clone()
     frame(survivors, s.now + 20000, [body])
@@ -135,7 +135,7 @@ test('Standing spruces support the empty perches, and idle crows keep their toes
   const branches = birds.map((_, i) => scene.getObjectByName('CrowRoost' + i)!)
   for (const [i, branch] of branches.entries()) {
     assert(branch.visible)
-    const trunk = forest[[123, 195, 47][i]]
+    const trunk = roostTrees[i]
     const coords = m.geometry(branch.name).getAttribute('position')
     const tip = new T.Vector3()
     let base = Infinity,
@@ -178,6 +178,7 @@ test('Standing spruces support the empty perches, and idle crows keep their toes
 
 test('A swoop follows the shared flight path, opens wings and jaw, and lifts snow once after contact', () => {
   const { scene, birds, frame } = inspect()
+  const s = newWorld()
   const hitAt = 9500
   const crow: Crow = {
     ...resting[1],
@@ -186,8 +187,8 @@ test('A swoop follows the shared flight path, opens wings and jaw, and lifts sno
     start: hitAt - crowDiveMs,
     end: hitAt + 1010,
     hitAt,
-    aim: { x: 12, z: -78 },
-    mark: { x: 12.8, z: -78.3 },
+    aim: { x: timber.x, z: timber.z + 1 },
+    mark: { x: timber.x + 0.8, z: timber.z + 0.7 },
     lockedAt: hitAt - 460,
   }
   const bird = birds[crow.id],
@@ -196,7 +197,7 @@ test('A swoop follows the shared flight path, opens wings and jaw, and lifts sno
   assert.equal(mist.length, 1)
   for (let t = crow.start; t < crow.end; t += 29) {
     frame([crow], t)
-    const p = crowPose(crow, t)
+    const p = crowPose(crow, t, s)
     const at = new T.Vector3(p.x, elevation(p.x, p.z) + p.y, p.z)
     assert(bird.position.distanceTo(at) < 1e-6)
     if (t < hitAt) assert(!mist[0].visible)

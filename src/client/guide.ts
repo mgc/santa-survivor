@@ -80,8 +80,8 @@ const landmarks = () => ({
   split: mark(split, 'ore', 'Split Crown'),
   timber: mark(timber, 'wood', 'Timber Run'),
   fen: mark(fen, 'wisp', 'Wisp Fen'),
-  redwoods: mark(valley?.nodes.grove ?? redwoods[0], 'saw', 'Redwoods'),
-  ...(valley?.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
+  redwoods: mark(valley.nodes.grove, 'saw', 'Redwoods'),
+  ...(valley.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
   kitchen: mark(porchDoor, 'popsicle', 'Kitchen', 'Make treats or rest in the blue bed.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
@@ -92,7 +92,7 @@ const landmarks = () => ({
 export let places: ReturnType<typeof landmarks>
 export const branches = {
   cone2: 'Holly bough',
-  switchback: 'West switchback',
+  switchback: 'Switchback',
   uphill: 'Uphill trail',
   crown2: 'Timber bough',
 }
@@ -112,10 +112,8 @@ function outbound(where: Destination, p: Vec, target: Guide): Guide {
 let fenMetres = 0
 onYard(() => {
   places = landmarks()
-  fenMetres = valley ? trailMetres(fen) : 0
-  branches.switchback = valley ? 'Switchback' : 'West switchback'
+  fenMetres = trailMetres(fen)
   departures.clear()
-  if (!valley) return
   for (const id of ['holly', 'split', 'fen', 'redwoods', 'timber', 'meadow'] as const) {
     const gate = departureFor(id === 'redwoods' ? 'grove' : id)
     if (!gate) continue
@@ -134,7 +132,6 @@ export function fenLead(s: World) {
   const seconds = Math.ceil((dusk - s.now) / 1000)
   if (s.phase !== 'working' || s.dusk || seconds < 1) return 0
   if (seconds > 28) {
-    if (!valley) return 0
     // Time the signed route from the chest without personal gear. The
     // slowest full-drift runs take 60% longer. Leave five seconds to set out.
     const cover = snowCover(s, dusk)
@@ -222,7 +219,7 @@ export function destination(
       nearest = mark(
         at,
         fall?.settled ? 'axe' : 'saw',
-        fall ? 'Redwood log' : valley ? 'Redwood' : 'Fen redwood',
+        fall ? 'Redwood log' : 'Redwood',
         tip + ' ' + s.patches[tree.id] + ' wood left.',
       )
     }
@@ -320,9 +317,7 @@ export function destination(
           saw.motion,
           'saw',
           'Two-handled saw',
-          valley
-            ? 'Lift together and follow the signs to the Redwoods.'
-            : 'Lift together and cut a redwood above Wisp Fen.',
+          'Lift together and follow the signs to the Redwoods.',
         )
       }
       const source = destination('stick', s, p)
@@ -460,9 +455,7 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
           ? first.tip
           : first.tool === 'axe'
             ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
-              ? valley
-                ? 'Chop wood · Follow the marker to a tall tree.'
-                : 'Chop wood · Take the lane between the buildings.'
+              ? 'Chop wood · Follow the marker to a tall tree.'
               : 'Chop wood with a click. Pick up each log with E.'
             : 'Mine ore with a click. Pick up each piece with E.',
     }
@@ -595,11 +588,7 @@ export function guidance(
     const label = freezing(s, fallen.id)
       ? fallen.name +
         ' is freezing at ' +
-        (s.iceHoles.fen?.victim === fallen.id
-          ? 'Wisp Fen'
-          : valley
-            ? 'River crossing'
-            : 'Holly Hollow')
+        (s.iceHoles.fen?.victim === fallen.id ? 'Wisp Fen' : 'River crossing')
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
   }

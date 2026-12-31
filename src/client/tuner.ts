@@ -107,7 +107,7 @@ export function difficultyTuner(
     timber: 'saw',
   }
   let roomPreset: Preset
-  let mapSeed: number | undefined
+  let mapSeed: number
   let ownId = '',
     viewing = ''
   let lastEditors: string | undefined

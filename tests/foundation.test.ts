@@ -63,7 +63,7 @@ test('local prediction replays pending movement only, smooths nine peers and for
 })
 
 test('a replica and a late joiner agree after nested changes, nulls and roster edits', () => {
-  const game = new Shift(42)
+  const game = new Shift(42, 1)
   const s = game.s
   game.join('a')
   const { sync, join } = replica(game)

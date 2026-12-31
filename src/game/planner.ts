@@ -33,7 +33,6 @@ import {
   fork,
   patches,
   redwoods,
-  routes,
   smallTrees,
   spawn,
   type Patch,
@@ -45,39 +44,18 @@ import { online, type World, type Order } from './world.ts'
 
 // Estimate travel using marked bends and shortcuts, not straight lines
 // through the forest. Side paths join their nearest trail segment.
-function originalRoads() {
-  const paths = [
-    [...routes.west],
-    [...routes.east].reverse(),
-    [...routes.lane.slice(0, -1)]
-      .reverse()
-      .concat([...routes.split].reverse().slice(1), routes.ridge.slice(1)),
-    [...routes.lane.slice(0, -1)]
-      .reverse()
-      .concat([...routes.timber].reverse().slice(1), routes.east.slice(1)),
-  ]
-  return paths.flatMap((path) => {
-    let length = dist(chest, path[0]) + 4
-    return path.map((v, i) => {
-      if (i) length += dist(v, path[i - 1])
-      return { v, length }
-    })
-  })
-}
-let home: ReturnType<typeof routesHome> | undefined
+let home: ReturnType<typeof routesHome>
 // Follow the same shortest route as the Outpost signs, in reverse.
 export function departureFor(node: Junction) {
-  if (!home) return
   for (let road = home.back.get(node); road; road = home.back.get(node)) {
     node = node === road.from ? road.to : road.from
   }
   if (Object.hasOwn(entrances, node)) return node as Entrance
 }
-let mapped: { v: Vec; length: number }[]
 export function trailMetres(q: Vec) {
   let best = Infinity,
     total = 0
-  for (const p of mapped) {
+  for (const p of home.mapped) {
     const dx = p.v.x - q.x,
       dz = p.v.z - q.z
     if (Math.abs(dx) > best || Math.abs(dz) > best) continue
@@ -97,8 +75,7 @@ let sources: { p: Patch; m: number }[]
 let grove: { p: (typeof redwoods)[number]; m: number }[]
 let saplings: { p: Patch; m: number }[]
 onYard(() => {
-  home = valley ? routesHome(valley, chest) : undefined
-  mapped = home?.mapped ?? originalRoads()
+  home = routesHome(valley, chest)
   sources = patches
     // Standing redwoods require two elves and a physical saw. Account
     // for them separately when planning the long Hard campaign.

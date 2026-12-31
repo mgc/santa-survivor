@@ -58,7 +58,7 @@ const atBell = maxTrailDepth / maxDepth
 const settled = [0, 1, 1, 0.54, 0.24]
 export function settledSnow(s: World) {
   if (s.lastStormDay) return settled[s.day - s.lastStormDay] ?? 0
-  return valley && !s.drill ? valley.snow.cover * ([0, 1, 0.58, 0.24][s.day] ?? 0) : 0
+  return !s.drill ? valley.snow.cover * ([0, 1, 0.58, 0.24][s.day] ?? 0) : 0
 }
 
 // Fraction of this shift's snowfall, independent of the overnight deposit.
@@ -87,7 +87,6 @@ const clearings = new Uint8Array(heights.length)
 // A handful of low, curved windrows between the work areas. Leave
 // walking lanes at the entrances, the supplies and the full crew lineup.
 function yardBanks() {
-  if (!valley) return []
   const roll = splitMix(valley.seed ^ 0x819bc206)
   const wind = Math.atan(valley.snow.wind)
   const centers = [
@@ -115,7 +114,7 @@ function yardBanks() {
 }
 let banks: ReturnType<typeof yardBanks>
 export function yardDrift(x: number, z: number) {
-  if (!valley || z <= 0 || z >= 25 || Math.abs(x) >= 21.5) return 0
+  if (z <= 0 || z >= 25 || Math.abs(x) >= 21.5) return 0
   let drift = 0
   for (const q of banks) {
     const dx = x - q.x,
@@ -163,14 +162,11 @@ function deposit(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
   let apron = smooth(0, 2, 72 - Math.max(Math.abs(x - mapCenter.x), Math.abs(z - mapCenter.z)))
   apron *= smooth(0.22, 1.35, iceEdge(x, z))
   apron *= smooth(pond.r + 0.39, pond.r + 2.7, Math.hypot(x - pond.x, z - pond.z))
-  const bank =
-    valley && Math.abs(x - creek.x) < 14
-      ? valley.river.bank(x, z)
-      : Math.max(Math.abs(x - creek.x) - creek.w, Math.abs(z - creek.z) - creek.d)
+  const bank = Math.abs(x - creek.x) < 14 ? valley.river.bank(x, z) : Infinity
   const arch = Math.max(Math.abs(x - bridge.x) - bridge.w, Math.abs(z - bridge.z) - bridge.d)
   // Leave two samples clear so bilinear interpolation across a narrow
   // bend can't deposit a lip of snow over the frozen surface.
-  apron *= smooth(valley ? 2 / scale : 0.31, 2.22, Math.min(bank, arch))
+  apron *= smooth(2 / scale, 2.22, Math.min(bank, arch))
   const porch = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)
   const door = Math.max(Math.abs(x - cabin.x) - 4.2, Math.abs(z - cabin.z) - 4.8)
   apron *= smooth(0.27, 2.7, Math.min(porch, door))
@@ -178,14 +174,13 @@ function deposit(x: number, z: number, paths?: ReturnType<typeof tileTrails>) {
 
   // Westerly wind lays down long broken crests, skewed across the slope.
   // Shorter, sharper banks form to leeward of trunks and fence posts.
-  const wind = valley?.snow.wind ?? 0.16
-  const phase = valley?.snow.phase ?? 0
+  const { wind, phase } = valley.snow
   const along = x + wind * z
   const across = z - wind * x
   const swell =
     (Math.sin(0.23 * across + 0.17 * along + phase) +
       0.7 * Math.sin(0.42 * along - 0.11 * z - phase)) *
-    (valley?.snow.swell ?? 1)
+    valley.snow.swell
   const fold = Math.sin(0.94 * along + 0.37 * Math.sin(0.77 * across) + 1.4 * swell)
   const cap = smooth(-0.33, 1, fold) * (0.55 + 0.32 * Math.sin(0.64 * across + 0.23 * x))
   let lee = 0

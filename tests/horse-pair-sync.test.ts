@@ -103,7 +103,7 @@ test('only one sled per horse can win a concurrent hitch claim', () => {
     doc.world.sleds.push({ ...sled, id, riders: [], cargo: [] })
     doc.placed[id] = { x: 0, z: 12, yaw: 0 }
   }
-  const reader = new Shift(42)
+  const reader = new Shift(42, 1)
   new Projection().read(reader, doc, 10000, true)
   assert.deepEqual(
     reader.s.sleds.map((v) => v.hitched),
@@ -116,7 +116,7 @@ test('old saves have no second mount. Late documents hydrate the matching motion
   const s = game.s
   const legacy = createDoc(game, 'a')
   delete legacy.world.secondHorse
-  const guest = new Shift(50)
+  const guest = new Shift(50, 1)
   guest.coordinator = false
   const projection = new Projection()
   const incoming = new MotionStream()

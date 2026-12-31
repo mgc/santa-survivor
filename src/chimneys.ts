@@ -27,7 +27,7 @@ export function chimneys(scene: T.Scene, daylight: { value: number }) {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
         haze: { value: turbulence },
         outlets: { value: outlets },
-        crossWind: { value: valley?.snow.wind ?? 0.2 },
+        crossWind: { value: valley.snow.wind },
         daylight,
         time,
         gust,

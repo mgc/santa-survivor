@@ -25,7 +25,7 @@ import { bench, inSquare, mill, patches, timber } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 test('changing difficulty preserves every ready mark in the shared waiting room', () => {
-  const game = new Shift(628)
+  const game = new Shift(628, 1)
   const { s } = game
   const a = game.join('a')
   const b = game.join('b')
@@ -199,6 +199,9 @@ test('day two previews and orders add two toys for pairs and three for larger cr
       const s = newWorld(0, difficulty, 5)
       stockYard(s, crew)
       s.day = 2
+      // Leave enough material to measure the order target independently
+      // of how long this valley's gathering trips would take.
+      s.stock.wood = s.stock.berry = expected
       s.patches.wood = s.patches.berry = 0
       const orders = offer(s, () => 0.5, crew)
       const { car, train } = demand(orders)
@@ -367,7 +370,7 @@ test('a fresh Hard coordinator cannot repeat the north gate attack', () => {
   assert.equal(t.s.enemies.filter((e) => e.raider).length, 2)
   t.advance(1000)
   assert.equal(peers.sync().northWolfAt, t.s.now)
-  const next = new Shift(83)
+  const next = new Shift(83, 1)
   next.s = peers.join()
   next.advance(t.s.now + 10)
   assert.equal(next.s.northWolfAt, t.s.now)
@@ -394,7 +397,7 @@ test('quiet evenings skip both gates, including after a coordinator change', () 
       t.advance(s.deadline - s.now - s.shiftDuskMs!)
       assert(s.dusk && s.enemies.length)
       assert.equal(view.sync().gateWolves, 0)
-      const replacement = new Shift(17)
+      const replacement = new Shift(17, 1)
       replacement.s = view.join()
       for (const game of [t.game, replacement]) {
         game.advance(s.deadline - 1)

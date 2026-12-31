@@ -30,8 +30,8 @@ const destinations = ['holly', 'fen', 'timber', 'split', 'grove', 'fork'] as con
 const gates = ['west', 'east', 'lane', 'south'] as const
 
 test('yard drifts repeat by seed and leave the lineup, supplies and workshop clear', (t) => {
-  t.after(() => selectValley())
-  function sample(seed?: number) {
+  t.after(() => selectValley(0))
+  function sample(seed: number) {
     selectValley(seed)
     for (const { x, z } of [...spawn, ...laterSpawn, berry, wood, chest])
       assert.equal(yardDrift(x, z), 0)
@@ -51,12 +51,11 @@ test('yard drifts repeat by seed and leave the lineup, supplies and workshop cle
   assert(Math.max(...b) > 0.6)
   assert.notDeepEqual(a, b)
   assert.deepEqual(sample(4159229386), a)
-  assert.equal(Math.max(...sample()), 0)
 })
 
-test('terrain, harvest, ice, drifts and trails survive a seeded replay and return to Classic', (t) => {
-  t.after(() => selectValley())
-  function record(seed?: number) {
+test('terrain, harvest, ice, drifts and trails survive a seeded replay', (t) => {
+  t.after(() => selectValley(0))
+  function record(seed: number) {
     selectValley(seed)
     return {
       routes,
@@ -67,7 +66,7 @@ test('terrain, harvest, ice, drifts and trails survive a seeded replay and retur
       cannonOrigin,
       icePatches,
       limits: { ...limits },
-      sun: valley?.sun,
+      sun: valley.sun,
       samples: Array.from({ length: 64 }, (_, i) => {
         const x = ((i * 13) % 127) - 63,
           z = ((i * 29) % 111) - 92
@@ -75,7 +74,6 @@ test('terrain, harvest, ice, drifts and trails survive a seeded replay and retur
       }),
     }
   }
-  const classic = record()
   const a = record(0)
   const b = record(0xffffffff)
   assert.notDeepEqual(a.sun, b.sun)
@@ -83,13 +81,12 @@ test('terrain, harvest, ice, drifts and trails survive a seeded replay and retur
   assert.notDeepEqual(a.icePatches, b.icePatches)
   assert.notDeepEqual(a.samples, b.samples)
   assert.deepEqual(record(0), a)
-  assert.deepEqual(record(), classic)
   assert.throws(() => selectValley(-1), RangeError)
-  assert.equal(valley, undefined)
+  assert.equal(valley.seed, 0)
 })
 
 test('the gates lead to every zone and the bridge can be the only way to a distant fen', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const samples = Number(process.env.VALLEY_SAMPLES ?? 72)
   assert(Number.isSafeInteger(samples) && samples >= 72 && samples <= 2 ** 32)
   let multiLoop = 0,
@@ -110,7 +107,7 @@ test('the gates lead to every zone and the bridge can be the only way to a dista
   })
   for (; seed < samples; seed++) {
     selectValley(seed)
-    const v = valley!
+    const v = valley
     const active = gates.filter((name) => name !== v.frame.closed)
     const exits = active.length
     const { cost, back } = routesHome(v, chest)
@@ -221,19 +218,19 @@ test('the gates lead to every zone and the bridge can be the only way to a dista
   assert(alternate >= 0.85 * gateCount)
   assert(through >= 0.75 * sites && through < sites)
   selectValley(168)
-  assert.equal(valley!.loops, 0)
+  assert.equal(valley.loops, 0)
   selectValley(1398)
-  assert(flags.length <= (valley!.frame.four ? 4 : 3) + 3)
+  assert(flags.length <= (valley.frame.four ? 4 : 3) + 3)
   assert.equal(banks.size, 2)
   assert(cannons.size >= 4)
 })
 
 test('trail shoulders follow the hills through saddles and across raised land', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const rises: number[] = []
   for (const seed of [5, 22, 43, 71, 95, 114, 117, 147, 194, 239, 357, 416]) {
     selectValley(seed)
-    const v = valley!
+    const v = valley
     for (const l of v.links) {
       for (let d = 6; d < l.length - 6; d += 2) {
         const p = alongTrail(l.path, d)
@@ -255,12 +252,12 @@ test('trail shoulders follow the hills through saddles and across raised land', 
 })
 
 test('the trail eases past high clearings and short bridge climbs', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   for (const seed of [
     271, 739, 897, 1028, 1209, 1364, 1405, 1555, 1662, 2003, 2031, 2394, 2737, 2816, 3002, 3144,
   ]) {
     selectValley(seed)
-    for (const { path, length } of valley!.links) {
+    for (const { path, length } of valley.links) {
       let last = elevation(path[0].x, path[0].z)
       for (let d = 0.5; d < length; d += 0.5) {
         const { x, z } = alongTrail(path, d)
@@ -273,7 +270,7 @@ test('the trail eases past high clearings and short bridge climbs', (t) => {
 })
 
 test('a rider steering through the arch reaches the open exit at the foot of Timber Run', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const arrivals = new Set()
   for (const seed of [0, 1, 7, 22, 43, 114, 122, 357, 867, 1131, 1587, 67112784]) {
     selectValley(seed)
@@ -282,7 +279,7 @@ test('a rider steering through the arch reaches the open exit at the foot of Tim
     const p = (s.players.a = newElf(0, 'a'))
     p.connected = true
     const sled: Sled = {
-      ...valley!.nodes.timber,
+      ...valley.nodes.timber,
       id: 1,
       vx: 0,
       vz: 0,
@@ -294,9 +291,9 @@ test('a rider steering through the arch reaches the open exit at the foot of Tim
     s.sleds.push(sled)
     p.sled = sled.id
     seatRiders(s, sled)
-    const gate = valley!.runGate
-    const exit = valley!.nodes[gate]
-    assert.notEqual(gate, valley!.frame.closed)
+    const gate = valley.runGate
+    const exit = valley.nodes[gate]
+    assert.notEqual(gate, valley.frame.closed)
     arrivals.add(gate)
     const road = routes.timber.concat(routes[gate].slice(1))
     const points = Array.from({ length: Math.ceil(length(road) * 2) }, (_, i) =>

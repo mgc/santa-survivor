@@ -14,7 +14,7 @@ import { patches } from './yard.ts'
 // the actual day's cargo too, since crews can leave a loaded sled out.
 export function secondPasture(s: World): Mount | undefined {
   const v = valley
-  if (!v || s.mapSeed !== v.seed) return
+  if (s.mapSeed !== v.seed) return
   const roll = splitMix(v.seed ^ 0x28d51fbe)
   if (roll() >= 0.35) return
   const roads = v.links.filter((l) => l.length > 18 && l.to !== 'lane')

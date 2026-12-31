@@ -23,7 +23,7 @@ import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
 import { selectValley, spawn } from './game/yard.ts'
 import { valley } from './game/terrain.ts'
-import { requestedMapSeed } from './game/map-seed.ts'
+import { isMapSeed, randomMapSeed } from './game/map-seed.ts'
 import { createHud, el } from './client/hud.ts'
 import { voiceChat } from './client/voice.ts'
 import { listenerView } from './client/spatial.ts'
@@ -39,7 +39,6 @@ import {
   destination,
   enterRoom,
   inviteError,
-  rememberMap,
   rememberRoom,
   saveSeat,
 } from './client/invite.ts'
@@ -50,6 +49,7 @@ import { timberShock } from './game/timber.ts'
 import { defaultPitch, Follow } from './camera.ts'
 import { build, loadModels } from './scene.ts'
 import { frameCheck } from './frame-check.ts'
+import { snowCurtain } from './client/whiteout.ts'
 import {
   GraphicsRate,
   graphicsWarning,
@@ -60,6 +60,7 @@ import {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = el<HTMLCanvasElement>('#yard'),
+  whiteout = snowCurtain(el('#whiteout')),
   progress = el<HTMLProgressElement>('#load-progress'),
   inviteDialog = el<HTMLDialogElement>('#invite-dialog'),
   solo = el<HTMLDialogElement>('#solo'),
@@ -311,7 +312,6 @@ function press(action: Press) {
   if (preview) {
     if (action.key === 'difficulty') preview.choose(action.choice)
     if (action.key === 'campaign') preview.chooseDays(action.qty)
-    if (action.key === 'solo' && preview.canStart) preview.solo = true
     return
   }
   if (
@@ -555,12 +555,15 @@ function updateHorseNaming(s: World, id: string) {
 }
 
 const editor = elfEditor((profile, stored) => {
-  room?.send('profile', profile)
+  if (preview) preview.edit(profile)
+  else room?.send('profile', profile)
   if (!stored) toast('Storage is blocked. Your elf is saved for this visit.')
 })
 function editElf() {
-  if (!room || !state || preview || openDialog()) return
-  editor.show(state.players[room.sessionId], art.models)
+  if (!state || openDialog()) return
+  const player = preview?.player ?? (room && state.players[room.sessionId])
+  if (!player) return
+  editor.show(player)
   menuChanged()
 }
 el('#roster').onclick = (event) => {
@@ -607,11 +610,7 @@ for (const dialog of dialogs)
   })
 el('#ready').onclick = () => {
   if (!interactive() || state?.phase !== 'waiting' || openDialog()) return
-  if (preview?.solo) {
-    preview.solo = false
-    return
-  }
-  if (preview && !preview.canStart) return
+  if (preview) return
   if (online(state).length > 1) return press({ key: 'ready' })
   solo.showModal()
   menuChanged()
@@ -1081,13 +1080,13 @@ function snapshot(s: World) {
   )
     stopRecorder()
   if (about.open && s.phase !== 'waiting') about.close()
-  if (editor.dialog.open && s.round !== round) editor.dialog.close()
   if (restart.open && s.round !== round) restart.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
   const newMap = prev?.mapSeed !== s.mapSeed
   if (s.round !== round || newMap) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = !newMap && prev?.phase === 'waiting' && s.phase === 'waiting'
+    if (editor.dialog.open && !joiningLobby) editor.dialog.close()
     chopping = undefined
     const startingShift =
       !newMap && prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
@@ -1165,6 +1164,7 @@ function frame(time: number) {
     pollController(s, dt, time)
   }
   if (!yardReady && preview) {
+    editor.draw(time, dt)
     hud.update(s, preview.player, [], now, time, preview)
     return
   }
@@ -1247,11 +1247,13 @@ function frame(time: number) {
     canvas.hidden = false
     progress.value = progress.max
     el('#loading').hidden = true
-    if (!reducedMotion.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 550)
+    if (preview) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 160)
   }
+  if (!preview && !whiteout.hidden) whiteout.hidden = true
   check?.frame(time, performance.now() - before)
 }
 function fail(title: string, hint: string, button?: string) {
+  whiteout.hidden = true
   art?.silence()
   if (preview) {
     preview = state = undefined
@@ -1271,18 +1273,12 @@ function fail(title: string, hint: string, button?: string) {
   retry.disabled = false
   retry.textContent = button ?? ''
 }
-retry.onclick = () => {
-  if (room || !art) return location.reload()
-  // Retry a refused invite without reloading the yard.
-  retry.disabled = true
-  retry.textContent = 'Joining…'
-  showLobby()
-  void connect()
-}
 // Retrying must not follow a change to localStorage from a different tab.
 const targetRoom = destination()
 function showLobby() {
   if (new URLSearchParams(location.search).has('practice')) return
+  whiteout.hidden = false
+  el('#loading').hidden = yardReady
   preview = new LobbyPreview()
   el('#lobby').setAttribute('aria-busy', 'true')
   el('#error').hidden = true
@@ -1290,11 +1286,8 @@ function showLobby() {
   snapshot(preview.world)
   renderer.setAnimationLoop(frame)
 }
-async function connect(session = new Session()) {
-  session.on('waiting', (check) => {
-    preview?.update(check)
-    if (!preview?.canStart && solo.open) solo.close()
-  })
+async function connect(session: Session) {
+  session.on('waiting', (check) => preview?.update(check))
   try {
     const joined = await enterRoom(targetRoom, session)
     await session.prepared
@@ -1315,18 +1308,18 @@ async function connect(session = new Session()) {
   room.on('blocked', toast)
   let local = preview
   function present(s: World) {
-    if (local || state?.mapSeed !== s.mapSeed) rememberMap(s.mapSeed)
     if (local) {
       preview = undefined
       el('#lobby').removeAttribute('aria-busy')
     }
     snapshot(s)
+    // A profile can change after the worker has sent its join request.
+    if (local?.edited) session.send('profile', local.edited)
     // Never apply speculative commands to an existing crew, including a
     // different visitor who won the election while we were loading.
     if (local && session.openedLobby && s.phase === 'waiting') {
       if (local.choice) press({ key: 'difficulty', choice: local.choice })
       if (local.days) press({ key: 'campaign', qty: local.days })
-      if (local.solo && online(s).length === 1) press({ key: 'solo' })
     }
     local = undefined
   }
@@ -1335,26 +1328,31 @@ async function connect(session = new Session()) {
   // an earlier scene is still sampling them asynchronously.
   let pending: World | undefined
   async function rebuild() {
-    preview = undefined
     yardReady = false
-    clear()
-    releaseMouse()
-    openDialog()?.close()
     const lobby = el('#lobby')
-    if (lobby.hidden) hud.reset(performance.now())
-    else lobby.setAttribute('aria-busy', 'true')
-    lobby.inert = true
+    // An expired campaign can reopen with a new seed during admission.
+    // Keep its preview and Connecting button in place until the first frame.
+    if (!preview) {
+      clear()
+      releaseMouse()
+      openDialog()?.close()
+      if (lobby.hidden) hud.reset(performance.now())
+      else lobby.setAttribute('aria-busy', 'true')
+      lobby.inert = true
+      el('#loading label').textContent = 'Preparing the valley…'
+      el('#loading').hidden = false
+    }
+    whiteout.hidden = false
     canvas.hidden = true
-    el('#loading label').textContent = 'Preparing the valley…'
-    el('#loading').hidden = false
     try {
       progress.value = 10
       await paintLoading()
-      while (pending && pending.mapSeed !== valley?.seed) {
+      while (pending && pending.mapSeed !== valley.seed) {
         const release = art.retire()
         try {
           selectValley(pending.mapSeed)
-          await prepareYard(Promise.resolve(art.models.forValley()))
+          if (preview) preview.world.mapSeed = valley.seed
+          await prepareYard(art.models.forValley())
         } finally {
           release()
         }
@@ -1372,7 +1370,7 @@ async function connect(session = new Session()) {
   room.on('snap', (s) => {
     if (connected && s.players[session.sessionId]?.connected) analytics?.observe(s)
     if (pending) pending = s
-    else if (s.mapSeed === valley?.seed) present(s)
+    else if (s.mapSeed === valley.seed) present(s)
     else {
       pending = s
       void rebuild().catch((error) => {
@@ -1419,12 +1417,15 @@ async function boot() {
     return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
   }
   const params = new URLSearchParams(location.search)
-  if (!params.has('practice') && (!targetRoom || params.has('seed')))
-    selectValley(requestedMapSeed(params))
+  if (!targetRoom) {
+    const selected = params.has('new') && history.state?.atlasSeed
+    selectValley(isMapSeed(selected) ? selected : randomMapSeed())
+  }
   try {
     renderer = gameRenderer(canvas)
   } catch (error) {
     analytics?.error('webgl')
+    whiteout.hidden = true
     console.error(error)
     el('main').hidden = true
     document.body.append(graphicsWarning('unavailable'))
@@ -1474,33 +1475,51 @@ async function boot() {
   progress.value = 5
   follow.reset(spawn[0])
   follow.update(spawn[0], 0)
-  showLobby()
   const models = loadModels((fraction) => {
     const value = 5 + Math.round(56 * fraction)
     if (value > progress.value) progress.value = value
+  }).then((loaded) => {
+    editor.load(loaded)
+    return loaded
   })
-  // An invite or remembered room can be checked while the models download.
-  // Fresh rooms and practice still wait to create a document until ready.
-  if (!targetRoom) await models
-  const prepared = prepareYard(models).then(() => {
+  // Download assets during the room lookup, but build only the saved
+  // landscape. Models capture the light fields and snow grid at creation.
+  async function prepare(seed: number) {
+    const loaded = await models
+    const changed = seed !== valley.seed
+    if (changed) selectValley(seed)
+    if (preview) preview.world.mapSeed = seed
+    await prepareYard(changed ? loaded.forValley() : loaded)
     yardReady = true
-  })
-  const session = new Session(targetRoom ? prepared : undefined)
-  try {
-    if (!targetRoom) await prepared
-    await Promise.all([prepared, connect(session)])
-  } catch (error) {
-    session.terminate()
-    throw error
   }
+  async function join() {
+    showLobby()
+    const session = new Session(targetRoom && !yardReady ? prepare : undefined)
+    try {
+      // A fresh host waits for the yard before creating the room document.
+      if (!targetRoom && !yardReady) await prepare(valley.seed)
+      await Promise.all([models, connect(session)])
+    } catch (error) {
+      session.terminate()
+      throw error
+    }
+  }
+  retry.onclick = () => {
+    if (room) return location.reload()
+    // Reuse downloads even if the worker failed before the seed arrived.
+    retry.disabled = true
+    retry.textContent = 'Connecting…'
+    void join().catch(bootError)
+  }
+  await join()
 }
-async function prepareYard(models: ReturnType<typeof loadModels>) {
+async function prepareYard(models: Awaited<ReturnType<typeof loadModels>>) {
   const scene = new T.Scene()
   art = await build(
     scene,
     renderer,
     camera,
-    await models,
+    models,
     (fraction) => {
       progress.value = 61 + Math.round(14 * fraction)
     },
@@ -1518,8 +1537,10 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   if (!graphics.low) await finishWarmup(renderer)
   if (preview) art.reset(true)
 }
-boot().catch((error) => {
+function bootError(error: unknown) {
+  retry.onclick = () => location.reload()
   analytics?.error('boot')
   console.error(error)
   fail('Unable to open the yard', 'Reload this tab to try again.', 'Reload')
-})
+}
+boot().catch(bootError)

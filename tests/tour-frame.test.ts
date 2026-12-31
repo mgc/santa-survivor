@@ -19,7 +19,7 @@ function visit() {
 }
 
 test('the tour draws the walking elf between simulation ticks at different refresh rates', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const tick = 1000 / tune.hz
   for (const fps of [60, 90, 120, 144]) {
     const game = visit()
@@ -54,7 +54,7 @@ test('the tour draws the walking elf between simulation ticks at different refre
 })
 
 test('tour riders stay fixed to a turning saddle or sled and interpolation never edits the simulation', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const s = visit().s
   const p = s.players[id]
   const h = (s.horse = newHorse(s.now))

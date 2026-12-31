@@ -84,7 +84,6 @@ function current(
   const northOpening = new T.Vector4()
   const southOpening = new T.Vector4()
   const sun = winterSun().normalize()
-  if (!valley) sun.y = 0.25
   const water = new T.ShaderMaterial({
     fog: true,
     uniforms: {
@@ -103,7 +102,6 @@ function current(
       mapCenter: m.mapCenter,
       waterSun: { value: sun },
       iceLevel: { value: new T.Vector2(pond.h, creek.h) },
-      meandering: { value: !!valley },
       fenOpening: { value: fenOpening },
       northOpening: { value: northOpening },
       southOpening: { value: southOpening },
@@ -137,7 +135,6 @@ function current(
       uniform vec3 waterSun;
       varying float channel;
       flat varying vec2 sheet;
-      uniform bool meandering;
       uniform vec4 fenOpening, northOpening, southOpening;
       uniform vec2 creek;
       ${waterLight}
@@ -148,7 +145,7 @@ function current(
         vec4 opening=atFen?fenOpening:(w.y<creek.y?northOpening:southOpening);
         bool under=sheet.y<(atFen?iceLevel.x:iceLevel.y)-.025;
         if(!under && opening.z>0. && distance(w,opening.xy)<opening.z) discard;
-        bool course=meandering&&!atFen&&!under;
+        bool course=!atFen&&!under;
         vec2 flow=course?vec2(0.):(atFen?vec2(.008,-.005):vec2(.004,.021));
         vec3 broad=texture2D(paint,w*.065-time*flow).rgb-.5;
         vec3 ripple=texture2D(waves,w*.318+time*flow.yx+broad.rr*.054).rgb;
@@ -195,7 +192,7 @@ function current(
         lake*=1.-.814*ink;
         if(!atFen) {
           float span=abs(w.y-creek.y);
-          if(!meandering || span<15.) lake=arch(w-creek,e,lake);
+          if(span<15.) lake=arch(w-creek,e,lake);
           lake*=.228+.772*smoothstep(2.31,4.73,span);
           float streak=bank+.852*broad.g+.616*fine.r;
           float foam=.66+.213*cos(streak*29.+(course?0.:time*.721));
@@ -369,15 +366,14 @@ const nearOre = (x: number, z: number) =>
 // harvestable silhouettes and leave a full apron around each pickup.
 function trailside(m: Models, slate: T.Material) {
   // Cull after rolling each prop so the rest of the trail stays the same.
-  const seed = valley?.seed ?? 0
+  const seed = valley.seed
   const r = random(38103 ^ seed),
     chipped = random(7947 ^ seed)
   const clear = (x: number, z: number, gap: number) =>
-    !valley ||
-    (trailDistance(x, z) >= gap &&
-      iceEdge(x, z) > 0.71 &&
-      valley.river.bank(x, z) > 0.24 &&
-      (x - pond.x) ** 2 + (z - pond.z) ** 2 > pond.r ** 2)
+    trailDistance(x, z) >= gap &&
+    iceEdge(x, z) > 0.71 &&
+    valley.river.bank(x, z) > 0.24 &&
+    (x - pond.x) ** 2 + (z - pond.z) ** 2 > pond.r ** 2
   const place = (
     name: string,
     x: number,
@@ -424,17 +420,15 @@ function trailside(m: Models, slate: T.Material) {
     if (!clear(x, z, 1.47 + size * 0.69)) return
     let a = r() * Math.PI * 2,
       tilt = 0
-    if (valley) {
-      // Follow the fall line on steep shoulders. A level outcrop would
-      // leave its downhill half suspended above the powder.
-      const dx = elevation(x + 0.5, z) - elevation(x - 0.5, z)
-      const dz = elevation(x, z + 0.5) - elevation(x, z - 0.5)
-      const grade = Math.hypot(dx, dz)
-      if (grade > 1.07) return
-      if (grade > 0.19) {
-        a = Math.atan2(-dz, dx) + 0.54 * (a / (2 * Math.PI) - 0.5)
-        tilt = Math.atan(grade)
-      }
+    // Follow the fall line on steep shoulders. A level outcrop would
+    // leave its downhill half suspended above the powder.
+    const slopeX = elevation(x + 0.5, z) - elevation(x - 0.5, z)
+    const slopeZ = elevation(x, z + 0.5) - elevation(x, z - 0.5)
+    const grade = Math.hypot(slopeX, slopeZ)
+    if (grade > 1.07) return
+    if (grade > 0.19) {
+      a = Math.atan2(-slopeZ, slopeX) + 0.54 * (a / (2 * Math.PI) - 0.5)
+      tilt = Math.atan(grade)
     }
     const l = Math.cos(a),
       k = Math.sin(a)
@@ -480,14 +474,12 @@ function trailside(m: Models, slate: T.Material) {
           const gap = side * (2.292 + r() * 1.529)
           const x = a.x + (dx * offset - dz * gap) / len,
             z = a.z + (dz * offset + dx * gap) / len
-          if (Math.abs(x) < 24 && z > -15 && (!valley || z < southGate.z + 1.6)) continue
+          if (Math.abs(x) < 24 && z > -15 && z < southGate.z + 1.6) continue
           if (trailDistance(x, z) < 2.071) continue
           if (Math.abs(x - bridge.x) < 5.16 && Math.abs(z - bridge.z) < 16.3) continue
           if (Math.hypot(x - pond.x, z - pond.z) < 7.181) continue
           if (patches.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 1.519 ** 2)) continue
-          const green = valley
-            ? (x - holly.x) ** 2 + (z - holly.z) ** 2 < 21 ** 2
-            : x < -28 && z > -37
+          const green = (x - holly.x) ** 2 + (z - holly.z) ** 2 < 21 ** 2
           if (r() < 0.573) cluster(x, z, 0.341 + r() * 0.571, green)
           else if (r() < 0.5 || green)
             place(green ? 'SnowFern' : 'GrassFan', x, z, 0.557 + r() * 0.427)
@@ -496,80 +488,45 @@ function trailside(m: Models, slate: T.Material) {
     }
   }
   // The mouth of Timber Run, the crane foot, and the crumbling ledges.
-  if (valley) {
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) {
-        const x = arch.x + side * (3.2 + r() * 1.93)
-        cluster(x, arch.z + i * 1.22 - 3, 0.51 + r() * 0.53)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const x = arch.x + side * (3.2 + r() * 1.93)
+      cluster(x, arch.z + i * 1.22 - 3, 0.51 + r() * 0.53)
+    }
+  }
+  for (const [x, z, w, d] of cliffs) {
+    cluster(x + w * 0.58, z + d + 0.44, 0.59 + r() * 0.56)
+    cluster(x - w * 0.79, z - d - 0.36, 0.47 + r() * 0.38)
+  }
+  // Sweep little drifts of golden grass around the meadow's long
+  // flanks. Leave broad gaps, including a clear glide over the ice.
+  for (const meadow of valley.meadows) {
+    const c = Math.cos(meadow.yaw),
+      s = Math.sin(meadow.yaw)
+    const offset = r() * Math.PI * 2
+    for (let i = 0; i < 18; i++) {
+      const a = offset + 2.4 * i
+      const radius = 0.58 + r() * 0.52
+      const u = radius * meadow.rx * Math.cos(a)
+      const v = radius * meadow.rz * Math.sin(a)
+      const x = meadow.x + u * c - v * s
+      const z = meadow.z + u * s + v * c
+      if (radius > 0.86 && i % 3 === 1) cluster(x, z, 0.55 + 0.4 * r())
+      if (i % 5 === 2) {
+        place('Rowan', x, z, 1.02 + r() * 0.52)
+        place('SnowFern', x - 0.31, z + 0.42, 0.78 + r() * 0.52)
+      }
+      for (let j = 0; j < 4; j++) {
+        const spread = j * (0.31 + 0.38 * r())
+        place(
+          j < 2 ? 'GrassFan' : 'Straw',
+          x + spread * c + r() * 0.43,
+          z + spread * s + r() * 0.48,
+          1.04 + r() * 0.73,
+        )
       }
     }
-    for (const [x, z, w, d] of cliffs) {
-      cluster(x + w * 0.58, z + d + 0.44, 0.59 + r() * 0.56)
-      cluster(x - w * 0.79, z - d - 0.36, 0.47 + r() * 0.38)
-    }
-    // Sweep little drifts of golden grass around the meadow's long
-    // flanks. Leave broad gaps, including a clear glide over the ice.
-    for (const meadow of valley.meadows) {
-      const c = Math.cos(meadow.yaw),
-        s = Math.sin(meadow.yaw)
-      const offset = r() * Math.PI * 2
-      for (let i = 0; i < 18; i++) {
-        const a = offset + 2.4 * i
-        const radius = 0.58 + r() * 0.52
-        const u = radius * meadow.rx * Math.cos(a)
-        const v = radius * meadow.rz * Math.sin(a)
-        const x = meadow.x + u * c - v * s
-        const z = meadow.z + u * s + v * c
-        if (radius > 0.86 && i % 3 === 1) cluster(x, z, 0.55 + 0.4 * r())
-        if (i % 5 === 2) {
-          place('Rowan', x, z, 1.02 + r() * 0.52)
-          place('SnowFern', x - 0.31, z + 0.42, 0.78 + r() * 0.52)
-        }
-        for (let j = 0; j < 4; j++) {
-          const spread = j * (0.31 + 0.38 * r())
-          place(
-            j < 2 ? 'GrassFan' : 'Straw',
-            x + spread * c + r() * 0.43,
-            z + spread * s + r() * 0.48,
-            1.04 + r() * 0.73,
-          )
-        }
-      }
-    }
-  } else
-    for (const [x, z, w] of [
-      [7.86, -70.834, 0.783],
-      [9.161, -71.143, 0.629],
-      [9.087, -69.16, 0.943],
-      [15, -69.18, 0.923],
-      [14.647, -70.641, 0.66],
-      [16.42, -70.203, 0.781],
-      [15.093, -74.69, 0.807],
-      [16.034, -74.29, 0.542],
-      [17.54, -71.189, 0.866],
-      [6.447, -76.13, 0.752],
-      [7.02, -76.48, 0.534],
-      [7.651, -73.21, 0.489],
-      [16.211, -76.126, 0.596],
-      [14.681, -65.638, 0.86],
-      [12.941, -64.089, 0.954],
-      [6.374, -82.913, 0.996],
-      [-38.746, -81.951, 0.841],
-      [-39.134, -82.711, 0.665],
-      [-35.768, -81.949, 0.444],
-      [-28.439, -76.685, 0.739],
-      [-27.916, -76.566, 0.493],
-      [-27.225, -77.447, 0.462],
-      [-41.224, -72.18, 0.826],
-      [-45.418, -82.674, 0.928],
-      [-44.44, -81.147, 0.633],
-      [-47.61, -81.805, 0.814],
-      [-44.74, -72.222, 0.947],
-      [-43.644, -82.339, 0.971],
-      [-45.587, -71.923, 0.712],
-      [-37.701, -84.114, 0.897],
-    ])
-      cluster(x, z, w)
+  }
   for (const p of patches) {
     if (p.item === 'ore') {
       for (let j = 0; j < 5; j++) {
@@ -660,16 +617,16 @@ function trailside(m: Models, slate: T.Material) {
     }
   }
   for (const [u, v] of [
-    [-45, -26.4],
-    [-47.911, -27.344],
-    [-46.627, -25.716],
-    [-51.071, -22.11],
-    [-55.4, -21.267],
-    [-51.183, -17.297],
-    [-58.644, -26.81],
+    [4, -7.4],
+    [1.089, -8.344],
+    [2.373, -6.716],
+    [-2.071, -3.11],
+    [-6.4, -2.267],
+    [-2.183, 1.703],
+    [-9.644, -7.81],
   ]) {
-    const x = valley ? holly.x + u + 49 : u
-    const z = valley ? holly.z + v + 19 : v
+    const x = holly.x + u
+    const z = holly.z + v
     cluster(x, z, 0.622 + r() * 0.617, true)
     place('SnowFern', x - 0.697, z + 0.679, 0.862 + r() * 0.253)
   }
@@ -684,7 +641,7 @@ function trailside(m: Models, slate: T.Material) {
 // Each art landmark sits on its corresponding solid or crossing. Small
 // shoreline plants and fallen stones are deliberately below boot height.
 export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T.Texture) {
-  const r = random(riverSeed ^ (valley?.seed ?? 0))
+  const r = random(riverSeed ^ valley.seed)
   const branch = m.canopy(m.painted)
   const slate = granite(m)
   trailside(m, slate)
@@ -770,21 +727,23 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   for (const { mesh } of silhouettes) m.sunlight?.take(mesh)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
   glow(hoist, -1.55, 4.46, -0.926, 3.1, 0xff8e20, 0.826)
-  const skyline = m.make('SplitPeaks', scene, 108.1, 14.917, -125.8, 1, granite(m, true))
-  skyline.scale.set(1.965, 1.686, 1.218)
-  skyline.rotation.y = -1.26
-  if (valley) {
-    // The twin horns stand behind the quarry, with the saddle facing
-    // the approach from the square. Bury their roots in the outer ridge.
-    const ray = new T.Vector2(split.x, split.z).normalize()
-    const yaw = Math.atan2(ray.x, -ray.y)
-    const distance = 128 + ray.dot(m.mapCenter.value)
-    const x = ray.x * distance,
-      z = ray.y * distance
-    skyline.position.set(x, elevation(x, z) - 3.8, z)
-    skyline.scale.set(1.42 + r() * 0.46, 1.5 + r() * 0.35, 1.27)
-    skyline.rotation.y = -yaw - 0.36
-  }
+  // The twin horns stand behind the quarry, with the saddle facing
+  // the approach from the square. Bury their roots in the outer ridge.
+  const ray = new T.Vector2(split.x, split.z).normalize()
+  const distance = 128 + ray.dot(m.mapCenter.value)
+  const peakX = ray.x * distance,
+    peakZ = ray.y * distance
+  const skyline = m.make(
+    'SplitPeaks',
+    scene,
+    peakX,
+    elevation(peakX, peakZ) - 3.8,
+    peakZ,
+    1,
+    granite(m, true),
+  )
+  skyline.scale.set(1.42 + r() * 0.46, 1.5 + r() * 0.35, 1.27)
+  skyline.rotation.y = -Math.atan2(ray.x, -ray.y) - 0.36
   skyline.castShadow = skyline.receiveShadow = false
   // Stack close-set basalt columns with varying shoulders, carving distinct
   // shelves along each switchback without narrowing the route.
@@ -871,14 +830,14 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const rimStone = m.canopy(slate)
   const dx = split.x - mapCenter.x,
     dz = split.z - mapCenter.z
-  const horizontal = valley && Math.abs(dz) > Math.abs(dx)
+  const horizontal = Math.abs(dz) > Math.abs(dx)
   const center = T.MathUtils.clamp(horizontal ? dx : dz, -33, 33)
   for (let i = 0; i < 32; i++) {
     const h = 1.31 + r() * 2.261,
       edge = 5.18 + r() * 2.24,
       offset = center + (i - 15.5) * 2.37
     let x = dx < 0 ? limits.left - edge : limits.right + edge
-    let z = valley ? mapCenter.z + offset : -27 - i * 2.37
+    let z = mapCenter.z + offset
     if (horizontal) {
       x = mapCenter.x + offset
       z = dz < 0 ? limits.north - edge : limits.south + edge

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { target } from '../src/game/interaction.ts'
 import { Expedition, PreparedCrew } from './expedition.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
 import { replica } from './replica.ts'
 import { haulTrial } from './hauls.ts'
 import { stressOrders, duskTest } from './forecast.ts'
@@ -131,7 +131,7 @@ test('a pair can pay for robots and then consoles by the second night', () => {
     const e = new Expedition(2, 301, 'balanced')
     const opening = e.day(['pickaxe'])
     const second = e.day(path)
-    assert.equal(opening.outstanding, 3)
+    assert.equal(opening.outstanding, 5)
     assert.equal(second.outstanding, 0)
     assert.equal(opening.earnings + second.earnings, 31)
     assert.deepEqual(second.unlocks, path)
@@ -147,7 +147,7 @@ test('a pair can pay for robots and then consoles by the second night', () => {
   e.day(['pickaxe'])
   const second = e.day(['mechanical', 'electronic'])
   assert.deepEqual(second.unlocks, ['mechanical', 'electronic'])
-  assert.equal(second.bank, 27)
+  assert.equal(second.bank, 25)
   assert.equal(
     Object.values(demand(e.s.orders)).reduce((a, b) => a + b),
     8,
@@ -222,7 +222,7 @@ for (const days of [5, 12] as const)
       const e = new PreparedCrew(4, 301, 'bankWisps', 'easy', days)
       const campaign = e.campaign()
       assert.equal(campaign.outcome, 'vacation')
-      assert.equal(campaign.days[0].outstanding, days === 5 ? 6 : 5)
+      assert.equal(campaign.days[0].outstanding, days === 5 ? 8 : 7)
       assert(campaign.days.slice(1).every((day) => day.outstanding === 0))
       assert.deepEqual(campaign.errors, ['Bell interrupted work on day 1'])
     },
@@ -234,7 +234,7 @@ test('a wooden crew catches up on day two but cannot coast through the final ord
   assert.equal(campaign.outcome, 'siege')
   assert.deepEqual(
     campaign.days.map((d) => d.outstanding),
-    [6, 0, 0, 0, 4],
+    [7, 0, 0, 0, 3],
   )
   assert.deepEqual(campaign.errors, [
     'Bell interrupted work on day 1',
@@ -242,7 +242,7 @@ test('a wooden crew catches up on day two but cannot coast through the final ord
   ])
   assert.deepEqual(
     campaign.days.map((day) => day.made),
-    [22, 15, 15, 17, 32],
+    [20, 15, 15, 17, 33],
   )
   assert(campaign.days[2].offer.includes('1 bird'))
   const timber = patches.filter((q) => q.item === 'wood' && q.tool)
@@ -265,12 +265,12 @@ test('both toy routes recover from a missed opening and reach Christmas Eve with
       if (day === 5) {
         // Seed 301 asks for one extra toy on Christmas Eve. The two routes
         // fill different amounts before the bell, leaving the same debt.
-        assert.equal(result.made, path.includes('electronic') ? 30 : 28)
-        assert.equal(result.outstanding, 4)
+        assert.equal(result.made, path.includes('electronic') ? 30 : 29)
+        assert.equal(result.outstanding, 3)
         assert.equal(e.s.phase, 'siege')
         break
       }
-      assert.equal(result.outstanding, day === 1 ? 6 : 0)
+      assert.equal(result.outstanding, day === 1 ? 7 : 0)
       assert(e.s.owned.includes('axe'))
       assert(!result.unlocks.includes('axe'))
     }
@@ -379,7 +379,11 @@ test('sublinear crew scaling and seeded whole-order checks include unresolved pr
   }
 })
 
-test('one new wisp in a storm leaves five seconds to spare, including with three old consoles', () => {
+test('one new wisp in a storm leaves five seconds to spare, including with three old consoles', (t) => {
+  // A long fen round trip where pre-banking wisps saves time even
+  // compared with crafting only a single console.
+  trialMap(5)
+  t.after(() => trialMap(1))
   const sample = duskTest(8, 0),
     debt = duskTest(40, 3),
     stored = duskTest(8, 4)
@@ -544,7 +548,7 @@ test('every pinecone lives on a bough and a running jump cannot replace a teamma
     const yaw = bearing(t.a, site)
     t.ok('a', 'jump', {}, yaw)
     t.step(10)
-    assert(t.a.y > 0.8)
+    assert(t.a.y > 0.8, site.id)
     assert.equal(target(t.a, t.s)?.patch?.id, site.id)
     assert.match(t.send('a', 'e', {}, yaw)!, /Lift a friend/)
     assert.equal(t.s.patches[site.id], site.capacity)
@@ -577,17 +581,10 @@ test('one available elf can finish a stored bird but is not promised any wild co
   assert.deepEqual(fallback, [unit('car')])
   assert(s.dropped.every((d) => d.item.kind === 'bundle' && !d.item.items.includes('cone')))
 })
-test('the gate has enough for a first tool, with larger stock along the trails', () => {
+test('the paths have small tool supplies and larger stocks farther from camp', () => {
   const piles = patches.filter((p) => !p.starter && !p.tool && !p.high && p.item !== 'wisp')
-  const near = piles.filter((p) => dist(p, chest) < 20)
-  assert.deepEqual(
-    near.map((p) => [p.item, p.capacity]),
-    [
-      ['wood', 4],
-      ['stick', 4],
-      ['stone', 4],
-    ],
-  )
+  for (const item of ['wood', 'stick', 'stone'])
+    assert(piles.some((p) => p.item === item && p.capacity === 4 && dist(p, chest) < 40))
   for (const k of ['stick', 'stone', 'berry', 'wood']) {
     assert(piles.some((p) => p.item === k && p.capacity > 5 && dist(p, chest) > 30))
   }

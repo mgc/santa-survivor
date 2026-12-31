@@ -3,7 +3,7 @@ import { elevation, mapCenter } from './game/terrain.ts'
 import { obstacles } from './game/yard.ts'
 import { stride } from './snow-grid.ts'
 
-// A reduced version of art/horizon.mjs. Sample the broad slopes on a
+// Sample the valley's broad slopes and static obstacles on a
 // quarter-resolution lattice. The contact atlas handles the fine detail
 // around trunks, props and boots. No new texture or runtime shader pass.
 export function valleyHorizon() {

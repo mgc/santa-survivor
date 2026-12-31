@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { winterSun } from '../src/air.ts'
 import { frameForSeed } from '../src/game/map-frame.ts'
+import { mapCenter } from '../src/game/terrain.ts'
 import { fell } from '../src/game/timber.ts'
 import { newWorld } from '../src/game/world.ts'
 import { forest, selectValley } from '../src/game/yard.ts'
@@ -54,8 +55,10 @@ function fixture() {
 test('camera motion leaves forest shadows fixed in the same light space as the live actors', () => {
   const { cache, sun, draw, draws } = fixture()
   assert(cache.target.width <= 4096 && cache.target.height <= 4096)
-  for (const x of [-72, 0, 72])
-    for (const z of [-108, -36, 36]) {
+  for (const dx of [-72, 0, 72])
+    for (const dz of [-72, 0, 72]) {
+      const x = mapCenter.x + dx,
+        z = mapCenter.z + dz
       draw(0, x, z)
       const p = new T.Vector3(x, 4, z)
       const live = p.clone().applyMatrix4(sun.shadow.matrix).applyMatrix4(cache.liveToMap)
@@ -72,7 +75,7 @@ test('camera motion leaves forest shadows fixed in the same light space as the l
 })
 
 test('the shadow cache follows both extremes of the valley and covers the tallest crowns', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   for (const direction of [-1, 1]) {
     const seed = Array.from({ length: 1024 }, (_, i) => i).find((i) => {
       const { x, z } = frameForSeed(i)

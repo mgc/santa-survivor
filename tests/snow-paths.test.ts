@@ -9,7 +9,10 @@ import { tune } from '../src/game/rules.ts'
 import { SnowPaths, type TrailStamp } from '../src/game/snow-paths.ts'
 import { snowCover, snowDepth, walkingDrag } from '../src/game/snowpack.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// A long, walkable windrow with deep snow at both ends.
+trialMap(78)
 
 const north = { x: 0, z: -1, yaw: 0 }
 const lane = 13.5

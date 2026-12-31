@@ -6,7 +6,7 @@ import { crowRoosts, perched } from './crows.ts'
 import type { Action, Elf } from './player.ts'
 import { online } from './world.ts'
 import { bearing } from './geometry.ts'
-import { timber } from './terrain.ts'
+import { timber, valley } from './terrain.ts'
 import { resolve } from './movement.ts'
 
 export class Sparring extends Shift {
@@ -55,17 +55,16 @@ export class Sparring extends Shift {
   }
 }
 export class Practice {
-  // Every peer has practice controls. Only allocate their classic yard when
-  // entering practice, so they cannot replace the active campaign's terrain.
+  // Stay on the room's valley across kit changes and practice retries.
   private current?: Sparring
   get shift() {
-    return (this.current ??= new Sparring())
+    return (this.current ??= new Sparring(undefined, valley.seed))
   }
   now = () => this.shift.s.now
   private foe: (typeof trials)[number] = 'wolf'
   reset(fight: boolean) {
     const prev = this.shift.s
-    const next = new Sparring()
+    const next = new Sparring(undefined, prev.mapSeed)
     const s = next.s
     const kind = this.foe
     s.round = prev.round + 1

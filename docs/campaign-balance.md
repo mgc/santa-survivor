@@ -58,7 +58,7 @@ These are paired unarmed siege simulations with seed 72566, the same Hard minion
 
 ## Wood and the two-handled saw
 
-The merged map contains **three** Fen redwoods. A fourth would add another 64 wood. The simulations use the trees on the map and price a fourth separately.
+Each valley contains **three** redwoods. A fourth would add another 64 wood. The simulations use the trees on the map and price a fourth separately.
 
 | Source after day one | Supply | Constraint |
 | --- | ---: | --- |

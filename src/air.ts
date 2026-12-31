@@ -3,11 +3,11 @@ import type { ValleyShadows } from './valley-shadows.ts'
 import { valley } from './game/terrain.ts'
 
 export function winterWind() {
-  return valley ? new T.Vector2(1, valley.snow.wind).normalize() : new T.Vector2(0.98744, 0.15799)
+  return new T.Vector2(1, valley.snow.wind).normalize()
 }
 
 export function winterSun() {
-  return new T.Vector3().fromArray(valley?.sun ?? [-0.315, 0.192, -1])
+  return new T.Vector3().fromArray(valley.sun)
 }
 
 // Approximate single scattering in the low sun's direction. Use the same

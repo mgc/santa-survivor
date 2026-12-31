@@ -34,7 +34,7 @@ test('the loading lobby retains a manual length until an existing campaign takes
 })
 
 test('shared length follows difficulty, permits either override and locks at dawn', () => {
-  const game = new Shift(43)
+  const game = new Shift(43, 1)
   game.join('a')
   game.join('b')
   const peers = replica(game)
@@ -71,7 +71,7 @@ test('old Hard saves without a calendar remain Quick Games on a fresh read', () 
   const t = new Trial(2, 53, 'hard', 5)
   const doc = createDoc(t.game, 'a')
   Reflect.deleteProperty(doc.world, 'days')
-  const reader = new Shift()
+  const reader = new Shift(undefined, 1)
   reader.s.days = 12
   new Projection().read(reader, doc, t.s.now, true)
   assert.equal(reader.s.days, 5)
@@ -371,7 +371,8 @@ test('12 Days on Hard sends the two gate packs at 30 and 15 seconds left', () =>
 })
 
 function outOfWood() {
-  const { s } = new Trial(4, 19, 'hard', 12)
+  // This valley has just too few loose sticks to finish without an axe.
+  const { s } = new Trial(4, 19, 'hard', 12, 2)
   s.day = 12
   s.orders = []
   for (const p of patches) if (p.item === 'wood' && p.tool !== 'saw') s.patches[p.id] = 0

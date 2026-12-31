@@ -665,7 +665,8 @@ export class Projection {
   read(game: Shift, doc: GameDoc, now: number, first = false) {
     const s = game.s,
       w = plain(doc.world)
-    if (!isMapSeed(w.mapSeed)) delete w.mapSeed
+    // Old saves without a seed must agree even before a host is elected.
+    if (!isMapSeed(w.mapSeed)) w.mapSeed = 0
     const mapChanged = w.mapSeed !== s.mapSeed
     const reset = first || mapChanged || w.round !== s.round
     selectValley(w.mapSeed)
@@ -900,8 +901,6 @@ export class Projection {
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
-      mapSeed: w.mapSeed,
-      mapRequest: w.mapRequest,
       corpses: [
         ...bodies,
         ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),
@@ -949,7 +948,7 @@ export class Projection {
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }
-    // Older rooms lack initial stock for the extra oaks and Fen redwoods.
+    // Older rooms lack initial stock for the extra oaks and redwoods.
     for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
     this.excessDrops = []
     // A cut and its meal, a snowball and its cone, or a bone and its knife

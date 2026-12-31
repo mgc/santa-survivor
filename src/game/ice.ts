@@ -10,18 +10,12 @@ function patch(x: number, z: number, rx: number, rz: number, yaw: number) {
 }
 export let icePatches: ReturnType<typeof patch>[]
 onTerrain(() => {
-  icePatches = valley
-    ? valley.pools.map((p) => patch(p.x, p.z, p.rx, p.rz, p.yaw))
-    : [patch(-14.75, 18.15, 5.28, 3.33, -0.28), patch(12.35, 5.75, 5.39, 2.11, -0.145)]
+  icePatches = valley.pools.map((p) => patch(p.x, p.z, p.rx, p.rz, p.yaw))
 })
 
 // Tile and point queries use the same conservative bounds. A rotated
 // meadow pool can straddle both axes or touch four adjoining tiles.
 export function nearIce(x: number, z: number, halfSize = 0) {
-  if (!valley) {
-    const p = icePatches[x < 0 ? 0 : 1]
-    return Math.abs(x - p.x) < 9 + halfSize && Math.abs(z - p.z) < 7 + halfSize
-  }
   for (const p of icePatches) {
     const r = p.rx + 2.7 + halfSize
     if (Math.abs(x - p.x) < r && Math.abs(z - p.z) < r) return true
@@ -30,13 +24,12 @@ export function nearIce(x: number, z: number, halfSize = 0) {
 }
 
 export function iceEdge(x: number, z: number) {
-  if (!valley && !nearIce(x, z)) return Infinity
   let edge = Infinity
   for (const p of icePatches) {
     const dx = x - p.x,
       dz = z - p.z
     const r = p.rx + 2.7
-    if (valley && (Math.abs(dx) > r || Math.abs(dz) > r)) continue
+    if (Math.abs(dx) > r || Math.abs(dz) > r) continue
     const u = (dx * p.cos + dz * p.sin) / p.rx
     const v = (dz * p.cos - dx * p.sin) / p.rz
     edge = Math.min(edge, (Math.sqrt(u * u + v * v) - 1) * p.rz)
@@ -53,10 +46,7 @@ export const onPond = (x: number, z: number) => (x - pond.x) ** 2 + (z - pond.z)
 export const onIce = (x: number, z: number) =>
   !!weakIce(x, z) ||
   iceEdge(x, z) <= 0 ||
-  (!!valley &&
-    Math.abs(x - creek.x) < 10 &&
-    Math.abs(z - bridge.z) > creek.d &&
-    valley.river.bank(x, z) <= 0)
+  (Math.abs(x - creek.x) < 10 && Math.abs(z - bridge.z) > creek.d && valley.river.bank(x, z) <= 0)
 
 // The rim only breaks once. Each plunge has its own time and occupant.
 export type IceHole = Vec & { openedAt: number; at: number; victim: string }
@@ -72,11 +62,9 @@ export function weakIce(x: number, z: number): Sheet | undefined {
 }
 
 // Actors can approach from dry ground. The bridge separates the two
-// stretches of creek. In a generated valley the fen can be on either bank.
+// stretches of creek. The fen can be on either bank.
 export function nearbyHole(s: World, p: Vec) {
-  const marsh = valley
-    ? (p.x - pond.x) ** 2 + (p.z - pond.z) ** 2 < (pond.r + 3) ** 2
-    : p.x * pond.x > 0
+  const marsh = (p.x - pond.x) ** 2 + (p.z - pond.z) ** 2 < (pond.r + 3) ** 2
   return s.iceHoles[marsh ? 'fen' : p.z < bridge.z ? 'hollowNorth' : 'hollowSouth']
 }
 

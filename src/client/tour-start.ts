@@ -129,7 +129,7 @@ function visitTree(s: World, small: boolean) {
 // A local rehearsal never joins a room. Give each visit a fresh shift so
 // moving a mounted player cannot strand old vehicles or a half-broken sheet.
 export function arrive(place: string) {
-  const v = valley!
+  const v = valley
   const game = new Shift(67, v.seed)
   game.join(id, 10000)
   game.press(id, { key: 'solo', seq: 1, yaw: 0, round: game.s.round }, game.s.now)

@@ -8,25 +8,20 @@ import { horsePress, target } from '../src/game/interaction.ts'
 import { horseSlots, riderSlot } from '../src/game/mounts.ts'
 import { free } from '../src/game/movement.ts'
 import { secondPasture } from '../src/game/pasture.ts'
-import { Shift } from '../src/game/shift.ts'
 import { holly, trailDistance } from '../src/game/terrain.ts'
 import { hitchedSled } from '../src/game/tow.ts'
 import type { Sled } from '../src/game/world.ts'
 import { selectValley } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
-afterEach(() => selectValley())
+afterEach(() => selectValley(0))
 
-function campaign(seed?: number) {
-  const t = new Trial(4)
-  t.game = new Shift(72566, seed)
-  for (const id of t.ids) t.game.join(id, 1_000_000)
-  t.unanimous()
-  return t
+function campaign(seed: number) {
+  return new Trial(4, 72566, 'easy', 5, seed)
 }
 
 test('an optional second pasture opens on the fourth morning, alongside the original day-three horse', () => {
-  for (const seed of [undefined, 0, 2]) {
+  for (const seed of [1, 0, 2]) {
     const t = campaign(seed)
     assert.equal(t.s.horse, null)
     assert.equal(t.s.secondHorse, undefined)

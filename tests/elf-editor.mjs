@@ -120,13 +120,13 @@ try {
   const invite = page.url()
   red.followingInvite = true
   await page.goto(game.url + '?new')
-  await page.waitForSelector('#edit-elf:visible', { timeout: 27000 })
+  await page.waitForSelector('#lobby:not([aria-busy]) #edit-elf:visible', { timeout: 27000 })
   assert.notEqual(page.url(), invite)
   assert(!(await editor.isVisible()))
   await until(() => red.p?.profile?.name === expected.name)
   assert.deepEqual(red.p.profile, expected)
   await page.goto(invite)
-  await page.waitForSelector('#edit-elf:visible', { timeout: 27000 })
+  await page.waitForSelector('#lobby:not([aria-busy]) #edit-elf:visible', { timeout: 27000 })
   red.followingInvite = false
   await agree(
     d.crew,

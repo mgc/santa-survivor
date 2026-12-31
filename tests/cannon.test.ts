@@ -2,7 +2,8 @@ import { iceSeeds } from './ice-seeds.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Shift } from '../src/game/shift.ts'
-import { routes } from '../src/game/terrain.ts'
+import { pond, routes, valley } from '../src/game/terrain.ts'
+import { flags, selectValley } from '../src/game/yard.ts'
 import { ice, onIce } from '../src/game/ice.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
@@ -24,10 +25,12 @@ import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { createDoc, Projection } from '../src/coop/state.ts'
 import * as A from '@automerge/automerge'
 
+selectValley(1)
 const range = { x: -6.5, z: 15, yaw: 0 }
 const slots = [1, 4, 0, 3, 2, 5]
-function scene(size = 2, start: Mount = cannonSite) {
-  const g = new Shift(42)
+function scene(size = 2, start?: Mount) {
+  const g = new Shift(42, 1)
+  start ??= cannonSite
   let seq = 1
   const crew = slots.slice(0, size).map((_, i) => String(i))
   function press(i: number, key: Action['key'] = 'e', ms = 0) {
@@ -232,8 +235,9 @@ test('even nearly opposite pulls creep in the direction of the resultant force',
   assert.ok(c.motion.tension > 0)
 })
 
-test('a full crew can back out after pinning a front handle against the lamp at the fen', () => {
-  const start = { x: 49.85, z: -40.79, yaw: 2.454 }
+test('a full crew can back out after pinning a front handle against a trail lamp', () => {
+  const [x, z] = flags[4]
+  const start = { x: x - 0.05, z: z - 1.79, yaw: 2.454 }
   const { c, lift, walk } = scene(6, start)
   lift()
   walk(20, 1.7)
@@ -268,12 +272,12 @@ test('the bell parks the load off the trail and clears grips for the next day', 
 })
 
 for (const [n, upgrades, seconds] of [
-  [2, [], 180],
-  [2, ['walk'], 150],
-  [2, ['shoes'], 138],
-  [2, ['walk', 'shoes'], 120],
-  [6, [], 24],
-  [6, ['walk', 'shoes'], 19],
+  [2, [], 161],
+  [2, ['walk'], 134],
+  [2, ['shoes'], 124],
+  [2, ['walk', 'shoes'], 108],
+  [6, [], 21],
+  [6, ['walk', 'shoes'], 17],
 ] as const)
   test(
     n +
@@ -288,15 +292,14 @@ for (const [n, upgrades, seconds] of [
         for (const elf of Object.values(s.players)) elf.footwear = { kind: 'shoes', id: ++s.serial }
       const start = s.now
       lift()
-      // Round the lamp on the pond bank and pass between the camp tree
-      // and the eastern puddle. Include steering and acceleration time.
+      // The cannon faces the turnout between the meadow and the fen.
+      // Follow that trail back to the west gate and into the square.
+      const road = valley.links.find((l) => l.from === 'meadow' && l.to === 'fen')!
       const path: Vec[] = [
-        routes.east[9],
-        { x: 49.65, z: -41.8 },
-        ...routes.east.slice(11),
-        { x: 20.8, z: 2 },
-        { x: 16.3, z: 1.5 },
-        { x: 13.6, z: 0.8 },
+        ...road.path.slice(26),
+        ...routes.west.toReversed(),
+        { x: -14, z: 1.5 },
+        { x: -4, z: 1 },
         { x: 6, z: 1.1 },
       ]
       for (const to of path) {
@@ -346,7 +349,7 @@ for (const n of [2, 6])
     assert.equal(c.revision, drop + 2)
   })
 
-const fen = { x: 55, z: -48, yaw: 0 }
+const fen = { x: pond.x, z: pond.z, yaw: 0 }
 test('a crew on thin ice opens just one hole and can recover the load', () => {
   const { c, s, p, walk, lift, press } = scene(6, fen)
   lift()
@@ -603,7 +606,7 @@ test('motion creates no history, parked transform and cooldown survive a cold re
 
 test('early carry motion is hydrated, survives unrelated edits, and is ignored after landing', () => {
   const { g, s, c, walk, lift, press } = scene()
-  const remote = new Shift()
+  const remote = new Shift(undefined, 1)
   remote.coordinator = false
   const rx = new MotionStream(),
     tx = new MotionStream(),

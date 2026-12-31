@@ -8,7 +8,16 @@ import { tune } from '../src/game/rules.ts'
 import { weaponStats } from '../src/game/damage.ts'
 import { drawTime } from '../src/game/bow.ts'
 import { Shift } from '../src/game/shift.ts'
-import { chest, bench, mill, wrap, tree } from '../src/game/yard.ts'
+import { chest, bench, mill, wrap, tree, selectValley } from '../src/game/yard.ts'
+
+// Keep references captured by rule fixtures (trees, branches and roosts)
+// on the same generated valley as their controlled-clock campaigns.
+let sampleMap: number
+export function trialMap(seed: number) {
+  selectValley(seed)
+  sampleMap = seed
+}
+trialMap(1)
 
 export type Choice = Pick<Action, 'choice' | 'qty' | 'angle' | 'id' | 'price'>
 
@@ -27,8 +36,14 @@ export class Trial {
   get b() {
     return this.s.players.b
   }
-  constructor(crew = 2, seed = 72566, difficulty: Difficulty = 'easy', days: CampaignDays = 5) {
-    this.game = new Shift(seed)
+  constructor(
+    crew = 2,
+    seed = 72566,
+    difficulty: Difficulty = 'easy',
+    days: CampaignDays = 5,
+    mapSeed = sampleMap,
+  ) {
+    this.game = new Shift(seed, mapSeed)
     for (const id of 'abcdefghij'.slice(0, crew)) {
       this.game.join(id, 1_000_000)
       this.ids.push(id)

@@ -158,7 +158,7 @@ export function createTour(canvas: HTMLCanvasElement) {
       follow.reset(p)
       resize()
       follow.update(p, 0, [p], undefined, game.s)
-      const target = valley!.seed
+      const target = valley.seed
       if (!art || target !== seed) {
         const release = art?.retire()
         try {

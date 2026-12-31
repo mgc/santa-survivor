@@ -41,7 +41,7 @@ export class Player {
   }
 }
 
-export async function fixtures(seed = 628, audience?: string) {
+export async function fixtures(seed = 628, audience?: string, mapSeed = 1) {
   const sync = await relay(0, audience)
   let bytes = 0
   sync.server.on('connection', (socket) =>
@@ -96,7 +96,7 @@ export async function fixtures(seed = 628, audience?: string) {
           if (type === 'error') reject(Error(String(data)))
           notify?.(type, data)
         },
-        new Scene(seed),
+        new Scene(seed, mapSeed),
         () => clock() + player.clockSkew,
       )
       players.set(id, player)

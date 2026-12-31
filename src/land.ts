@@ -120,7 +120,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     dummy.updateMatrix()
     if (!id && exterior && y > 30.5) return
     const tint = plant?.tint ?? 0.819 + r() * 0.393
-    if (valley && !id) {
+    if (!id) {
       // Keep the decorative treeline off scree faces. Sample a patch
       // the size of the roots so a sharp lip cannot expose the trunk.
       const dx = alpine(x + 0.46, z) - alpine(x - 0.46, z)
@@ -252,9 +252,9 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       z < limits.south + 1.2
     )
       continue
-    if (valley && valley.river.bank(x, z) < 1.8) continue
+    if (valley.river.bank(x, z) < 1.8) continue
     // Keep the overhanging crowns clear of trails that skirt a map edge.
-    if (valley && frameRadius(x, z) < 78 && trailDistance(x, z) < 4.7) continue
+    if (frameRadius(x, z) < 78 && trailDistance(x, z) < 4.7) continue
     add(x, z, 0.478 + r() * 1.04, r() * Math.PI * 2)
   }
   const near = new T.InstancedMesh(
@@ -437,7 +437,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   const put = m.place.bind(m)
   // Boulders mark the end of the traversable snow below the outer pines.
   // Seed these separately to keep the trees and route dressing stable.
-  const rim = random(1941 ^ (valley?.seed ?? 0))
+  const rim = random(1941 ^ valley.seed)
   const outerBank = trailSpruce(m)
   const sides = 2 * Math.ceil((limits.south - limits.north) / 2.18)
   const count = sides + Math.ceil((limits.right - limits.left) / 2.136)
@@ -451,7 +451,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
         : limits.left - edge
     const z = north ? limits.north - edge : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
     const scale = 0.598 + rim() * 1.194
-    if (valley && (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5)) continue
+    if (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5) continue
     put(
       'Snowstone',
       x,
@@ -479,31 +479,29 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       )
     }
   }
-  if (valley) {
-    // Break up the southern boundary with outcrops where the track
-    // curves away. The outflow stays open past the last stretch of ice.
-    for (let x = limits.left; x < limits.right; x += 1.38 + rim() * 1.74) {
-      const z = limits.south + 2.2 + 1.86 * rim() + 0.65 * Math.sin(0.52 * x)
-      if (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5) continue
-      const size = 0.85 + rim() * 1.42
-      const dx = alpine(x + 0.5, z) - alpine(x - 0.5, z)
-      const dz = alpine(x, z + 0.5) - alpine(x, z - 0.5)
-      const tilt = Math.min(0.62, Math.atan(Math.hypot(dx, dz)))
-      put(
-        tilt > 0.46 ? 'FrostBank' : 'Snowstone',
-        x,
-        alpine(x, z) - size * 0.29,
-        z,
-        [size, size * 0.92, size],
-        Math.atan2(-dz, dx) + 0.48 * (rim() - 0.5),
-        0xffffff,
-        true,
-        outerBank,
-        tilt,
-      )
-    }
+  // Break up the southern boundary with outcrops where the track
+  // curves away. The outflow stays open past the last stretch of ice.
+  for (let x = limits.left; x < limits.right; x += 1.38 + rim() * 1.74) {
+    const z = limits.south + 2.2 + 1.86 * rim() + 0.65 * Math.sin(0.52 * x)
+    if (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5) continue
+    const size = 0.85 + rim() * 1.42
+    const dx = alpine(x + 0.5, z) - alpine(x - 0.5, z)
+    const dz = alpine(x, z + 0.5) - alpine(x, z - 0.5)
+    const tilt = Math.min(0.62, Math.atan(Math.hypot(dx, dz)))
+    put(
+      tilt > 0.46 ? 'FrostBank' : 'Snowstone',
+      x,
+      alpine(x, z) - size * 0.29,
+      z,
+      [size, size * 0.92, size],
+      Math.atan2(-dz, dx) + 0.48 * (rim() - 0.5),
+      0xffffff,
+      true,
+      outerBank,
+      tilt,
+    )
   }
-  if (valley?.south) {
+  if (valley.south) {
     const gate = valley.south
     for (const sign of [-1, 1]) {
       const x = gate.x + sign * (gate.halfSpan + 0.95)
@@ -548,7 +546,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     const d = 0.397 + r() * 1.283
     const height = 0.48 + r() * 0.79
     const yaw = r() * 6
-    if (limit && valley?.south && Math.abs(x - valley.south.x) < valley.south.halfSpan + d) continue
+    if (limit && valley.south && Math.abs(x - valley.south.x) < valley.south.halfSpan + d) continue
     put('Snowstone', x, elevation(x, z) - 0.296, z, [d, height, d * 0.89], yaw, 0xf3f7ff, false)
   }
   // Frame the yard from below the crew's boots, including the pan
@@ -557,7 +555,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     [-6.24, 19.9, -1],
     [10.4, 19.82, 1],
   ]) {
-    if (valley && iceEdge(x, z) < 0.87) continue
+    if (iceEdge(x, z) < 0.87) continue
     put('HollySprig', x + 0.223 * side, -0.025, z + 0.116, side < 0 ? 1.13 : 0.72, side * 0.43)
     put(
       'Snowstone',
@@ -592,7 +590,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     ...flags,
     ...forest.filter((_, i) => i % 6 === 0).map((v) => [v.x, v.z]),
   ]) {
-    if (valley && iceEdge(x, z) < 1.34) continue
+    if (iceEdge(x, z) < 1.34) continue
     for (let j = 0; j < 4; j++) {
       const dx = x + (r() - 0.5) * 1.661,
         dz = z + (r() - 0.5) * 1.72,
@@ -614,24 +612,23 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     }
   }
   // Keep scattered stones on the bed, below any opening in the ice.
-  for (let i = 0; i < (valley ? 920 : 720); i++) {
+  for (let i = 0; i < 920; i++) {
     const x = mapCenter.x + r() * 137 - 68.5,
-      z = valley ? limits.north + 2 + r() * (limits.south - limits.north - 4) : r() * 102 - 98
+      z = limits.north + 2 + r() * (limits.south - limits.north - 4)
     if ((Math.abs(x) < 25 && z > -16 && z < 28) || trailDistance(x, z) < 3.7) continue
     // A submerged pebble would leave only its black contact spot on
     // the surface. Keep these on the banks of generated watercourses.
     if (
-      valley &&
-      (iceEdge(x, z) < 0.57 ||
-        valley.river.bank(x, z) < 0.64 ||
-        (x - valley.pond.x) ** 2 + (z - valley.pond.z) ** 2 < (valley.pond.r + 0.64) ** 2)
+      iceEdge(x, z) < 0.57 ||
+      valley.river.bank(x, z) < 0.64 ||
+      (x - valley.pond.x) ** 2 + (z - valley.pond.z) ** 2 < (valley.pond.r + 0.64) ** 2
     )
       continue
     const size = 0.17 + 0.479 * r()
     put(
       'Pebble',
       x,
-      groundElevation(x, z) - (valley ? size * 0.16 : 0.117),
+      groundElevation(x, z) - size * 0.16,
       z,
       [size, size * 0.97, size],
       r() * 6,

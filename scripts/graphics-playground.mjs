@@ -19,13 +19,18 @@ const reference = execFileSync(
   ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'],
   { encoding: 'utf8' },
 ).trim()
-const maps = ['banks', 'bark', 'horizon', 'needles', 'paint', 'relief', 'ripples', 'workshop']
+const maps = ['banks', 'bark', 'needles', 'paint', 'relief', 'ripples', 'workshop']
 const textures = maps.map((map) => map + '.webp')
 const assets = execFileSync('git', ['ls-tree', '--name-only', reference, 'public/'], {
   encoding: 'utf8',
 })
   .split('\n')
-  .filter((path) => path === 'public/paint.png' || textures.includes(path.slice(7)))
+  .filter(
+    (path) =>
+      path === 'public/paint.png' ||
+      path === 'public/horizon.webp' ||
+      textures.includes(path.slice(7)),
+  )
 const source = unzipSync(
   execFileSync(
     'git',
@@ -37,11 +42,10 @@ const source = unzipSync(
 // Use the same poses and lighting presets as the captured comparison.
 const setups = studies((_, yaw, sled, round) => {
   assert(!sled)
-  const game = new Shift(8127)
+  const game = new Shift(8127, 0)
   const now = 1734999236000
   for (const id of ['me', 'friend']) game.join(id, now)
-  for (const id of ['me', 'friend'])
-    game.press(id, { round: 0, key: 'ready', seq: 1, yaw }, now)
+  for (const id of ['me', 'friend']) game.press(id, { round: 0, key: 'ready', seq: 1, yaw }, now)
   const s = game.s
   Object.assign(s, { round, started: now - 60000 })
   Object.assign(s.players.me, { yaw, aim: yaw, face: yaw })

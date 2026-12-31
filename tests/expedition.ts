@@ -8,7 +8,6 @@ import { pathTo, Pursuit } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
   chest,
-  creekBanks,
   mill,
   bench,
   bowMat,
@@ -17,8 +16,8 @@ import {
   tree,
   patches,
   smallTrees,
+  highIcicles,
   inSquare,
-  east,
   fen,
   pond,
   type Patch,
@@ -53,9 +52,7 @@ import { tune } from '../src/game/rules.ts'
 import type { Action } from '../src/game/player.ts'
 import type { Phase } from '../src/game/world.ts'
 
-// Couriers take the bridge or go around the banks, even when a
-// shortcut over thin ice would be clear of solid obstacles.
-const crossesCreek = (a: Vec, b: Vec, r: number) => creekBanks.some((o) => crossesBox(a, b, o, r))
+import { crossesCreek } from './crossing.ts'
 
 // Deterministic movement scripts. No inventory or position writes,
 // shortcuts, forced deliveries or time acceleration inside the simulation.
@@ -83,13 +80,10 @@ export const plans: Record<Strategy, Design[]> = {
 }
 export const seconds = (ms: number) => Number((ms / 1000).toFixed(2))
 
-const throughGate = [
-  { x: 2, z: 1.55 },
-  east,
-  { x: 31, z: -12 },
-  { x: 39, z: -24 },
-  fen,
-]
+function partner(site: Vec, pos: Vec) {
+  const spot = forward(bearing(site, pos))
+  return { x: pos.x + spot.x * 1.03, z: pos.z + spot.z * 1.03 }
+}
 const stand = (v: Vec, d = 1.75) => ({ x: v.x, z: v.z + d })
 // A real wipe is a campaign result. Navigation or interaction failures
 // must still fail the simulation, even on Hard.
@@ -278,8 +272,14 @@ export class Expedition {
     // Head out on a job. Do not let an idle guard order override it.
     this.guards.delete(id)
     const p = this.s.players[id]
-    const direct = (q: Vec) =>
-      !crossesCreek(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
+    const avoid = (a: Vec, b: Vec, pad: number) =>
+      crossesCreek(a, b, pad) ||
+      highIcicles.some(
+        (q) =>
+          this.s.patches[q.id] &&
+          crossesBox(a, b, { x: q.x, z: q.z, w: 0.86, d: 0.86, h: q.height }, pad),
+      )
+    const direct = (q: Vec) => !avoid(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
     let path: Vec[] = []
     let steps = 0,
       previous = { x: p.x, z: p.z },
@@ -307,7 +307,7 @@ export class Expedition {
       if (!path.length || stuck > 6) {
         if (direct(to)) path = [to]
         else {
-          path = pathTo(p, to, r, crossesCreek)
+          path = pathTo(p, to, r, avoid)
           if (path.length) path.push(to)
         }
         stuck = 0
@@ -348,13 +348,20 @@ export class Expedition {
     for (const p of points) yield* this.go(id, p, p, tolerance)
   }
 
-  approach(id: string, site: Patch, retry = false) {
+  approach(id: string, site: Patch, retry = false, paired = false) {
     const p = this.s.players[id]
     const spots = Array.from({ length: 16 }, (_, i) => {
       const dir = forward((i * Math.PI) / 8)
       return { x: site.x + dir.x * 1.68, z: site.z + dir.z * 1.68 }
     })
       .filter((q) => free(q, 0.48, this.s))
+      .filter((q) => {
+        if (!paired) return true
+        // Leave a clear second footprint behind the lifter. A generated
+        // tree can stand right where the picker would otherwise stop.
+        const other = partner(site, q)
+        return free(other, 0.48, this.s) && clear(q, other, undefined, this.s)
+      })
       .filter((q) => {
         // Stepping around a sapling exposes a different part of a fallen log.
         const strike = timberTarget(this.s, site, q)
@@ -585,9 +592,8 @@ export class Expedition {
         .filter((q) => q.item === 'cone' && q.high === 1 && this.s.patches[q.id])
         .sort((a, b) => dist(a, p) - dist(b, p))[0]
       assert(site, 'No paired branches left')
-      const pos = this.approach(base, site)
-      const spot = forward(bearing(site, pos))
-      const other = { x: pos.x + spot.x * 1.03, z: pos.z + spot.z * 1.03 }
+      const pos = this.approach(base, site, false, true)
+      const other = partner(site, pos)
       yield* this.together(this.go(base, pos, site), this.go(picker, other, site))
       yield* this.press(base, 'lift', {}, this.s.players[picker])
       assert.equal(this.s.players[picker].on, base)
@@ -694,17 +700,18 @@ export class Expedition {
     // High-volume, Medium and Hard routes pre-position before the first glow.
     while (s.now < s.deadline - duskDuration(s.days) - this.lead) yield
     const begin = s.now
-    yield* this.route(id, solo ? throughGate.slice(1) : throughGate)
+    // Route from the courier's actual position to the bank. The nearest
+    // gate and even the side of the valley vary between campaigns.
+    yield* this.go(id, fen, pond, 0.65)
     while (!s.dusk) yield
     // Follow the moving light, hopping before a full stride on thin ice.
     // Head for the trail as soon as the last light is in hand.
-    const back = throughGate.slice(0, -1).reverse()
     let picked = 0
     while (picked < count || dist(p, pond) <= pond.r) {
       assert(p.hp, 'Courier down at Wisp Fen')
       const q =
         picked === count
-          ? back[0]
+          ? fen
           : wispSites
               .filter((v) => s.patches[v.id])
               .map((v) => wispAt(s, v))
@@ -724,18 +731,11 @@ export class Expedition {
       yield
     }
     const bundle = p.hand
-    for (const waypoint of back) {
-      for (const tick of this.go(id, waypoint, waypoint, 0.65)) {
-        // Don't stop at the gate and push into a wolf standing on the marker.
-        // The next leg can find a path from either side of it.
-        if (dist(p, waypoint) < 1.6 && s.enemies.some((e) => e.hp && dist(e, waypoint) < 1.1))
-          break
-        yield tick
-      }
-      // A gate attack can knock the bundle loose. After a rescue,
-      // retrieve those same wisps before continuing to the workshop.
-      if (bundle && p.hp && !p.hand) yield* this.recover(bundle, id)
-    }
+    yield* this.go(id, fen, chest, 0.65)
+    yield* this.station(id, chest)
+    // A gate attack can knock the bundle loose. Retrieve those same
+    // wisps after a rescue before continuing to the workshop.
+    if (bundle && p.hp && !p.hand) yield* this.recover(bundle, id)
     yield* this.unload(id)
     this.fenTrip = seconds(s.now - begin)
     this.wispTime = seconds(s.now - (s.deadline - duskDuration(s.days)))

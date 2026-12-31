@@ -1,24 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bearing, dist, type Vec } from '../src/game/geometry.ts'
-import { speed, free } from '../src/game/movement.ts'
-import { elevation } from '../src/game/terrain.ts'
+import { crossesBox, speed, free } from '../src/game/movement.ts'
+import { southGate } from '../src/game/valley.ts'
+import { pathTo } from '../src/game/navigation.ts'
+import { elevation, valley, pond, fen } from '../src/game/terrain.ts'
 import { cargoSize } from '../src/game/hauling.ts'
 import { target } from '../src/game/interaction.ts'
 import { flightTime } from '../src/game/inventory.ts'
 import { tune } from '../src/game/rules.ts'
 import { designs } from '../src/game/designs.ts'
-import { bench, chest, coneSpruce, patches, routes, west } from '../src/game/yard.ts'
+import { bench, chest, coneSpruce, patches, routes } from '../src/game/yard.ts'
 import { wispNeed, wispMissing, starLit } from '../src/game/orders.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { Trial } from './simulation.ts'
 
 function follow(t: Trial, points: Vec[], id = 'a', tolerance = 0.32) {
-  const p = t.s.players[id]
+  const elf = t.s.players[id]
+  const p = elf.pushing ? elf : (t.s.sleds.find((v) => v.id === elf.sled) ?? elf)
   const started = t.s.now
   for (const goal of points) {
     let steps = 0
-    while (dist(p, goal) > tolerance) {
+    // Aim farther ahead on bends but finish at the last marker.
+    const reach = goal === points.at(-1) ? Math.min(1.12, tolerance) : tolerance
+    while (dist(p, goal) > reach) {
       const d = dist(p, goal)
       if (steps++ > 400)
         throw Error(
@@ -43,23 +48,20 @@ function follow(t: Trial, points: Vec[], id = 'a', tolerance = 0.32) {
   return (t.s.now - started) / 1000
 }
 
-test('the full marked circuit works both ways, both shortcuts connect, and the south fence is continuous', () => {
+test('all marked trails work in both directions and the south fence matches its gate', () => {
   const t = new Trial()
-  const loop = [...routes.west, ...routes.ridge, ...routes.east, { x: 0, z: 1 }, west]
-  t.by('a', west, 0, 0)
-  const outbound = follow(t, loop)
-  const back = follow(t, loop.reverse())
-  assert(outbound > 65 && back > 65)
-  assert(Math.abs(outbound - back) < 3)
-  for (const name of ['split', 'timber'] as const) {
-    const q = new Trial()
-    q.by('a', routes[name][0], 0, 0)
-    const y = elevation(q.a.x, q.a.z)
-    const sec = follow(q, [...routes[name], ...routes.lane])
-    assert(y > 9 && sec < 27)
-    assert(dist(q.a, routes.lane.at(-1)!) < 0.42)
+  for (const { path, length } of valley.links) {
+    t.by('a', path[0], 0, 0)
+    const outbound = follow(t, path)
+    const back = follow(t, path.toReversed())
+    assert(outbound > length / 7 && back > length / 7)
+    assert(Math.abs(outbound - back) < 3)
+    assert(dist(t.a, path[0]) < 0.42)
   }
-  for (let x = -23; x < 23; x += 0.11) assert(!free({ x, z: 26.8 }, tune.radius, t.s))
+  for (let x = -23; x < 23; x += 0.11) {
+    const open = !!valley.nodes.south && Math.abs(x) < southGate.halfSpan - tune.radius
+    assert.equal(free({ x, z: southGate.z }, tune.radius, t.s), open)
+  }
 })
 
 test('Walk faster applies at dawn, but only the elf who picks up a crafted pair gets snow speed', () => {
@@ -393,7 +395,7 @@ test('a pusher outruns a walking elf on level snow, while seated elves can only 
 })
 
 test('a loaded two-rider sled can steer down the central shortcut faster than carrying a bundle on foot', () => {
-  const course = [...routes.timber, ...routes.lane]
+  const course = [...routes.timber, ...routes[valley.runGate]]
   const t = new Trial(),
     { s } = t
   const v = {
@@ -417,7 +419,7 @@ test('a loaded two-rider sled can steer down the central shortcut faster than ca
   }
   t.step()
   assert.equal(cargoSize(v), 16)
-  const ride = follow(t, course.slice(1), 'a', 1.12)
+  const ride = follow(t, course.slice(1), 'a', 3.6)
   assert.equal(cargoSize(v), 16)
   const q = new Trial()
   q.by('a', course[0], 0, 0)
@@ -578,14 +580,17 @@ test('three elves can hike up from Wisp Fen and pick both uphill-facing boughs',
   const west = patches.find((p) => p.id === 'fenWest')!
   const east = patches.find((p) => p.id === 'fenEast')!
   assert.notEqual(west.trunk, east.trunk)
-  for (const [i, id] of t.ids.entries()) t.by(id, { x: 46, z: -52 }, 0, -1.25 * i)
+  for (const [i, id] of t.ids.entries()) t.by(id, fen, 0, -1.25 * i)
   t.ok('b', 'lift', {}, 0)
   t.ok('a', 'lift', {}, 0)
-  follow(t, [{ x: 46, z: -58 }])
+  const ice = { ...pond, w: pond.r, d: pond.r }
   for (const spot of [west, east]) {
     assert(spot.trunk && elevation(spot.x, spot.z) > elevation(spot.trunk.x, spot.trunk.z))
     assert.equal(spot.high, 2)
-    follow(t, [{ x: spot.x - 1.5, z: spot.z }])
+    const goal = { x: spot.x - 1.5, z: spot.z }
+    const path = pathTo(t.a, goal, 0.5, (a, b, r) => crossesBox(a, b, ice, r))
+    assert(path.length > 0)
+    follow(t, [...path, goal])
     t.ok('c', 'e', {}, bearing(t.a, spot))
     assert.equal(t.s.patches[spot.id], spot.capacity - 1)
   }

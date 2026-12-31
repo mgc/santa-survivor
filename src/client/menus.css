@@ -470,6 +470,7 @@
   border: 2px solid var(--gold);
   border-radius: 0.32em;
   isolation: isolate;
+  container-type: inline-size;
 }
 .map-art {
   display: block;
@@ -487,12 +488,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.33em;
   color: var(--ivory);
   border-color: var(--gold);
-  padding: 0.35em 0.55em;
-  font-size: 0.83rem;
-  white-space: nowrap;
   box-shadow: 0 0.09rem 0.25rem #0a182877;
 }
 .map-pin.bough {
@@ -502,18 +499,15 @@
   padding: 0;
   background: #15383c;
 }
-.map.generated {
-  container-type: inline-size;
-}
-.map.generated .map-line {
+.map .map-line {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.map.generated .map-pin,
-#modal .map.generated .map-pin {
+.map .map-pin,
+#modal .map .map-pin {
   font-size: min(0.83rem, 2.5cqw);
   gap: 0.22em;
   padding: 0;
@@ -521,7 +515,7 @@
   line-height: 1;
   text-wrap: balance;
 }
-.map.generated .map-pin:not(.bough) .icon {
+.map .map-pin:not(.bough) .icon {
   margin-inline-start: 0.35em;
 }
 .map-elf,

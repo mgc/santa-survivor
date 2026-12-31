@@ -119,7 +119,8 @@ test('clear-day calls reach both summits from the workshop', () => {
     for (const landmark of [fen, holly]) {
       const metres = voiceDistance(station, landmark)
       const gain = voiceGain(metres)
-      assert(gain > 0.25 && gain < 0.35)
+      if (landmark === fen) assert(gain > 0.25 && gain < 0.35)
+      else assert(gain > 0.55 && gain < 0.66)
       const { blocked } = voiceObstruction(station, landmark, world)
       assert(voiceCutoff(metres, blocked, 48000) > 2500)
       assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
@@ -127,10 +128,13 @@ test('clear-day calls reach both summits from the workshop', () => {
     for (const peak of [timber, split]) assert(voiceGain(voiceDistance(station, peak)) > 0.2)
   }
   const water = voiceGain(voiceDistance(bench, pond))
-  assert(water > 0.25 && water < 0.26)
+  assert(water > 0.3 && water < 0.31)
 })
 
-test('a growing squall cuts off the summits but keeps Wisp Fen within earshot', () => {
+test('a growing squall cuts off the summits but keeps Wisp Fen within earshot', (t) => {
+  // Both summits are over 70 m from the bench on this map.
+  selectValley(32)
+  t.after(() => selectValley(0))
   const world = newWorld()
   world.phase = 'working'
   world.weather = 'storm'
@@ -181,12 +185,12 @@ test('voice returns to the clear-day mix as soon as the storm ends, even over de
   assert.equal(clear.range, 150)
   assert.equal(clear.snow, 0)
   world.weather = 'storm'
-  world.day = 2
+  world.day = 4 // Opening snow has settled away.
   world.now = world.deadline = 100000
   const storm = voiceConditions(world, bench)
   assert.equal(storm.snow, 0.4)
   world.lastStormDay = world.day
-  world.day = 3
+  world.day = 5
   assert.equal(settledSnow(world), 1)
   for (const weather of ['sun', 'fog', 'snow'] as const) {
     world.weather = weather
@@ -199,7 +203,7 @@ test('voice returns to the clear-day mix as soon as the storm ends, even over de
   assert.equal(repeat.range, 70)
   assert.equal(repeat.snow, 1)
   // A later storm builds up over the partially settled layer.
-  world.day = 5
+  world.day = 7
   assert.deepEqual(voiceConditions(world, bench), clear)
   world.now = world.deadline
   assert(voiceConditions(world, bench).snow > storm.snow)
@@ -211,7 +215,7 @@ test('snow on a random map only affects voice once the forecast storm starts', (
   world.phase = 'working'
   world.deadline = 100000
   const clear = voiceConditions(world, bench)
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   selectValley(7)
   const settled = settledSnow(world)
   assert(settled > 0)
@@ -328,8 +332,8 @@ test('terrain screens voices in both directions and cutting a tree opens the pat
   world.patches[tree.id] = 0
   assert.deepEqual(voiceObstruction(left, right, world), clear)
   for (const id of timberById.keys()) world.patches[id] = 0
-  const north = { x: -55, z: -95 },
-    south = { x: -55, z: -65 }
+  const north = { x: -56, z: -62 },
+    south = { x: -56, z: -32 }
   assert.deepEqual(voiceObstruction(north, south, world), { blocked: 1, trees: 0 })
   assert.deepEqual(voiceObstruction(south, north, world), { blocked: 1, trees: 0 })
   assert.deepEqual(voiceObstruction(bench, holly, world), clear)

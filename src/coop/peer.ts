@@ -2,7 +2,7 @@ import { Repo, Presence, isValidDocumentId, peerStateKey } from '@automerge/auto
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
-import { randomMapSeed } from '../game/map-seed.ts'
+import { isMapSeed, randomMapSeed } from '../game/map-seed.ts'
 import { horsePress } from '../game/interaction.ts'
 import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
@@ -10,6 +10,7 @@ import { builtIn, presets, type TuningView } from '../game/tuning.ts'
 import { tune } from '../game/rules.ts'
 import { live, online, victory } from '../game/world.ts'
 import { spawn } from '../game/yard.ts'
+import { valley } from '../game/terrain.ts'
 import type { Action, Input } from '../game/player.ts'
 import { names, readProfile, type Profile } from '../game/profile.ts'
 import { editTuning, hasTuningMaps, prepareTuning, type TuningEdit } from './tuning.ts'
@@ -49,7 +50,7 @@ type SawTime = { type: 'sawTime'; id: string; to: string; sent: number; at: numb
 export async function openPeer(
   { room, id, url, practice, mapSeed, packageUrl, preset, profile, prepared = () => true }: Join,
   send: (type: string, data?: unknown) => void,
-  game = new Shift(undefined, room || practice ? undefined : mapSeed),
+  game = new Shift(undefined, room ? valley.seed : mapSeed),
   gameClock = clock,
 ) {
   if (room && !isValidDocumentId(room)) throw Error('Invalid invite')
@@ -105,6 +106,9 @@ export async function openPeer(
   if (room) {
     if (initial.world.trial) game = drill.shift
     projection.read(game, initial, now(), true)
+    // The renderer can prepare the saved landscape while we check the room.
+    // Loading visitors still have no seat until they acknowledge preparation.
+    send('valley', game.s.mapSeed)
   } else projection.remember(game)
   game.localSeat = id
   game.coordinator = leader === id
@@ -196,7 +200,7 @@ export async function openPeer(
     if (!seated && doc.world.phase === 'waiting' && doc.world.round !== previous) {
       // A new lobby under the same document ID. Discard the old simulation's
       // transient jobs, commands and buffered motion as well as its save.
-      game = new Shift()
+      game = new Shift(undefined, valley.seed)
       game.localSeat = id
       projection = new Projection()
       stream = new MotionStream()
@@ -303,7 +307,7 @@ export async function openPeer(
     const { mapSeed, phase } = game.s
     const lobby = new Shift(
       undefined,
-      mapSeed === undefined || phase === 'waiting' ? mapSeed : randomMapSeed(mapSeed),
+      phase === 'waiting' && isMapSeed(initial.world.mapSeed) ? mapSeed : randomMapSeed(mapSeed),
     )
     lobby.s.round = game.s.round + 1
     lobby.s.difficulty = game.s.difficulty

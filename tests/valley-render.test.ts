@@ -13,13 +13,13 @@ import { stride } from '../src/snow-grid.ts'
 import { foothills, snowHeight } from '../src/snow.ts'
 
 test('the rendered river follows the banks and level through every bend', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   // Flattening the pond or an icy meadow beside the river used to cut
   // through the bank and expose the edge of the higher water surface.
   const meadows = [1153, 2891, 4881, 6401, 6800, 9303]
   for (const seed of [0, 1, 7, 11, 22, 42, 186, 374, 491, ...meadows, 3871873900, 0xffff_ffff]) {
     selectValley(seed)
-    const { river } = valley!
+    const { river } = valley
     const mesh = riverSheet()
     const { position, uv } = mesh.attributes
     // The XY strip is pitched -90 degrees before placement.
@@ -52,12 +52,12 @@ test('the rendered river follows the banks and level through every bend', (t) =>
 })
 
 test('both shores and the land beyond the ends of a frozen river rise out of the valley', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   // Include a fen just over the west bank, inland outlets near the
   // square, frozen meadows and a river under the sled launch.
   for (const seed of [3871873900, 2888529120, 0, 1, 25, 157, 231, 324, 430, 739, 931, 1364, 2733]) {
     selectValley(seed)
-    const { river, hills } = valley!
+    const { river, hills } = valley
     const { north, south, center, width, bridge } = river
     const above = (x: number, z: number) =>
       assert(hills(x, z) > creek.h + 0.55, 'raised river on seed ' + seed + ' at ' + x + ', ' + z)
@@ -77,15 +77,15 @@ test('both shores and the land beyond the ends of a frozen river rise out of the
 })
 
 test('rerolling replaces the light, skyline and terrain shade and keeps reflections in the square', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const original = { sky: winterSun(), summits }
   function sample(seed: number) {
     selectValley(seed)
     const shade = valleyHorizon()
     assert.equal(shade.length, stride * stride)
-    assert.deepEqual(winterSun().toArray(), valley!.sun)
+    assert.deepEqual(winterSun().toArray(), valley.sun)
     // The ring starts on the shifted snow grid, never on a courtyard edge.
-    const { x: cx, z: cz } = valley!.frame
+    const { x: cx, z: cz } = valley.frame
     for (const [x, z] of summits) assert(Math.hypot(x - cx, z - cz) > 72 * Math.SQRT2)
     for (const x of [cx - 72, cx + 72])
       for (const z of [cz - 72, cz + 72]) assert.equal(alpine(x, z), elevation(x, z))
@@ -104,22 +104,22 @@ test('rerolling replaces the light, skyline and terrain shade and keeps reflecti
   assert.notDeepEqual(a.summits, b.summits)
   assert.notDeepEqual(a.shade, b.shade)
   assert.deepEqual(sample(1), a)
-  selectValley()
+  selectValley(0)
   assert.deepEqual({ sky: winterSun(), summits }, original)
-  assert.equal(icePatches.length, 2)
+  assert.equal(icePatches.length, valley.pools.length)
   const mesh = riverSheet()
-  assert.equal(mesh.attributes.position.count, 4)
+  assert(mesh.attributes.position.count > 4)
   mesh.dispose()
 })
 
 test('visible mountain faces stay inside a single draw across all four corners', (t) => {
-  t.after(() => selectValley())
+  t.after(() => selectValley(0))
   const eye = new PerspectiveCamera(54, 16 / 9, 0.05, 240)
   const view = new Frustum()
   const matrix = new Matrix4()
   const point = new Vector3()
   for (const low of [false, true]) {
-    selectValley(low ? undefined : 1)
+    selectValley(low ? 0 : 1)
     const { geometry, update } = foothills(low)
     const { position } = geometry.attributes
     const triangles = geometry.index!.array

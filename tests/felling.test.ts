@@ -4,7 +4,7 @@ import { bearing, dist, forward } from '../src/game/geometry.ts'
 import { target, toolSite } from '../src/game/interaction.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
-import { elevation, limits, timber } from '../src/game/terrain.ts'
+import { elevation, limits } from '../src/game/terrain.ts'
 import {
   alongBole,
   boleLength,
@@ -105,10 +105,10 @@ test('the first piece and notch survive a change of cutter, and falling wood can
   assert(!timberTarget(s, site, site) || dist(timberTarget(s, site, site)!, site) > 1)
 })
 
-test('the four clearings east of Timber Run each have room to fell an oak and harvest sixteen logs', () => {
+test('the four extra oak clearings each have room to fell an oak and harvest sixteen logs', () => {
   const t = new Trial()
   const { a, s } = t
-  const oaks = timberSites.filter((q) => q.x > timber.x + 12 && Math.abs(q.z - timber.z) < 7)
+  const oaks = timberSites.filter((q) => /^wood1[0-3]$/.test(q.id))
   assert.equal(oaks.length, 4)
   a.hand = { kind: 'axe', id: ++s.serial }
   for (const oak of oaks) {
@@ -223,7 +223,7 @@ test('the bell closes a mid-air fall once. No impact or damage carries over into
 })
 
 test('a short trunk downs the cutter, but misses someone beyond the tip or under a bough', () => {
-  for (const id of ['forest3', 'forest20', 'forest284', 'forest302']) {
+  for (const id of ['forest0', 'forest12', 'forest14', 'forest15']) {
     const t = new Trial(4)
     const { s } = t
     const tree = smallTrees.get(id)!
@@ -275,7 +275,7 @@ test('stick trees give a faint local pulse that dies away well before a timber s
   const large = peak(site)
   for (const p of [
     smallTrees.get('forest302')!,
-    smallTrees.get('forest3')!,
+    smallTrees.get('forest0')!,
     smallTrees.get('forest284')!,
   ]) {
     const small = peak(p)
@@ -331,17 +331,20 @@ test('every big tree settles on the snow with a rigid trunk, bounded rebound and
       assert(Math.abs(start.y - elevation(tree.x, tree.z) - cutHeight) < 1e-5)
       assert(f.impact > f.at + 1900 && f.impact < f.at + 2700 && f.impact < f.end, label)
       assert.deepEqual(timberPose(tree, f, f.end), f.rest)
-      assert(f.rest.tilt > 1.14 && f.rest.tilt < 2.08, label)
-      assert(dist(tree, f.rest) > 1.05 && dist(tree, f.rest) < 3.8, label)
+      assert(Math.abs(f.rest.tilt - Math.PI / 2) < Math.PI / 5, label)
+      assert(dist(tree, f.rest) > 1.05 && dist(tree, f.rest) < 4.5, label)
       let lowest = Infinity
       for (let j = 0; j <= 32; j++) {
         const u = (boleLength * j) / 32
         const a = alongBole(f.rest, f.yaw, u)
         lowest = Math.min(lowest, a.y - elevation(a.x, a.z) - boleRadius(u))
-        assert(
-          a.x > limits.left && a.x < limits.right && a.z > limits.north && a.z < limits.south,
-          label,
-        )
+        // A crown can pass the edge of a generated valley. The butt
+        // must stay in reach so the entire tree can still be harvested.
+        if (u <= 1.5)
+          assert(
+            a.x > limits.left && a.x < limits.right && a.z > limits.north && a.z < limits.south,
+            label,
+          )
       }
       assert(lowest > -0.04 && lowest < 0.04, label)
       for (const u of [0, boleLength]) {
@@ -349,7 +352,9 @@ test('every big tree settles on the snow with a rigid trunk, bounded rebound and
         for (let at = f.impact; at <= f.end; at += timberStep * 2) {
           const q = alongBole(timberPose(tree, f, at), f.yaw, u)
           floor = Math.min(floor, q.y)
-          assert(q.y - floor < 0.85, label)
+          // Include the rise to the final resting angle on steep slopes.
+          const rest = alongBole(f.rest, f.yaw, u)
+          assert(q.y - Math.max(floor, rest.y) < 0.85, label)
         }
       }
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
 import { replica } from './replica.ts'
 import { stormTiming } from '../src/game/campaign.ts'
 import { center as faceCenter } from '../src/faces/geometry.ts'
@@ -18,7 +18,7 @@ import {
 } from '../src/game/snowpack.ts'
 import { tune } from '../src/game/rules.ts'
 import { cabin, patches, tree } from '../src/game/yard.ts'
-import { bridge, deck, pond, routes } from '../src/game/terrain.ts'
+import { bridge, deck, pond, valley, mapCenter } from '../src/game/terrain.ts'
 import { speed } from '../src/game/movement.ts'
 import { board, moveSleds } from '../src/game/hauling.ts'
 import { newHorse } from '../src/game/horse.ts'
@@ -28,8 +28,15 @@ import { PathHistory } from '../src/client/path-history.ts'
 import { snowWake } from '../src/snow-wake.ts'
 import type { Sled } from '../src/game/world.ts'
 
-const ridge = { x: 13.5, z: -50.5 }
-const trail = { x: 11, z: -69.5 } // Halfway along the bend above Timber Run
+// An open slope and a marked trail with full-height banks.
+trialMap(3)
+const ridge = { x: 9, z: -55.5 }
+const trail = valley.links
+  .flatMap((l) => l.path)
+  .find((p) => snowDepth(p.x, p.z, 1) === maxTrailDepth)!
+const firstSnow = valley.snow.cover
+const dayTwo = firstSnow * 0.58
+const atBell = (base: number) => base * maxDepth + (1 - base) * maxTrailDepth
 const close = (a: number, b: number) => assert(Math.abs(a - b) < 1e-6, a + ' should match ' + b)
 
 test('onset and buildup roll independently in seconds on any shift clock', () => {
@@ -69,13 +76,13 @@ test('fresh storms share the delay, wind and accumulation with existing and late
         assert.equal(weatherNow(s, onset - 1), 'sun')
         assert.equal(weatherNow(s, onset), 'storm')
         assert.equal(squall(s, onset), 0)
-        assert.equal(snowCover(s, onset), 0)
-        assert(snowCover(s, onset + 1) > 0)
+        close(snowCover(s, onset), dayTwo)
+        assert(snowCover(s, onset + 1) > dayTwo)
         close(squall(s, onset + buildup / 2), 0.5)
         assert(squall(s, peak - 1) < 1)
         assert.equal(squall(s, peak), 1)
         assert(snowCover(s, peak) < snowCover(s, deadline))
-        close(snowCover(s, deadline) * maxDepth, 1.32)
+        close(snowCover(s, deadline) * maxDepth, atBell(dayTwo))
       }
       t.next()
       for (const s of [t.s, r.sync(), r.join()]) assert.equal(s.stormTiming, undefined)
@@ -99,15 +106,15 @@ test('rooms without a schedule keep the previous storm clock', () => {
     cover = snowCover(s, t)
   }
   close(squall(s, at(0)), 0)
-  close(snowCover(s, at(0)), 0)
+  close(snowCover(s, at(0)), firstSnow)
   assert(squall(s, at(0.44)) > 0.7 && snowCover(s, at(0.44)) < 0.5)
   assert(squall(s, at(0.72)) === 1 && snowCover(s, at(0.72)) < 0.9)
-  close(snowCover(s, at(1)) * maxDepth, 1.32)
+  close(snowCover(s, at(1)) * maxDepth, atBell(firstSnow))
   s.phase = 'clearing'
   assert.equal(squall(s), 1)
-  close(snowCover(s) * maxDepth, 1.32)
+  close(snowCover(s) * maxDepth, atBell(firstSnow))
   s.weather = 'snow'
-  assert.equal(snowCover(s), 0)
+  close(snowCover(s), firstSnow)
   assert.equal(squall(s), 0)
 })
 
@@ -118,7 +125,7 @@ test('consecutive storms stay at peak wind and snowfall from the first frame on 
     t.next()
     assert.equal(t.s.weather, 'storm')
     close(squall(t.s, t.s.started), 0)
-    close(snowCover(t.s, t.s.started), 0)
+    close(snowCover(t.s, t.s.started), dayTwo)
     r.sync()
     t.next()
     for (const s of [t.s, r.sync(), r.join()]) {
@@ -170,7 +177,7 @@ test('the Day 2 storm buries trails for two full shifts, then settles only at da
   t.next()
   t.s.weather = 'storm'
   r.sync()
-  close(snowDepth(ridge.x, ridge.z, snowCover(t.s, t.s.deadline)), 1.32)
+  close(snowDepth(ridge.x, ridge.z, snowCover(t.s, t.s.deadline)), atBell(dayTwo))
   for (const [i, left] of [1, 1, 0.54, 0.24, 0].entries()) {
     t.next()
     t.s.weather = i % 2 ? 'snow' : 'sun'
@@ -215,7 +222,7 @@ test('a second storm starts at the remaining depth and resets the two mornings o
 test('the tallest crests reach the face above compressed boots and spare work sites and hard surfaces', () => {
   const d = (p: { x: number; z: number }) => snowDepth(p.x, p.z, 1)
   assert(Math.abs(maxDepth * (1 - support.boots) - faceCenter) < 0.005)
-  close(d({ x: 28.5, z: -54 }), maxDepth)
+  close(d({ x: 13.5, z: -44 }), maxDepth)
   close(d(ridge), maxDepth)
   for (const p of [
     pond,
@@ -223,7 +230,7 @@ test('the tallest crests reach the face above compressed boots and spare work si
     cabin,
     tree,
     { x: deck.right - 0.03, z: deck.north + 0.01 },
-    { x: 73, z: -56 },
+    { x: mapCenter.x + 73, z: mapCenter.z },
   ])
     close(d(p), 0)
   for (const p of patches)
@@ -234,7 +241,8 @@ test('the tallest crests reach the face above compressed boots and spare work si
 test('banks cross the marked routes at up to the former maximum depth', () => {
   close(maxTrailDepth, 0.75 * tune.liftHeight)
   close(snowDepth(trail.x, trail.z, 1), maxTrailDepth)
-  for (const [name, route] of Object.entries(routes)) {
+  for (const { from, to, path: route } of valley.links) {
+    const name = from + ' to ' + to
     let covered = 0,
       samples = 0,
       peak = 0
@@ -250,15 +258,18 @@ test('banks cross the marked routes at up to the former maximum depth', () => {
           const z = a.z + (dz * at + dx * offset) / length
           const d = snowDepth(x, z, 1)
           peak = Math.max(peak, d)
+          // The frozen river and bridge are deliberately bare.
+          if (valley.river.bank(x, z) < 1) continue
           if (d > 0.24) covered++
           samples++
         }
     }
     assert(peak <= maxTrailDepth + 1e-6, name)
     // The last few metres of the lane are inside the workshop yard.
-    if (name === 'lane') continue
+    if (from === 'lane' || to === 'lane') continue
     assert(covered > 0.8 * samples, name)
-    close(peak, maxTrailDepth)
+    // Short connectors may never meet a full crest.
+    assert(peak > 0.6, name)
   }
 })
 
@@ -274,7 +285,10 @@ test('the centimetre texture and CPU movement agree between samples, including s
       const expected =
         0.6 * (0.25 * cell(0, 0) + 0.75 * cell(1, 0)) +
         0.4 * (0.25 * cell(0, 1) + 0.75 * cell(1, 1))
-      close(snowDepth((x + 0.75) / scale - 72, (z + 0.4) / scale - 108, 1), expected / 100)
+      close(
+        snowDepth((x + 0.75) / scale - 72 + mapCenter.x, (z + 0.4) / scale - 72 + mapCenter.z, 1),
+        expected / 100,
+      )
       assert(cell(0, 0) <= 100 * maxDepth)
     }
 })

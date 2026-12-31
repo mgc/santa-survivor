@@ -1,6 +1,5 @@
 import type { HorseSlot } from './mounts.ts'
 import { onYard } from './yard.ts'
-import { valley } from './terrain.ts'
 import { credit } from './stats.ts'
 import { wispAt } from './wisps.ts'
 import {
@@ -226,7 +225,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
 
 export function harvestLabel(a: Patch, s?: World) {
   const timber = s?.timber[a.id]
-  if (isRedwood(a)) return timber?.fall ? 'Chop redwood log' : valley ? 'Redwood' : 'Fen redwood'
+  if (isRedwood(a)) return timber?.fall ? 'Chop redwood log' : 'Redwood'
   if (timber) return timber.fall ? 'Chop fallen log' : 'Fell tree'
   if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'

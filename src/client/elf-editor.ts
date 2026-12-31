@@ -30,6 +30,8 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
   const dialog = el<HTMLDialogElement>('#elf-editor')
   const input = el<HTMLInputElement>('#elf-name')
   const error = el('#elf-error')
+  const zoom = el<HTMLButtonElement>('#elf-zoom')
+  let models: Models | undefined
   let portrait: ReturnType<typeof elfPortrait> | undefined
   let draft: Profile
   let automatic = true
@@ -104,7 +106,11 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
   }
   return {
     dialog,
-    show(player: Elf, models: Models) {
+    // Editing and saving can start while the meshes are downloading.
+    load(loaded: Models) {
+      models = loaded
+    },
+    show(player: Elf) {
       draft = { ...(player.profile ?? savedElf() ?? defaults[player.i]) }
       automatic = draft.name === names[draft.color]
       input.value = draft.name
@@ -112,11 +118,17 @@ export function elfEditor(saved: (profile: Profile, stored: boolean) => void) {
       error.hidden = true
       update()
       dialog.showModal()
-      portrait ??= elfPortrait(el('#elf-portrait'), models)
-      portrait.reset()
+      zoom.disabled = !models
+      portrait?.reset()
     },
     draw(time: number, dt: number) {
-      if (dialog.open) portrait?.draw(draft, time, dt)
+      if (!dialog.open || !models) return
+      if (!portrait) {
+        portrait = elfPortrait(el('#elf-portrait'), models)
+        portrait.reset()
+        zoom.disabled = false
+      }
+      portrait.draw(draft, time, dt)
     },
   }
 }

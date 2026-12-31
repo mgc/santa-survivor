@@ -9,24 +9,12 @@ const lastRoom = 'santa-survivor:last-room:' + new URL('.', location.href).pathn
 export function destination() {
   const url = new URL(location.href)
   const invite = url.hash.slice(1)
-  if (invite || ['practice', 'new', 'random', 'seed'].some((key) => url.searchParams.has(key)))
-    return invite
+  if (invite || url.searchParams.has('practice') || url.searchParams.has('new')) return invite
   try {
     return localStorage.getItem(lastRoom) ?? ''
   } catch {
     return ''
   }
-}
-
-// An invite carries a hint so the next tab can prepare the correct scenery
-// while it joins. The room's saved seed always wins over a stale link.
-export function rememberMap(seed?: number) {
-  const url = new URL(location.href)
-  if (seed === undefined && !url.searchParams.has('seed') && !url.searchParams.has('random')) return
-  url.searchParams.delete('random')
-  if (seed === undefined) url.searchParams.delete('seed')
-  else url.searchParams.set('seed', String(seed))
-  if (url.href !== location.href) history.replaceState(history.state, '', url)
 }
 
 export function rememberRoom(room: Session) {

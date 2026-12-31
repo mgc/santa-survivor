@@ -9,11 +9,12 @@ import { trailLamps, trailLight } from '../src/lamp-light.ts'
 import { snowFrame } from '../src/snow-frame.ts'
 
 test('contact shadows, trail lamps and the cabin window stay over their world positions after rerolls', (t) => {
-  t.after(() => selectValley())
-  const classic = snowFrame()
-  for (const seed of [38, 180, undefined]) {
+  t.after(() => selectValley(0))
+  const original = snowFrame()
+  const originalCenter = [mapCenter.x, mapCenter.z]
+  for (const seed of [38, 180, 0]) {
     selectValley(seed)
-    assert.deepEqual(classic.value.toArray(), [0, -36])
+    assert.deepEqual(original.value.toArray(), originalCenter)
     const { x, z } = mapCenter
     assert.deepEqual(snowFrame().value.toArray(), [x, z])
     const light = groundLight()

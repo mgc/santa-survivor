@@ -7,7 +7,7 @@ import { Shift } from '../src/game/shift.ts'
 export function replica(game: Shift) {
   const out = new Projection(),
     incoming = new Projection()
-  const copy = new Shift(42)
+  const copy = new Shift(42, game.s.mapSeed)
   copy.coordinator = false
   let commits = 0
   let doc = A.from(createDoc(game, 'a'))
@@ -25,7 +25,7 @@ export function replica(game: Shift) {
     return copy.s
   }
   function join() {
-    const guest = new Shift(42)
+    const guest = new Shift(42, game.s.mapSeed)
     new Projection().read(guest, A.load<GameDoc>(A.save(doc)), game.s.now, true)
     return guest.s
   }

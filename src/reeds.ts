@@ -121,7 +121,7 @@ export function reedMaterial(
     if (!depth) base.onBeforeCompile(shader, renderer)
     shader.uniforms.reedField = { value: field.map }
     shader.uniforms.breeze = breeze
-    shader.uniforms.crossWind = { value: valley ? 0.96 * valley.snow.wind : 0.21 }
+    shader.uniforms.crossWind = { value: 0.96 * valley.snow.wind }
     shader.uniforms.reedOrigin = { value: new T.Vector2(pond.x, pond.z) }
     shader.vertexShader =
       `uniform sampler2D reedField;

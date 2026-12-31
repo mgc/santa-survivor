@@ -1,16 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
 import { launch, trace, bowHeight, trackCrow } from '../src/game/bow.ts'
 import { coalFlight, spawnEnemy } from '../src/game/combat.ts'
-import {
-  advanceArrows,
-  advanceSnowballs,
-  fire,
-  flightEnd,
-  throwPoint,
-} from '../src/game/damage.ts'
+import { advanceArrows, advanceSnowballs, fire, flightEnd, throwPoint } from '../src/game/damage.ts'
 import { bedding, muzzleLength, newCannon, newSaw, sawSlots } from '../src/game/cannon-body.ts'
 import { advanceCannonball, ballRadius, fireCannon } from '../src/game/cannon-fire.ts'
 import { spawnPresent } from '../src/game/big-present.ts'
@@ -21,6 +15,9 @@ import { snowDepth, support } from '../src/game/snowpack.ts'
 import { bridge, creek, deck, elevation, pond } from '../src/game/terrain.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
 import { snowHeight } from '../src/snow.ts'
+
+// An open slope where the test shots cross a drift.
+trialMap(3)
 
 // Only the shared glow needs a canvas. The tests inspect placement transforms
 // and the generated warning surfaces directly, without a WebGL context.

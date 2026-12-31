@@ -510,11 +510,24 @@ try {
     const [red] = d.crew
     const page = red.page
     const meter = page.getByRole('progressbar', { name: /Opening the workshop/ })
+    const panel = () =>
+      page.locator('#lobby .panel').evaluate((lobby) =>
+        [lobby, ...lobby.children].map((part) => {
+          const { x, y, width, height } = part.getBoundingClientRect()
+          return [part.id, x, y, width, height]
+        }),
+      )
     await page.waitForFunction(() => document.querySelector('progress')?.value >= 40)
     const half = await meter.evaluate((bar) => bar.position)
     assert(half >= 0.4 && half < 0.6)
     await fit(red, ['#loading', '#load-progress'])
     await page.locator('#lobby[aria-busy=true]').waitFor()
+    const before = await panel()
+    assert.equal(await page.locator('#status').textContent(), 'Waiting for an elf')
+    assert.equal(await page.locator('#ready').textContent(), 'Connecting…')
+    assert(await page.locator('#ready').isDisabled())
+    assert(await page.locator('#decision').isHidden())
+    assert(await page.locator('#edit-elf').isVisible())
     const letter = page.locator('#santa-letter')
     assert(await letter.isHidden())
     paper.resolve()
@@ -523,7 +536,12 @@ try {
       () => getComputedStyle(document.querySelector('#santa-letter')).opacity === '1',
     )
     assert(await page.locator('#yard').isHidden())
-    assert(await page.locator('#roster').isHidden())
+    assert(await page.locator('#roster').isVisible())
+    await page.click('#edit-elf')
+    await page.fill('#elf-name', 'Holly')
+    await page.click('#elf-save')
+    await page.locator('#roster strong').filter({ hasText: 'Holly' }).waitFor()
+    assert.deepEqual(await panel(), before)
     await page.keyboard.press('h')
     await page.waitForSelector('#modal:visible')
     await meter.waitFor({ state: 'hidden' })
@@ -531,7 +549,7 @@ try {
     await meter.waitFor()
     const size = page.viewportSize()
     await page.setViewportSize({ width: 320, height: 640 })
-    await fit(red, ['#loading', '#load-progress', '#lobby .wordmark', '#controls', '#ready'])
+    await fit(red, ['#loading', '#load-progress', '#lobby .wordmark', '#controls', '#roster', '#ready'])
     await shot(red, 'loading-narrow')
     await page.setViewportSize(size)
     await page.click('[data-difficulty=hard]')
@@ -539,6 +557,7 @@ try {
     await page.waitForSelector('[data-days="12"][aria-pressed=true]')
     await page.click('[data-days="5"]')
     await page.waitForSelector('[data-days="5"][aria-pressed=true]')
+    const chosen = await panel()
     await shot(red, 'loading-models')
     models.resolve()
     await page.locator('#yard').waitFor({ timeout: 20000 })
@@ -548,10 +567,9 @@ try {
     assert(await page.locator('#lobby[aria-busy=true]').isVisible())
     assert(await page.locator('#invite').isHidden())
     assert.equal(red.frames, 0)
-    await page.click('#ready')
-    await page.click('#solo-continue')
-    await page.getByRole('button', { name: 'Cancel start' }).click()
-    await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
+    assert.deepEqual(await panel(), chosen)
+    assert(await page.locator('#ready').isDisabled())
+    assert(await page.locator('#decision').isHidden())
     // Hold the worker until the initial canvas fade has finished.
     await page.waitForTimeout(650)
     assert.equal(await costume(await shot(red, 'connecting')), null)
@@ -565,10 +583,14 @@ try {
     await opening
     await until(() => red.s?.difficulty === 'hard' && red.s.days === 5)
     assert.equal(red.s.phase, 'waiting')
+    assert.equal(red.p.name, 'Holly')
+    await page.getByRole('button', { name: 'Start', exact: true }).waitFor()
+    await page.waitForSelector('#decision:visible')
+    assert.deepEqual(await panel(), chosen)
     assert.equal(await page.locator('progress').evaluate((bar) => bar.position), 1)
     assert(await meter.isHidden())
     console.log(
-      '✓ The lobby is interactive before the worker loads. Difficulty survives and a cancelled start stays cancelled.',
+      '✓ The lobby holds its position until Start. Early settings and elf edits carry over.',
     )
     await listen(red)
     // The guest arrives without the host's programmatic progress queries.

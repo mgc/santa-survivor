@@ -4,6 +4,8 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { shotTargets } from '../src/game/damage.ts'
 import { bearing, diff, dist } from '../src/game/geometry.ts'
 import { pelletCount, pellets, shotgun } from '../src/game/shotgun.ts'
+import { snowCover, snowDepth } from '../src/game/snowpack.ts'
+import { elevation } from '../src/game/terrain.ts'
 import { Trial } from './simulation.ts'
 
 function range() {
@@ -35,7 +37,12 @@ test('a missed shot still spreads out from one muzzle, with the same pattern on 
   assert(paths.some(({ to }) => to.x < -2))
   assert(paths.some(({ to }) => to.x > 2))
   assert(paths.some(({ to }) => to.y > 2))
-  assert(paths.some(({ to, stopped }) => stopped && to.y === 0))
+  assert(
+    paths.some(
+      ({ to, stopped }) =>
+        stopped && to.y === elevation(to.x, to.z) + snowDepth(to.x, to.z, snowCover(t.s)),
+    ),
+  )
 })
 
 test('one shell hits each wolf once and keeps the original contacts through knockback', () => {

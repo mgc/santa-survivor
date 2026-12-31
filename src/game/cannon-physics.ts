@@ -6,8 +6,8 @@ import type { Control } from './player.ts'
 import { tune } from './rules.ts'
 import type { World } from './world.ts'
 
-// The east trail to camp is about 99 m. A pair needs three minutes
-// on foot or two with both walking upgrades. Extra hands save daylight.
+// Allow about three minutes per 100 m for two carriers, two minutes
+// with both walking upgrades. Extra hands save daylight.
 export const sawSpeed = 3.8
 const pace = [0, 0.2, 0.55, 2.2, 2.9, 3.6, 4.3]
 const thrust = 600 // newtons at full stick

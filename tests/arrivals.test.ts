@@ -44,7 +44,8 @@ test('Every viewer sees the same footprints, right through the turn into play', 
       }
       assert.deepEqual(camera.matrixWorld, common.camera.matrixWorld)
       const goal = lens(me)
-      goal.update(me, 0, crew, undefined, playing)
+      // Let the chase camera settle above the valley's starting snow.
+      goal.update(me, 3, crew, undefined, playing)
       view.reset(me, true)
       view.update(me, 0, crew, undefined, playing)
       assert(camera.position.distanceTo(common.camera.position) < 1e-8)
@@ -115,6 +116,7 @@ test('Ready mid-join keeps the last frame and ignores any lobby look input', () 
   assert(view.camera.position.distanceTo(start.position) < 1e-8)
   assert(view.camera.quaternion.angleTo(start.quaternion) < 1e-6)
   const direct = lens(me)
+  direct.update(me, 3, crew, undefined, s)
   for (let i = 0; i < 90; i++) {
     me.z -= 0.08
     view.update(me, 1 / 60, crew, undefined, s)

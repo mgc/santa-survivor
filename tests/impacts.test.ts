@@ -10,7 +10,10 @@ import { tune } from '../src/game/rules.ts'
 import { timber } from '../src/game/terrain.ts'
 import type { Sled } from '../src/game/world.ts'
 import { replica } from './replica.ts'
-import { Trial } from './simulation.ts'
+import { Trial, trialMap } from './simulation.ts'
+
+// A straight downhill run with room for a teammate before the first tree.
+trialMap(0)
 
 const rides = ['skis', 'horse', 'ride', 'push'] as const
 type Ride = (typeof rides)[number]

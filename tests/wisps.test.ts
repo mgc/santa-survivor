@@ -5,7 +5,7 @@ import { destination } from '../src/client/guide.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
 import { stepLength, tune } from '../src/game/rules.ts'
-import { pond } from '../src/game/terrain.ts'
+import { limits, pond } from '../src/game/terrain.ts'
 import { wispAt, wispSites } from '../src/game/wisps.ts'
 import { marshfire, marshLights } from '../src/marshfire.ts'
 import { iceSeeds } from './ice-seeds.ts'
@@ -110,6 +110,6 @@ test('the blue lights track their wisps and stop illuminating the ice on pickup'
   const remaining = draw()
   assert.equal(remaining.length, 1)
   assert(dist(remaining[0], wispAt(s, second)) < 1e-6)
-  t.by('a', { x: 0, z: 0 })
+  t.by('a', { x: limits.right - 2, z: limits.south - 2 })
   assert.equal(draw().length, 0)
 })

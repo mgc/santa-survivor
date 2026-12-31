@@ -17,7 +17,9 @@ import { Trial } from './simulation.ts'
 const coneTargets = hangingTargets.filter((q) => q.patch.item === 'cone')
 const holly = coneTargets.find((b) => b.id === 'cone2')!
 function aim(t: Trial, weapon: 'bow' | 'shotgun', branch = holly) {
-  const p = t.by('a', branch, branch.patch.iceMount ? 5 : -5, 0)
+  // Shoot across the opening beside the generated trunk or ledge.
+  const south = branch === holly || branch.id === 'ice3' || branch.id === 'ice5'
+  const p = t.by('a', branch, south ? 0 : 5, south ? 5 : 0)
   assert(free(p, tune.radius, t.s))
   p.hand = { id: ++t.s.serial, kind: weapon }
   p.angle = Math.atan2(
@@ -82,18 +84,18 @@ for (const weapon of ['bow', 'shotgun'] as const) {
     const t = new Trial()
     const { s } = t
     const p = aim(t, weapon)
-    p.yaw += Math.PI
+    p.yaw += Math.PI / 2
     assert.deepEqual(shotTargets(s, p, weapon), [])
     p.yaw = bearing(p, holly)
     s.defenses.push({
       kind: 'barricade',
       id: ++s.serial,
-      x: p.x + 0.8,
-      z: p.z,
+      x: p.x,
+      z: p.z - 0.8,
       hp: 180,
       hitAt: 0,
       fireAt: 0,
-      yaw: Math.PI / 2,
+      yaw: 0,
     })
     assert(!shotTargets(s, p, weapon).includes(holly))
     s.defenses.length = 0
@@ -101,7 +103,7 @@ for (const weapon of ['bow', 'shotgun'] as const) {
       p.angle = 0
       t.shoot()
     } else {
-      p.x -= 6
+      p.z += 6
       t.ok('a', 'click')
     }
     assert.equal(s.dropped.length, 0)

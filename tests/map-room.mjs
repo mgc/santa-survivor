@@ -1,75 +1,139 @@
-// Two real browser workers share a private relay and keep their seats through
-// map changes. A deliberately stale invite exercises the saved-room path.
+// Two real browser workers, a private relay and deliberately stale links.
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, dist, driver, key, ready, until } from './driver.mjs'
+import { agree, assert, dist, driver, key, ready, shot, until } from './driver.mjs'
 import { cannonOrigin, selectValley } from '../src/game/yard.ts'
+import { isMapSeed } from '../src/game/map-seed.ts'
 
 const game = await browserGame()
-const d = await driver(game)
+const lookup = Promise.withResolvers()
+const d = await driver(game, {
+  async prepareContext(ctx, i) {
+    if (!i) return
+    await ctx.route('**/assets/worker-*.js', async (route) => {
+      await lookup.promise
+      await route.continue()
+    })
+    await ctx.addInitScript(() => {
+      if (sessionStorage.getItem('testedJoin')) return
+      const send = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (message.type !== 'prepared') return send.call(this, message, ...args)
+        window.admit = () => send.call(this, message, ...args)
+        sessionStorage.setItem('testedJoin', 'yes')
+      }
+      // The yard may be revealed once and must never be replaced on join.
+      window.visibility = []
+      addEventListener('DOMContentLoaded', () => {
+        const canvas = document.getElementById('yard')
+        new MutationObserver((records) => {
+          for (const { oldValue } of records) window.visibility.push(oldValue === null)
+        }).observe(canvas, { attributeFilter: ['hidden'], attributeOldValue: true })
+      })
+    })
+  },
+})
 const crew = d.crew
 
 async function lobby(seed) {
+  assert(isMapSeed(seed))
   await agree(crew, (a) => a.s?.phase === 'waiting' && a.s.mapSeed === seed)
-  await Promise.all(
-    crew.map(async ({ page }) => {
-      await page.waitForFunction(
-        (seed) =>
-          document.querySelector('#lobby:not([aria-busy]):not([inert]) #random-map:enabled')
-            ?.ariaPressed === String(seed !== null) &&
-          document.getElementById('reroll-map').hidden === (seed === null) &&
-          document.getElementById('classic-map').hidden === (seed !== null) &&
-          !document.getElementById('yard').hidden,
-        seed ?? null,
-        { timeout: 30000 },
-      )
-      assert.equal(
-        new URL(page.url()).searchParams.get('seed'),
-        seed === undefined ? null : String(seed),
-      )
-    }),
-  )
+  for (const { page } of crew) {
+    await page.waitForSelector('#lobby:not([aria-busy]):not([inert]) #ready:enabled', {
+      timeout: 30000,
+    })
+    await page.locator('#whiteout').waitFor({ state: 'hidden' })
+    assert(await page.locator('#yard').isVisible())
+    assert.equal(await page.locator('#map-choice,#random-map,#classic-map,#reroll-map').count(), 0)
+    assert.equal(new URL(page.url()).search, '')
+  }
 }
 
 try {
-  const red = await d.open(game.url + '?new&seed=0', 0)
-  await lobby(0)
-  const reroll = red.page.locator('#campaign > #campaign-duration + #map-choice #reroll-map')
-  assert.equal((await reroll.textContent()).trim(), 'Reroll')
-  const duration = await red.page.locator('#campaign-duration').boundingBox()
-  const maps = await red.page.locator('#campaign #map-choice').boundingBox()
-  assert(maps.y >= duration.y + duration.height)
+  const red = await d.open(game.url + '?new&seed=invalid&random', 0)
+  const seed = red.s.mapSeed
+  await lobby(seed)
   const invite = await d.invite(red)
-  const blue = await d.open(invite.replace('seed=0', 'seed=123'), 1)
-  await lobby(0)
-  const seats = crew.map((a) => [a.id, a.p.i])
   const room = new URL(invite).hash
+  assert(room && invite === game.url + room)
+  const join = d.open(game.url + '?seed=' + ((seed + 1) >>> 0) + room, 1)
+  await until(() => crew.length === 2)
+  const guest = crew[1]
+  const { page } = guest
+  await page.waitForSelector('#lobby[aria-busy] #ready')
+  const panel = page.locator('#lobby .panel')
+  const initial = await panel.boundingBox()
+  assert.equal(page.url(), invite)
+  assert(await page.locator('#whiteout').isVisible())
+  assert(await page.locator('#yard').isHidden())
+  assert(await page.locator('#load-progress').isVisible())
+  const flakes = () =>
+    page.locator('#whiteout').evaluate((el) => el.getAnimations({ subtree: true }).length)
+  assert.equal(await flakes(), 2)
+  await shot(guest, 'lookup')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await flakes(), 2)
+  lookup.resolve()
+  await page.waitForFunction(() => !!window.admit, undefined, { timeout: 25000 })
+  await page.waitForSelector('#yard:visible')
+  assert(await page.locator('#load-progress').isHidden())
+  assert(await page.locator('#whiteout').isVisible())
+  assert.equal(Object.keys(red.s.players).length, 1)
+  await page.waitForFunction(() => !document.getElementById('yard').getAnimations().length)
+  assert.deepEqual(await panel.boundingBox(), initial)
+  assert.equal(await page.locator('#ready').textContent(), 'Connecting…')
+  await shot(guest, 'waiting')
+  // The worker already has the join request. A save here still has to
+  // reach the other player, even without another page visit.
+  await page.click('#edit-elf')
+  await page.fill('#elf-name', 'Frost')
+  await page.click('#elf-save')
+  await page.locator('#roster strong').filter({ hasText: 'Frost' }).waitFor()
+  assert.deepEqual(await panel.boundingBox(), initial)
+  // Hold the gust halfway through a real admission for a frame check.
+  await page.evaluate(() => {
+    const veil = document.getElementById('whiteout')
+    const watch = new MutationObserver(() => {
+      if (!veil.hidden) return
+      watch.disconnect()
+      for (const effect of veil.getAnimations()) {
+        if (!(effect instanceof CSSTransition)) continue
+        effect.pause()
+        effect.currentTime = effect.effect.getTiming().duration / 2
+      }
+    })
+    watch.observe(veil, { attributeFilter: ['hidden'] })
+    window.admit()
+  })
+  const blue = await join
+  await page.waitForSelector('#whiteout[hidden]', { state: 'attached' })
+  const gust = await page.locator('#whiteout').evaluate((el) => ({
+    left: el.getBoundingClientRect().left,
+    opacity: Number(getComputedStyle(el).opacity),
+  }))
+  assert(gust.left < 0 && gust.opacity > 0 && gust.opacity < 1)
+  await shot(blue, 'gust')
+  await page.locator('#whiteout').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
+  await lobby(seed)
+  await agree(crew, (a) => a.s.players[blue.id]?.profile?.name === 'Frost')
+  assert.deepEqual(await page.evaluate(() => window.visibility), [false])
+  assert.equal(await flakes(), 0)
+  await shot(blue, 'connected')
+  console.log('✓ One continuous yard on join. Fog clears only after preparation and connection.')
+
+  const seats = crew.map((a) => [a.id, a.p.i])
   await red.page.click('[data-difficulty="hard"]')
   await red.page.click('[data-days="12"]')
-  await red.page.click('#ready')
-  await agree(crew, (a) => a.s.players[red.id].ready && a.s.days === 12)
-  await blue.page.click('#reroll-map')
-  await until(() => red.s.mapSeed !== 0, 10000)
-  const seed = red.s.mapSeed
-  assert.notEqual(seed, undefined)
-  await lobby(seed)
-  for (const a of crew) {
-    assert.equal(a.s.days, 12)
-    assert.equal(a.s.difficulty, 'hard')
-    assert(!a.p.ready)
-  }
+  await agree(crew, (a) => a.s.days === 12 && a.s.difficulty === 'hard')
   await ready(crew)
   selectValley(seed)
-  // Chromium and Node may differ by one floating-point bit in atan2.
+  // Chromium and Node can differ by one floating-point bit in atan2.
   assert(dist(red.s.cannon.parked, cannonOrigin) < 1e-9)
   assert(Math.abs(red.s.cannon.parked.yaw - cannonOrigin.yaw) < 1e-9)
-  for (const a of crew) {
-    assert.equal(a.s.mapSeed, seed)
-    assert.deepEqual(a.s.cannon.parked, red.s.cannon.parked)
-  }
-  console.log('✓ A guest reroll changes both yards, clears votes and starts with matching gear.')
+  assert.deepEqual(blue.s.cannon.parked, red.s.cannon.parked)
   const before = blue.frames
-  await blue.page.reload()
-  await blue.page.waitForSelector('#play:visible', { timeout: 30000 })
+  await page.reload()
+  await page.waitForSelector('#play:visible', { timeout: 30000 })
+  await page.locator('#whiteout').waitFor({ state: 'hidden' })
   assert(blue.frames > before)
   assert.equal(blue.s.mapSeed, seed)
   assert.deepEqual(
@@ -77,35 +141,30 @@ try {
     seats,
   )
   await key(blue, 'h')
-  await blue.page.click('[data-restart]')
-  await blue.page.click('#restart-yes')
+  await page.click('[data-restart]')
+  await page.click('#restart-yes')
   await until(() => red.s.mapSeed !== seed, 10000)
-  assert.notEqual(red.s.mapSeed, undefined)
   await lobby(red.s.mapSeed)
-  await red.page.click('#random-map')
-  await lobby(undefined)
-  await ready(crew)
-  selectValley()
-  for (const a of crew) {
-    assert.deepEqual(a.s.cannon.parked, cannonOrigin)
-    assert.equal(new URL(a.page.url()).hash, room)
-  }
   assert.deepEqual(
     crew.map((a) => [a.id, a.p.i]),
     seats,
   )
-  await red.page.goto(game.url + '?random')
-  await red.page.waitForSelector('#lobby:not([aria-busy]) #reroll-map:visible', { timeout: 30000 })
-  const random = new URL(red.page.url())
-  assert.notEqual(random.hash, room)
-  assert.notEqual(red.s.mapSeed, undefined)
-  assert.equal(random.searchParams.get('seed'), String(red.s.mapSeed))
-  assert(!random.searchParams.has('random'))
+  for (const a of crew) assert.equal(a.page.url(), invite)
+  console.log('✓ Same map and seats on reload. Restart changes the valley under the same invite.')
+
+  await red.page.goto(game.url + '?explore')
+  const field = red.page.getByLabel('Map seed')
+  await field.fill('0')
+  await field.press('Enter')
+  await red.page.click('.play-map')
+  await red.page.waitForSelector('#lobby:not([aria-busy]) #ready:visible', { timeout: 30000 })
+  assert.equal(red.s.mapSeed, 0)
+  assert.notEqual(new URL(red.page.url()).hash, room)
+  assert.equal(new URL(red.page.url()).search, '')
   assert.deepEqual(d.errors, [])
-  console.log(
-    '✓ Rejoin restores the layout. Restart rerolls it. Classic restores the original yard.',
-  )
+  console.log('✓ The atlas can still host a chosen valley without putting its seed in the link.')
 } finally {
+  lookup.resolve()
   await d.browser.close()
   await game.close()
 }

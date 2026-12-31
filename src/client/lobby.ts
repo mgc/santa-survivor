@@ -2,9 +2,10 @@ import { defaultDays, isCampaignDays, type CampaignDays } from '../game/campaign
 import type { RoomCheck } from '../coop/reopen.ts'
 import { isDifficulty, type Difficulty } from '../game/difficulty.ts'
 import { stockYard } from '../game/planner.ts'
+import { savedElf } from './wardrobe.ts'
+import type { Profile } from '../game/profile.ts'
 import { newElf } from '../game/player.ts'
 import { newWorld } from '../game/world.ts'
-import { valley } from '../game/terrain.ts'
 
 // A local portrait, never a seat or a worker snapshot. A negative round
 // ensures the first real world always initializes prediction and input.
@@ -14,37 +15,42 @@ export class LobbyPreview {
   check?: RoomCheck
   choice?: Difficulty
   days?: CampaignDays
-  solo = false
+  edited?: Profile
 
   constructor() {
-    this.world.mapSeed = valley?.seed
+    const profile = savedElf()
+    if (profile) Object.assign(this.player, { profile, name: profile.name })
     this.world.now = Date.now()
     this.world.players[this.player.id] = this.player
     stockYard(this.world, 2)
   }
 
-  get canStart() {
+  edit(profile: Profile) {
+    this.edited = profile
+    Object.assign(this.player, { profile, name: profile.name })
+  }
+
+  get canChoose() {
     return !this.check || this.check.mode === 'lobby'
   }
 
   update(check: RoomCheck) {
     this.check = check
-    if (!this.canStart) {
+    if (!this.canChoose) {
       this.choice = undefined
       this.days = undefined
-      this.solo = false
     }
     this.world.difficulty = this.choice ?? check.difficulty
     this.world.days = this.days ?? check.days
   }
 
   choose(choice?: string) {
-    if (!this.canStart || !isDifficulty(choice)) return
+    if (!this.canChoose || !isDifficulty(choice)) return
     this.world.difficulty = this.choice = choice
     this.chooseDays(defaultDays(choice))
   }
 
   chooseDays(days?: number) {
-    if (this.canStart && isCampaignDays(days)) this.world.days = this.days = days
+    if (this.canChoose && isCampaignDays(days)) this.world.days = this.days = days
   }
 }

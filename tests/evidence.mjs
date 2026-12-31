@@ -184,7 +184,7 @@ test('reference screenshots decode at playable resolutions', async () => {
 })
 
 // The earlier gallery and the winter study each have their own archived
-// production and diagnostic builds. Only the latter uses today's public art.
+// production and diagnostic builds. Verify both before accounting for later changes.
 function releaseAssets(study) {
   const read = (name) => readFileSync(join(root, study, name), 'utf8')
   const release = JSON.parse(read('release.json'))
@@ -205,18 +205,34 @@ function releaseAssets(study) {
   return assets
 }
 
-test('the graphics archives match both releases and the winter assets match the public files', () => {
+test('graphics archives match their releases and current assets include the documented updates', () => {
   const historical = releaseAssets('graphics')
   const winter = releaseAssets('winter')
   assert.equal(historical.size, 91)
   assert.equal(winter.size, 92)
   assert.deepEqual(new Set(winter.keys()), new Set([...historical.keys(), 'public/bark.webp']))
+  // Both archives predate the switch to a per-valley horizon grid.
+  assert(winter.delete('public/horizon.webp'))
+  // The flowing mane (1bf5b6f) and ski sounds (854ad94) shipped after
+  // the study. Keep checking their hashes without rewriting the archives.
+  winter.set(
+    'public/models/horse.glb',
+    '79748b489aff808e7dd562c7000683ad833bb3e9e3722f9c38f1dcb386d45d03',
+  )
+  winter.set(
+    'public/sound/ski-glide.wav',
+    'f894c644d693ae97044787a42a4323705fe2877b378ab46f4f29d59a103f8ece',
+  )
+  winter.set(
+    'public/sound/ski-pole.wav',
+    '711bbc9ccdeeaeb85591e47117f8b08a165fd7d3dd35ee2e1e1d2e1211f39e76',
+  )
   for (const [name, hash] of winter)
     assert.equal(createHash('sha256').update(readFileSync(name)).digest('hex'), hash, name)
   const assets = globSync([
     'public/models/*.glb',
     'public/sound/*',
-    ...['paint', 'horizon', 'workshop', 'relief', 'ripples', 'needles', 'banks', 'bark'].map(
+    ...['paint', 'workshop', 'relief', 'ripples', 'needles', 'banks', 'bark'].map(
       (name) => 'public/' + name + '.webp',
     ),
   ])

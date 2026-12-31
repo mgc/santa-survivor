@@ -7,24 +7,13 @@ import { chest, patches, routes } from '../src/game/yard.ts'
 import { target } from '../src/game/interaction.ts'
 import type { Sled } from '../src/game/world.ts'
 
-const trail = [
-  { x: -6.5, z: -6.2 },
-  ...routes.lane.slice(0, -1).reverse(),
-  ...[...routes.timber].reverse().slice(1, -2),
-]
-const log = patches.find((q) => q.id === 'wood3')!
-// Park the runners east of the handles so the passenger is clear of
-// the falling tree. On foot the logger walks straight to the handles.
-const turning = { x: 12, z: -67.5 }
-const parking = { x: 13, z: -68 }
-
 type Run = Generator<void, void, void>
 function* follow(e: Expedition, route: Vec[], riding?: Sled): Run {
   const p = e.t.a
   const driver = e.s.sleds.find((v) => v.id === p.sled) ?? p
   for (const q of route) {
     let n = 0
-    while (dist(driver, q) > (riding ? 1.28 : 0.49)) {
+    while (dist(driver, q) > (riding ? (q === route.at(-1) ? 1.28 : 3.6) : 0.49)) {
       const d = dist(driver, q)
       if (++n > 430) throw Error('Stuck at ' + JSON.stringify({ p, q, riding }))
       e.input('a', (q.x - driver.x) / d, (q.z - driver.z) / d, bearing(driver, q))
@@ -41,6 +30,14 @@ export function haulTrial(withSled: boolean) {
   const e = new Expedition(2, 47, 'balanced'),
     { t } = e,
     { a, s } = t
+  const log = patches.find((q) => q.id === 'wood3')!
+  // Leave the passenger well outside the falling tree's reach.
+  const parking = routes.timber.find((p) => p.z > log.z && dist(p, log) > 16)!
+  const trail = [
+    { x: -6.5, z: -6.2 },
+    ...routes.lane.slice(0, -1).reverse(),
+    ...routes.timber.slice(routes.timber.indexOf(parking), -1).reverse(),
+  ]
   s.owned.push('sled')
   a.pack[0] = { kind: 'axe', id: ++s.serial }
   t.by('a', trail[0], 0, 0)
@@ -60,7 +57,7 @@ export function haulTrial(withSled: boolean) {
   const count = withSled ? 1 : 4
   for (let i = 0; i < count; i++) {
     const beginning = s.now
-    e.run(follow(e, withSled ? [...trail.slice(1), parking] : [...trail, turning]))
+    e.run(follow(e, trail))
     outbound.push(seconds(s.now - beginning))
     const v = s.sleds[0]
     if (v) t.ok('a', 'push')
@@ -71,6 +68,7 @@ export function haulTrial(withSled: boolean) {
       assert.equal(t.a.hand?.kind, 'bundle', JSON.stringify({ j, a, v, elapsed: s.now - a.chopAt }))
       if (v) {
         if (dist(a, v) > tune.reach.sled) e.run(e.go('a', v))
+        assert.equal(target({ ...a, yaw: bearing(a, v) }, s)?.kind, 'sled')
         t.ok('a', 'e', {}, bearing(a, v))
         assert.equal(cargoSize(v), (j + 1) * 4)
       }

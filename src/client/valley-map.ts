@@ -1,20 +1,7 @@
 import { wispAt, wispSites } from '../game/wisps.ts'
 import { indoors, porchDoor } from '../game/interior.ts'
 import { keyName } from './keys.ts'
-import {
-  arch,
-  berry,
-  wood,
-  crane,
-  forest,
-  routes,
-  west,
-  east,
-  patches,
-  flags,
-  onYard,
-  redwoods,
-} from '../game/yard.ts'
+import { arch, berry, wood, crane, patches, flags, onYard, redwoods } from '../game/yard.ts'
 import { bridge, pond, valley } from '../game/terrain.ts'
 import type { Valley } from '../game/valley.ts'
 import { dist, type Vec } from '../game/geometry.ts'
@@ -32,7 +19,6 @@ const width = 160,
   height = 133
 const at = (x: number, y: number) =>
   'left:' + (x / width) * 100 + '%;top:' + (y / height) * 100 + '%'
-const point = (o: Vec) => xy(o).join(' ')
 const pin = (k: keyof typeof places, x: number, y: number, size = '') =>
   '<button class="map-pin" data-pin="' +
   k +
@@ -44,116 +30,6 @@ const pin = (k: keyof typeof places, x: number, y: number, size = '') =>
   places[k]!.label +
   '</button>'
 
-// Same landmarks and trail bends as the walkable valley. The small cut on
-// each side of the wall is the actual gate. Up is the Timber Run ridge.
-function woodcut() {
-  const track = Object.values(routes)
-    .map((path) => 'M' + path.map(point).join('L'))
-    .join('')
-  const firs = forest
-    .filter((_, i) => i % 2 === 0)
-    .map((t) => {
-      const [x, y] = xy(t),
-        size = +(t.size * 0.68).toFixed(1)
-      return (
-        '<use href="#tiny-fir" transform="translate(' +
-        x.toFixed(1) +
-        ' ' +
-        y.toFixed(1) +
-        ') scale(' +
-        size +
-        ')"/>'
-      )
-    })
-    .join('')
-  const [westX, westY] = xy(west),
-    [eastX, eastY] = xy(east)
-  const ice = icePatches
-    .map((p) => {
-      const [x, y] = xy(p)
-      return `<g transform="matrix(${p.cos} ${p.sin} ${-p.sin} ${p.cos} ${x} ${y})">
-      <ellipse rx="${p.rx}" ry="${p.rz}" fill="#398ab9" stroke="#e7fcff" stroke-width=".55"/>
-      <path d="M-3 1L-1 -1M-.5 1L1 -.5" fill="none" stroke="#b9f2ff" stroke-width=".6"/>
-    </g>`
-    })
-    .join('')
-  const pins = [
-    ['split', 34, 15],
-    ['timber', 97, 10],
-    ['redwoods', 131, 23],
-    ['fen', 131, 39],
-    ['holly', 30, 93],
-    ['kitchen', 53, 116],
-    ['chest', 119, 116],
-  ] as const
-  const anchors = pins
-    .map(([id, x, y]) => {
-      const [u, v] = xy(places[id])
-      return (
-        '<path d="M' +
-        x +
-        ' ' +
-        y +
-        'L' +
-        u +
-        ' ' +
-        v +
-        '" stroke="#443623" stroke-width=".7"/><circle cx="' +
-        u +
-        '" cy="' +
-        v +
-        '" r="1.7" stroke="#4f3521" stroke-width=".65" fill="#ffe59c"/>'
-      )
-    })
-    .join('')
-  return (
-    '<svg aria-hidden="true" viewBox="0 0 ' +
-    width +
-    ' ' +
-    height +
-    '" class="map-art">' +
-    '<defs><radialGradient id="paper"><stop stop-color="#abd1d9"/><stop offset=".7" stop-color="#789aae"/><stop offset="1" stop-color="#344e62"/></radialGradient>' +
-    '<g id="tiny-fir"><path d="M-2 2L0 -4L2 2Z" fill="#234257"/><path d="M-1.7 0L0 -5L1 0L0 -1Z" fill="#f1eedf"/></g></defs>' +
-    '<rect width="' +
-    width +
-    '" height="' +
-    height +
-    '" fill="url(#paper)"/>' +
-    '<path d="M0 14L12 2L18 7L26 0L41 12L55 5L63 10L73 2L90 19L0 49Z" fill="#587794"/>' +
-    '<path d="M9 6L12 2L18 7L26 0L41 12L26 6L23 8L24 4L17 10L11 5Z" fill="#e6e2d9"/>' +
-    '<path d="M33 7Q51 46 37 70Q46 103 34 125L28 134" fill="none" stroke="#4c8faf" stroke-width="2.5"/>' +
-    '<ellipse cx="135" cy="53" rx="7" ry="6" fill="#206d80" stroke="#d4f5fa"/>' +
-    '<path d="' +
-    track +
-    '" fill="none" stroke="#314b62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="' +
-    track +
-    '" fill="none" stroke="#fff3d2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M57 87H69M76 87H103V98M103 105V127H57V105M57 98V87" fill="none" stroke="#68442c" stroke-width="1.26"/>' +
-    '<path d="M61 98V91H70V98ZM77 98V91H96V98Z" fill="#674536" stroke="#ffe3b9" stroke-width=".78"/>' +
-    ice +
-    firs +
-    [
-      [westX, westY],
-      [eastX, eastY],
-      [73.5, 73],
-      [38, 26],
-      [93, 32],
-    ]
-      .map(
-        ([x, y]) =>
-          '<path d="M' +
-          x +
-          ' ' +
-          y +
-          'v-7l5 1.8l-5 1.5" fill="#e73820" stroke="#832b1f" stroke-width=".6"/>',
-      )
-      .join('') +
-    anchors +
-    '<path d="M148 18L151 7L154 18L151 15Z" fill="#fff0c4" stroke="#142831" stroke-width=".7"/><text x="151" y="6" fill="#fff0c4" text-anchor="middle" font-size="5">N</text></svg>' +
-    pins.map(([id, x, y]) => pin(id, x, y)).join('')
-  )
-}
 type Box = { x: number; y: number; w: number; h: number }
 const boughs = new Map<string, Box>()
 const dimensions = ({ w, h }: Box) =>
@@ -195,7 +71,7 @@ function drawValley(v: Valley) {
   ]
   const box = (p: Vec, w: number, h: number): Box => {
     const [x, y] = xy(p)
-    return { x, y, w, h: h * mapScaleY() }
+    return { x, y, w, h: h * mapScaleY }
   }
   const pins: Box[] = []
   if (places.meadow) labels.push(['meadow', 22])
@@ -346,7 +222,7 @@ onYard(() => {
 // A lobby preview can share the illustration and named places without a
 // running shift, its crew or the remaining pinecone stock.
 export function valleyIllustration() {
-  if (!backdrop) backdrop = valley ? drawValley(valley) : woodcut()
+  if (!backdrop) backdrop = drawValley(valley)
   return backdrop
 }
 
@@ -427,7 +303,7 @@ export function mapView(s: World, p: Elf, where?: Destination) {
       (s.phase === 'siege' ? 'Locate Santa' : 'Show next step') +
       '</button>'
   return (
-    (valley ? '<div class="map generated">' : '<div class="map">') +
+    '<div class="map">' +
     chart +
     cones +
     wisps +
@@ -465,11 +341,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
   const goal = place ? destination(place, s, p) : undefined
   const target = goal && indoors(goal) ? places.kitchen : goal
   marker.hidden = !target
-  let caption = place
-    ? 'No supplies left here.'
-    : valley
-      ? 'Choose a waypoint. Outpost signs lead home.'
-      : 'Choose a waypoint. Red flags lead home.'
+  let caption = place ? 'No supplies left here.' : 'Choose a waypoint. Outpost signs lead home.'
   if (target) {
     const [x, y] = xy(target)
     marker.style.cssText = at(x, y)

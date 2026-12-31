@@ -38,12 +38,14 @@ try {
   await tab.click('#invite')
   await tab.waitForFunction(async (link) => (await navigator.clipboard.readText()) === link, second)
   await tab.click('[data-difficulty=hard]')
-  await tab.click('#ready')
-  await tab.click('#solo-continue')
-  await tab.getByRole('button', { name: 'Cancel start' }).waitFor()
+  assert(await tab.locator('#ready').isDisabled())
+  assert.equal(await tab.locator('#ready').textContent(), 'Connecting…')
   assert.equal(saved.doc().world.difficulty, 'easy')
   assert.equal(saved.doc().world.days, 5)
   assert.equal(saved.doc().world.round, round)
+  await admitted(tab)
+  await tab.click('#ready')
+  await tab.click('#solo-continue')
   await tab.locator('#play').waitFor()
   await until(() => saved.doc().world.phase === 'working')
   assert.equal(saved.doc().world.difficulty, 'hard')
@@ -52,9 +54,7 @@ try {
   assert.equal(saved.doc().world.dayCrew, 1)
   assert.equal(saved.doc().world.round, round + 2)
   assert.equal(tab.url(), second)
-  console.log(
-    'A new tab shares the saved invite and queues a solo start without writing before election.',
-  )
+  console.log('A new tab shares the saved invite and waits for the election before allowing Start.')
 
   await tab.goto(game.url + '?practice')
   await tab.locator('#invite').waitFor()
@@ -68,8 +68,7 @@ try {
 
   // The first room is still available via the original link.
   const host = await game.room.join('host', new URL(original).hash.slice(1))
-  // A delayed lookup may discover a crew after we already chose a
-  // difficulty and confirmed a solo start in the local lobby.
+  // A delayed lookup may discover a crew after a local difficulty choice.
   const worker = Promise.withResolvers()
   const early = await ctx.newPage()
   early.on('pageerror', (err) => d.errors.push(err.message))
@@ -80,9 +79,10 @@ try {
   await early.goto(original)
   await early.locator('#lobby[aria-busy=true]').waitFor()
   await early.click('[data-difficulty=hard]')
-  await early.click('#ready')
-  await early.click('#solo-continue')
-  await early.getByRole('button', { name: 'Cancel start' }).waitFor()
+  assert(await early.locator('#ready').isDisabled())
+  assert.equal(await early.locator('#ready').textContent(), 'Connecting…')
+  await early.keyboard.press('Enter')
+  assert(await early.locator('#solo').isHidden())
   assert.equal(await remembered(early), new URL(second).hash.slice(1))
   worker.resolve()
   await admitted(early)
@@ -93,7 +93,7 @@ try {
   assert.equal(Object.values(host.s.players).filter((p) => p.ready).length, 0)
   await early.close()
   await until(() => Object.values(host.s.players).filter((p) => p.connected).length === 1)
-  console.log('A live lobby supersedes tentative difficulty and solo choices.')
+  console.log('A live lobby supersedes tentative difficulty choices.')
   host.send('solo')
   await until(() => host.s.phase === 'working')
   const deadline = host.s.deadline
@@ -184,8 +184,8 @@ try {
   await until(() => d.crew.length === 3)
   const visitor = d.crew[2]
   await visitor.page.getByText('Game in progress').waitFor({ timeout: 20000 })
-  assert(await visitor.page.isHidden('#roster'))
-  assert(await visitor.page.isHidden('#difficulty-detail'))
+  assert(await visitor.page.isVisible('#roster'))
+  assert(await visitor.page.isVisible('#difficulty-detail'))
   assert(await visitor.page.isDisabled('#ready'))
   assert(await visitor.page.isDisabled('[data-difficulty=hard]'))
   assert(await visitor.page.isDisabled('[data-days="12"]'))

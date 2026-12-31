@@ -19,7 +19,6 @@ const files = async (root) => {
     'public/bark.webp',
     'public/workshop.webp',
     'public/banks.webp',
-    'public/horizon.webp',
   ]
   for (const dir of ['public/models', 'public/sound'])
     for (const name of await readdir(join(root, dir))) all.push(join(dir, name))

@@ -11,7 +11,7 @@ import { selectValley } from './yard.ts'
 import type { Rules } from './tuning.ts'
 
 export type Query = {
-  mapSeed?: number
+  mapSeed: number
   id: number
   scenario: Scenario
   rules: Rules

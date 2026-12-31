@@ -24,7 +24,7 @@ import {
   onDeck,
   bridge,
 } from './game/terrain.ts'
-import { creekBanks, obstacles, onYard } from './game/yard.ts'
+import { obstacles, onYard } from './game/yard.ts'
 import { coarseStep, dense, side, snowGrid, stride } from './snow-grid.ts'
 import { iceEdge } from './game/ice.ts'
 import { lampShader } from './lamp-light.ts'
@@ -56,7 +56,7 @@ onYard(() => {
 // this same surface when finding where a branch or stone rests.
 function drifts(x: number, z: number) {
   // Ease the packed lane into the courtyard at each open gate.
-  const rear = valley?.south ? z - valley.south.z + 5.3 : 0
+  const rear = valley.south ? z - valley.south.z + 5.3 : 0
   const outside = Math.max(Math.abs(x) - 20, -z - 9, rear)
   const apron = T.MathUtils.smoothstep(outside, 0, 5.8)
   const road = apron === 0 ? 0 : trailDistance(x, z)
@@ -65,10 +65,8 @@ function drifts(x: number, z: number) {
     driftGap = Infinity
   if (nearPond(x, z)) {
     shadeGap = Math.hypot(x - pond.x, z - pond.z) - pond.r
-  } else if (valley && Math.abs(x - bridge.x) < 12) {
+  } else if (Math.abs(x - bridge.x) < 12) {
     shadeGap = valley.river.bank(x, z)
-  } else if (Math.abs(x - bridge.x) < 7 && Math.abs(z - bridge.z) < 20) {
-    shadeGap = Math.min(gap({ x, z }, creekBanks[0]), gap({ x, z }, creekBanks[1]))
   }
   for (const { solid, raised } of banks.at(x, z)) {
     const dx = Math.abs(x - solid.x) - solid.w,
@@ -139,15 +137,14 @@ export function snow(
    uniform sampler2D prints;
    varying vec2 place;
    varying vec2 powderOffset;
-   uniform vec2 snowPattern;
+   uniform float snowPhase;
    float relief(vec4 p){
      return -.088*p.r+.039*p.g*(1.-p.r);
    }`
   surface.onBeforeCompile = (s) => {
     // A smooth offset in world space breaks up the small repeating
-    // flecks under side lighting. Leave footprints, ice and Classic on
-    // their original projections. No extra fragment texture samples.
-    s.uniforms.snowPattern = { value: new T.Vector2(valley ? 1 : 0, valley?.snow.phase ?? 0) }
+    // flecks under side lighting without shifting footprints or ice.
+    s.uniforms.snowPhase = { value: valley.snow.phase }
     s.uniforms.mapCenter = models.mapCenter
     s.uniforms.snowPack = { value: layer.map }
     s.uniforms.cover = layer.cover
@@ -169,9 +166,9 @@ export function snow(
       #include <begin_vertex>
       place=snowUV(position.xz);
       vec2 groundPos=position.xz;
-      powderOffset=snowPattern.x*(
-        .74*sin(groundPos*vec2(.32,.43)+groundPos.yx*vec2(.39,-.28)+snowPattern.y)
-        +.146*sin(groundPos*vec2(1.16,-1.07)+groundPos.yx*vec2(-.84,-1.21)-snowPattern.y)
+      powderOffset=(
+        .74*sin(groundPos*vec2(.32,.43)+groundPos.yx*vec2(.39,-.28)+snowPhase)
+        +.146*sin(groundPos*vec2(1.16,-1.07)+groundPos.yx*vec2(-.84,-1.21)-snowPhase)
       );
       vec4 print=texture2D(prints,place);
       transformed.y+=relief(print)+displace(place,print);
@@ -219,7 +216,7 @@ export function snow(
        float lip=texture2D(paint,vec2(p.x*.09-p.y*.062,p.y*.22+p.x*.145)+wash.gb*.056).r-.5;
        float compression=fresh.x*min(stamp.a,cover);
        float powder=fresh.x*max(0.,cover-stamp.a);
-       float grain=snowPattern.x;
+       float grain=1.;
        #ifdef YARD_ICE
          grain*=smoothstep(0.,.85,iceEdge);
        #endif
@@ -368,7 +365,7 @@ export function snow(
   const full = foothills()
   const hills = new T.Mesh(full.geometry, highland)
   let sparse: typeof full | undefined
-  // Rerolls retire the scene with High restored. Its optional Low mesh
+  // A new campaign retires the scene with High restored. Its optional Low mesh
   // is no longer attached when the scene disposes the active geometry.
   full.geometry.addEventListener('dispose', () => sparse?.geometry.dispose())
   let skyline = full
@@ -376,10 +373,7 @@ export function snow(
   hills.receiveShadow = true
   scene.add(hills)
   async function shape(progress: (fraction: number) => void) {
-    const horizon = valley ? valleyHorizon() : models.horizon
-    if (horizon.length !== stride * stride)
-      throw new Error('Horizon bake and snow grid do not match')
-    // Use the same float grid as the original 18-metre planes and horizon bake.
+    const horizon = valleyHorizon()
     const offset = Float32Array.from({ length: dense + 1 }, (_, i) => side * (i / dense - 0.5))
     for (const { row, tiles, position, color, margin } of grid.rows) {
       progress(row / grid.rows.length)
@@ -467,7 +461,7 @@ export function foothills(low = false) {
       const grain = 0.057 * Math.sin(x * 0.44 + z * 0.2) + 0.041 * Math.cos(1.31 * z + x)
       const snow = 1 - T.MathUtils.smoothstep(slope, 0.418 + cap * 0.317, 0.893 + cap * 0.388)
       // Wind packs a second layer along the high western shoulders.
-      const facing = valley ? dx + valley.snow.wind * dz : dx
+      const facing = dx + valley.snow.wind * dz
       const wind = T.MathUtils.smoothstep(facing - 0.194 * Math.abs(dz), -0.238, 0.851)
       const r = 0.298 + grain + snow * (0.441 + cap * 0.126) + cap * wind * (0.484 + 0.238 * snow)
       const bank = fade < 1 ? drifts(x, z) : null

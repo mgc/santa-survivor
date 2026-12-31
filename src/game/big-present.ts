@@ -152,7 +152,7 @@ function hidingPlace(s: World, v: Valley, roll: () => number, retry: boolean) {
 // order, weather or wildlife streams.
 export function hidePresent(s: World) {
   const v = valley
-  if (!v || s.mapSeed !== v.seed) return
+  if (s.mapSeed !== v.seed) return
   const roll = splitMix(v.seed ^ 0x46726f73)
   if (roll() >= 0.25) return
   const spot = hidingPlace(s, v, roll, false) ?? hidingPlace(s, v, roll, true)

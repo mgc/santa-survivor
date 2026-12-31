@@ -2,7 +2,7 @@
 
 ## Trip home
 
-On Classic, one wheel-less carronade sits uphill of the pond on the west side of the eastern trail, near the bend toward Timber Run. Keep its final position at the bell, through the night, and into the siege. On Random maps, look just off a trail. The cannon can start near any of several landmarks. A new campaign resets its position. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
+Look for a wheel-less carronade just off a trail. Its starting point varies from one valley to the next. It stays where the crew leaves it at the bell, through the night and into the siege. A new campaign resets its position. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
 
 A solo elf can fire the cannon where it stands. Eating a **Bearrito** also lets one elf lift it alone and move it at 0.2 metres per second until the 60-second boost runs out.
 
@@ -10,7 +10,7 @@ For a team lift, a free-handed elf presses E beside a loop and sees that side ti
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 
-Follow the eastern trail around Wisp Fen. Steer wide of the lamp on the inside bend and pass between the big tree and the frozen puddle on the way into camp. The trip to the middle of camp is about 98 metres. Two elves in step take about three minutes. **Walk faster** cuts that to about two and a half minutes. Equip both carriers with **Snowshoes** or **Cross-country skis** to get the pair home in about two minutes. Stopping, taking detours or pulling against one another adds time.
+Follow the **Outpost** signs and steer wide of lamps and ice on the way back to camp. Allow about three minutes per 100 metres for two elves in step. **Walk faster** cuts that to about two and a half minutes. With that upgrade and **Snowshoes** or **Cross-country skis** on both carriers, allow about two minutes per 100 metres. Stopping, taking detours or pulling against one another adds time.
 
 ## Pulling on the ropes
 

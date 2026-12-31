@@ -111,7 +111,7 @@ test('lifted elves follow a moving, jumping base in all six independent views', 
 })
 
 test('socket resume in the same round rejects unacknowledged input and resets seat poses', () => {
-  const room = new Shift(1912)
+  const room = new Shift(1912, 1)
   room.join('a')
   room.join('b')
   for (const id of ['a', 'b']) room.press(id, { key: 'ready', seq: 1, round: 0, yaw: 0 }, 100)

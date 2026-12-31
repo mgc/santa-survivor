@@ -160,7 +160,7 @@ test('a collapse downs the walker, spills blood and leaves every remaining icicl
     const t = new Trial(2, 1)
     const { a, b, s } = t
     const peer = replica(t.game)
-    t.by('a', q, 5, 0)
+    t.by('a', q, 0, 5)
     a.hand = { kind: 'shotgun', id: ++s.serial }
     t.ok('a', 'click')
     assert.equal(peer.sync().patches[q.id], q.patch.capacity - 1)

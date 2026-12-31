@@ -12,7 +12,7 @@ import { tune } from '../src/game/rules.ts'
 import { elevation, trailDistance, valley } from '../src/game/terrain.ts'
 import { crane, selectValley, smallTrees } from '../src/game/yard.ts'
 
-afterEach(() => selectValley())
+afterEach(() => selectValley(0))
 
 test('bridge and fork visits start on a dry trail on either side of the valley', () => {
   for (const seed of [0, 9, 42, 81, 132, 3871873900]) {
@@ -20,7 +20,7 @@ test('bridge and fork visits start on a dry trail on either side of the valley',
     for (const place of ['bridge', 'fork']) {
       const { s } = arrive(place)
       const p = s.players[id]
-      const v = valley!
+      const v = valley
       assert(free(p, tune.radius, s) && !onIce(p.x, p.z))
       assert(trailDistance(p.x, p.z) < 1e-5)
       const d = dist(p, place === 'fork' ? v.nodes.fork : v.river.bridge)
@@ -51,7 +51,7 @@ test('atlas openings leave room for the camera and the landmark on steep terrain
       view.update(p, frame ? 1 / 60 : 0, [p], undefined, s)
       assert(view.boom > 0.5, place + ' camera obstructed on ' + seed)
       if (place !== 'bridge' && place !== 'split') continue
-      const { x, z } = place === 'bridge' ? valley!.river.bridge : crane
+      const { x, z } = place === 'bridge' ? valley.river.bridge : crane
       const y = elevation(x, z) + (place === 'bridge' ? 0.7 : 4.6)
       const focus = new Vector3(x, y, z).project(view.camera)
       assert(
