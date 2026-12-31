@@ -449,11 +449,14 @@ test('a learned saw alone or a lone elf cannot claim standing redwoods', () => {
   assert.equal(budget(s, workForToday(s, withoutSaw)).craftWood, 6)
   s.saws[1] = newSaw(1, { x: 0, z: 1, yaw: 0 })
   assert.equal(budget(s, car, 1).redwoodWood, 0)
-  // Compare the same jobs. A crafted saw can also fit an extra train.
+  // Compare the same jobs. A crafted saw also leaves time for one more toy.
   assert.equal(budget(s, workForToday(s, withoutSaw)).redwoodWood, 6)
   const withSaw = offer(s, () => 0.7)
-  assert.equal(demand(withSaw).train, demand(withoutSaw).train + 1)
-  assert.equal(budget(s, workForToday(s, withSaw)).redwoodWood, 8)
+  const toys = (orders: typeof withSaw) => orders.reduce((n, o) => n + o.qty, 0)
+  assert.equal(toys(withSaw), toys(withoutSaw) + 1)
+  const plan = budget(s, workForToday(s, withSaw))
+  assert(plan.ok && plan.craftWood === 0)
+  assert.equal(plan.redwoodWood, plan.materials.wood)
   const cut = budget(s, car, 2)
   assert(cut.ok)
   assert.equal(cut.redwoodWood, 2)

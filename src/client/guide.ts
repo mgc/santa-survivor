@@ -91,7 +91,7 @@ const landmarks = () => ({
 })
 export let places: ReturnType<typeof landmarks>
 export const branches = {
-  cone2: 'Holly bough',
+  cone2: 'Hollow pine',
   switchback: 'Switchback',
   uphill: 'Uphill trail',
   crown2: 'Timber bough',
@@ -173,7 +173,7 @@ function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, 
   if (!cones && crew < need) return 'Shoot down icicles or press I to invite a friend for a lift.'
   if (!jumping && crew < need)
     return need === 2
-      ? 'Wear a crow hat or eat a hotdog to jump for pinecones. Press I to invite a friend.'
+      ? 'Chop a blue-green pine to drop its cones, or jump with a crow hat or hotdog.'
       : 'Invite more elves for this high branch.'
   if (size > need) return 'Q to climb down · This cluster takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))
@@ -241,6 +241,7 @@ export function destination(
   const hanging = k === 'cone' || k === 'ice'
   const size = hanging ? stackSize(s, p) : 1
   const crew = hanging ? online(s).length : 0
+  const chop = k === 'cone' && p.hand?.kind === 'axe'
   const shoot = p.hand?.kind === 'bow' || p.hand?.kind === 'shotgun'
   let best = Infinity,
     result: Guide | undefined
@@ -248,6 +249,19 @@ export function destination(
     if (source.item !== k || !s.patches[source.id] || (branch && source.id !== branch)) continue
     const site = k === 'wisp' ? wispAt(s, source) : timberTarget(s, source, p)
     if (!site || site.tool === 'saw') continue
+    if (chop && site.high && site.trunk) {
+      const distance = dist(p, site.trunk)
+      if (distance < best) {
+        best = distance
+        result = mark(
+          site.trunk,
+          'cone',
+          branch ? branches[branch] : 'White pine',
+          'Chop the trunk to drop the pinecones. Pick them up with E.',
+        )
+      }
+      continue
+    }
     const inconvenient = preferTool ? !site.tool : site.tool && site.tool !== p.hand?.kind
     const n = (site.high ?? 0) + 1
     const heightPenalty = hanging && !shoot ? (n > crew ? 2000 : 0) + 200 * Math.abs(size - n) : 0
@@ -255,9 +269,11 @@ export function destination(
     if (score < best) {
       const need = site.high
         ? clusterTip(s, p, size, n, crew, k)
-        : site.tool && site.tool !== p.hand?.kind
-          ? 'Bring a' + (site.tool === 'axe' ? 'n ' : ' ') + site.tool
-          : ''
+        : k === 'cone'
+          ? 'Press E to pick the low pinecone.'
+          : site.tool && site.tool !== p.hand?.kind
+            ? 'Bring a' + (site.tool === 'axe' ? 'n ' : ' ') + site.tool
+            : ''
       result = {
         ...mark(
           site,

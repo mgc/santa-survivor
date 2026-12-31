@@ -27,9 +27,9 @@ import {
 import type { World } from './world.ts'
 import { hangingTargets, onYard, type HangingTarget, type Patch } from './yard.ts'
 
-let icyBranches: HangingTarget[]
+let ladenBranches: HangingTarget[]
 onYard(() => {
-  icyBranches = hangingTargets.filter((q) => q.patch.iceMount && q.patch.trunk)
+  ladenBranches = hangingTargets.filter((q) => q.patch.trunk)
 })
 
 // A fallen log can run up against another trunk. The axe only needs
@@ -190,9 +190,9 @@ export class Felling {
       delete s.axeStrokes[stroke.id]
     }
     const now = bell ? s.deadline : s.now
-    // Shed the ice as the birch leaves its upright pose. A room saved
-    // before the icicles moved may already have a stump here.
-    for (const q of icyBranches) {
+    // Shed every remaining cone or icicle as the trunk leaves its
+    // upright pose. A room saved before the update may have a stump.
+    for (const q of ladenBranches) {
       if (!s.patches[q.id]) continue
       const trunk = q.patch.trunk!
       const fall = s.timber[trunk.id]?.fall

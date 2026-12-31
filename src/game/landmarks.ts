@@ -155,7 +155,7 @@ export function landmarks(v: Valley, chest: Vec) {
     return coords(place(center, 2.44, 4.28, 0, (p) => stable(p, 0.71, 0.46)))
   })
 
-  const sites: Record<string, Vec> = { cone2: shifted(orchard, -2, 0.5) }
+  const sites: Record<string, Vec> = {}
   const pines: Record<string, Vec> = {}
   function bough(id: string, center: Vec, dx: number, dz: number) {
     const trunk = place(center, 1.92, 4.55, 0, (p) => {
@@ -268,8 +268,20 @@ export function landmarks(v: Valley, chest: Vec) {
       shifted(timber, d * Math.cos(a), d * Math.sin(a))
     sites['wood' + i] = place(center, 2.14, 3.92)
   }
+  // Fit the new branches to trees that are already in the seeded forest.
+  // Reserving an extra trunk before planting would renumber old save files.
+  function fruitSite(trunk: Vec, trees: Vec[], reach: number) {
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * i) / 8
+      const q = shifted(trunk, -Math.cos(a) * reach, Math.sin(a) * reach)
+      if (!open(q, 1.18, 0.45) || dist(q, orchard) < 5) continue
+      if (Math.abs(elevation(q.x, q.z) - elevation(trunk.x, trunk.z)) > 0.75) continue
+      if (trees.every((t) => t === trunk || dist(q, t) > 2.38)) return reserve(q, 1.18)
+    }
+  }
   return {
     ...signs,
+    fruitSite,
     sites,
     orchard,
     birches,

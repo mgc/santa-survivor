@@ -139,9 +139,40 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     })
   }
   const canopy = trailSpruce(m)
-  const saplings = solidFirst(m.geometry('FlagFir'))
-  const saplingBounds = saplings.boundingSphere!
-  const signFirs: { id: string; matrix: T.Matrix4; bounds: T.Sphere }[] = []
+  type Planted = { id: string; matrix: T.Matrix4; bounds: T.Sphere }
+  const sprigs = treeMaterial(canopy, undefined, undefined, m)
+  // Both graphics settings keep real, fellable trunks under the branches.
+  function plantedTrees(name: 'FlagFir' | 'WhitePine', inset: number) {
+    const geometry = solidFirst(m.geometry(name))
+    const sites: Planted[] = []
+    for (const f of forest) {
+      const plant = stands.get(f.id)!
+      if (plant.model !== name) continue
+      dummy.position.set(f.x, elevation(f.x, f.z) - inset, f.z)
+      dummy.scale.set(plant.width, plant.height, plant.width)
+      dummy.rotation.y = f.angle
+      dummy.updateMatrix()
+      sites.push({
+        id: f.id,
+        matrix: dummy.matrix.clone(),
+        bounds: geometry.boundingSphere!.clone().applyMatrix4(dummy.matrix),
+      })
+    }
+    const trees = new T.InstancedMesh(geometry, sprigs, sites.length)
+    const shadow = new T.InstancedMesh(m.geometry(name + 'Shadow'), sprigs, sites.length)
+    trees.name = name
+    trees.frustumCulled = shadow.frustumCulled = false
+    trees.receiveShadow = true
+    shadow.castShadow = !m.sunlight
+    shadow.layers.set(sunLayer)
+    shadow.customDepthMaterial = branchDepth(m)
+    scene.add(trees, shadow)
+    if (m.sunlight) for (const t of sites) m.sunlight.add(shadow.geometry, t.matrix, t.id)
+    return { trees, sites, eye: fixedInstances(trees), shade: fixedInstances(shadow) }
+  }
+  const signs = plantedTrees('FlagFir', 0.082)
+  const pines = plantedTrees('WhitePine', 0.142)
+  const standsInView = [signs, pines]
   const felled = new Set<string>()
   const stumps = new T.InstancedMesh(
     m.geometry('CutStump'),
@@ -205,43 +236,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     }
   }
   for (const f of forest) {
-    const plant = stands.get(f.id)!
-    if (plant.model === 'BlueSpruce') {
-      add(f.x, f.z, f.size, f.angle, f.id)
-      continue
-    }
-    dummy.position.set(f.x, elevation(f.x, f.z) - 0.082, f.z)
-    dummy.scale.set(plant.width, plant.height, plant.width)
-    dummy.rotation.y = f.angle
-    dummy.updateMatrix()
-    signFirs.push({
-      id: f.id,
-      matrix: dummy.matrix.clone(),
-      bounds: saplingBounds.clone().applyMatrix4(dummy.matrix),
-    })
+    if (stands.get(f.id)!.model === 'BlueSpruce') add(f.x, f.z, f.size, f.angle, f.id)
   }
-  const sprigs = treeMaterial(canopy, undefined, undefined, m)
-  const signs = new T.InstancedMesh(saplings, sprigs, signFirs.length)
-  const signShade = new T.InstancedMesh(m.geometry('FlagFirShadow'), sprigs, signFirs.length)
-  signs.name = 'FlagFir'
-  signs.frustumCulled = signShade.frustumCulled = false
-  signs.receiveShadow = signShade.castShadow = true
-  signShade.layers.set(sunLayer)
-  signShade.customDepthMaterial = branchDepth(m)
-  scene.add(signs, signShade)
-  // A camera-facing card can leave a pinecone bough hanging in midair
-  // when viewed from one side. Keep real trunks on those five trees even
-  // on Low, using the saplings' material and a reduced BlueSpruce crown.
-  const supports = new Set(
-    patches.flatMap((p) => (p.item === 'cone' && p.trunk ? [p.trunk.id] : [])),
-  )
-  const anchors = new T.InstancedMesh(full, sprigs, supports.size)
-  anchors.name = 'ConeSpruce'
-  anchors.visible = anchors.frustumCulled = false
-  anchors.receiveShadow = true
-  anchors.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  scene.add(anchors)
-  const trunks = fixedInstances(anchors)
   for (let i = 0; i < 4050; i++) {
     const x = mapCenter.x + 352 * r() - 176,
       z = mapCenter.z + 336 * r() - 165
@@ -298,7 +294,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   mid.name = 'SpruceMid'
   far.name = 'SpruceImpostors'
   scene.add(near, mid, far, shade)
-  const stock = { near, signs, far, card: atlas.close() }
+  const stock = { near, signs: signs.trees, pines: pines.trees, far, card: atlas.close() }
   warmCuts(m, stock)
   if (m.sunlight) {
     // LOD and camera cutaways only affect the eye. Every standing tree
@@ -307,15 +303,12 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       if (!t.id && frameRadius(t.x, t.z) > 82) continue
       m.sunlight.add(shade.geometry, t.matrix, t.id)
     }
-    for (const t of signFirs) m.sunlight.add(signShade.geometry, t.matrix, t.id)
-    shade.castShadow = signShade.castShadow = false
+    shade.castShadow = false
   }
   const cards = fixedInstances(far)
   const closeTrees = fixedInstances(near)
   const midTrees = fixedInstances(mid)
   const shadeTrees = fixedInstances(shade)
-  const closeFirs = fixedInstances(signs)
-  const shadeFirs = fixedInstances(signShade)
   const last = new T.Vector3(Infinity, 0, 0),
     orientation = new T.Quaternion()
   const previousSun = new T.Vector3(Infinity, 0, 0)
@@ -354,27 +347,22 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       for (const f of trees) {
         if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
         if (m.low) {
-          const support = f.id && supports.has(f.id)
-          if (!support && (f.x - x) ** 2 + (f.z - z) ** 2 > cardReachSquared) continue
-          if (!view.sees(f.bounds)) continue
-          if (support) {
-            trunks.add(f.matrix)
-            continue
-          }
+          if ((f.x - x) ** 2 + (f.z - z) ** 2 > cardReachSquared || !view.sees(f.bounds)) continue
         }
         cards.add(f.matrix, f.tint)
       }
-      trunks.finish()
       cards.finish()
       changed = false
     }
-    for (const f of signFirs) {
-      if (felled.has(f.id) || moving.has(f.id)) continue
-      if (view.sees(f.bounds)) closeFirs.add(f.matrix)
-      if (!m.sunlight && !m.low && view.casts(f.bounds)) shadeFirs.add(f.matrix)
+    for (const stand of standsInView) {
+      for (const f of stand.sites) {
+        if (felled.has(f.id) || moving.has(f.id)) continue
+        if (view.sees(f.bounds)) stand.eye.add(f.matrix)
+        if (!m.sunlight && !m.low && view.casts(f.bounds)) stand.shade.add(f.matrix)
+      }
+      stand.eye.finish()
+      stand.shade.finish()
     }
-    closeFirs.finish()
-    shadeFirs.finish()
     stumps.count = 0
     if (felled.size) {
       for (const id of felled) {

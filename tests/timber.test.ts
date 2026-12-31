@@ -315,8 +315,8 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert(!near.visible && !mid.visible && !shadows.visible)
   assert(has(cards, tree) && cards.count < allCards)
   assert.notStrictEqual(cards.material, regular)
-  const anchors = batch('ConeSpruce')
-  assert.strictEqual(anchors.geometry, near.geometry)
+  const anchors = batch('WhitePine')
+  assert.notStrictEqual(anchors.geometry, near.geometry)
   for (const p of patches) {
     if (p.item !== 'cone' || !p.trunk) continue
     const { x, z } = p.trunk
@@ -329,7 +329,7 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   models.low = false
   update.setLow(false)
   update(camera, t.s)
-  assert(!anchors.visible)
+  assert(!has(cards, coneSpruce))
   assert(has(near, tree) && near.visible)
   assert.strictEqual(cards.material, regular)
   assert.equal(cards.count, allCards)
@@ -370,7 +370,7 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   update(camera, t.s)
   for (const mesh of [near, mid, shadows, cards]) assert(!has(mesh, tree), mesh.name)
   assert(!falling())
-  assert(has(cards, coneSpruce))
+  assert(!has(anchors, coneSpruce) && !has(cards, coneSpruce))
   assert(has(batch('ForestStumps'), tree))
   t.s.patches = live
   update(camera, t.s)

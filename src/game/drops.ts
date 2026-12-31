@@ -18,7 +18,7 @@ function loosePiece(s: World, patch: Patch, from: Vec) {
   return { from, item, at: s.now, source: patch.id }
 }
 
-// A shot loosens one piece. A collapsing icicle cluster sheds its entire
+// A shot loosens one piece. A falling tree sheds each cluster’s entire
 // remaining supply. Each piece gets a serial, just like blasted ore.
 export function shakeCluster(s: World, q: HangingTarget, from: Vec, count = 1, hitAt?: number) {
   const aim = bearing(from, q)

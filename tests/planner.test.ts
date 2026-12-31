@@ -534,9 +534,12 @@ test('an automatic start just after dawn cannot spend ore promised to another or
   assert(budget(s, []).ok)
 })
 
-test('every pinecone lives on a bough and a running jump cannot replace a teammate', () => {
+test('only two single pinecones hang low and a running jump cannot reach a full bough', () => {
   const branches = patches.filter((p) => p.item === 'cone')
-  assert(branches.every((p) => p.high && p.high >= 1))
+  assert.deepEqual(
+    branches.filter((p) => !p.high).map((p) => p.capacity),
+    [1, 1],
+  )
   const low = branches.filter((p) => p.high === 1)
   assert.equal(low.length, 4)
   for (const site of low) {

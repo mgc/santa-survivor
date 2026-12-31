@@ -1,12 +1,13 @@
 import { marshfire, reflectedFire } from './marshfire.ts'
 import * as T from 'three'
 import { forestStage, timberModels } from './timber-view.ts'
-import { timberTarget } from './game/timber.ts'
+import { cutHeight, timberPose, timberTarget } from './game/timber.ts'
 import { grovePadding } from './tree-wind.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
 import { creekAccess, riverBanks, riverSheet } from './river.ts'
 import { batchStock } from './stock.ts'
+import { fixedInstances } from './scenery-view.ts'
 import { trailSpruce } from './land.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
@@ -34,6 +35,7 @@ import {
   birches,
   birchTrees,
   stands,
+  smallTrees,
   riverSeed,
   bridge,
   cliffs,
@@ -1004,7 +1006,53 @@ export function resources(scene: T.Scene, m: Models) {
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
   // Use the fir's cutaway and the same untinted instanced program. A
   // separate version can stall software rasterizers when it enters view.
-  const boughs = treeMaterial(trailSpruce(m), undefined, undefined, m)
+  const branches = patches
+    .filter((p) => p.item === 'cone')
+    .map((p) => {
+      const trunk = smallTrees.get(p.trunk!.id)!
+      const base = elevation(trunk.x, trunk.z) + cutHeight
+      const yaw = Math.atan2(p.x - trunk.x, p.z - trunk.z)
+      const ground = elevation(p.x, p.z) + boughHeight(p.high!)
+      const local = new T.Matrix4()
+        .makeRotationY(yaw)
+        .scale(new T.Vector3(1, 1, dist(p, trunk) / 3.6))
+        .setPosition(0, ground - base, 0)
+      const standing = local.clone().setPosition(trunk.x, ground, trunk.z)
+      return { trunk, local, standing }
+    })
+  const boughs = new T.InstancedMesh(
+    m.geometry('ConeBough'),
+    treeMaterial(trailSpruce(m), undefined, undefined, m),
+    branches.length,
+  )
+  boughs.name = 'ConeBough'
+  boughs.frustumCulled = false
+  boughs.castShadow = boughs.receiveShadow = true
+  boughs.customDepthMaterial = branchDepth(m)
+  boughs.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(boughs)
+  const limbs = fixedInstances(boughs)
+  const pivot = new T.Object3D()
+  const align = new T.Matrix4()
+  function drawBranches(s: World, now: number, eye: Vec) {
+    for (const { trunk, local, standing } of branches) {
+      if (s.patches[trunk.id] === 0 || dist(eye, trunk) > (m.low ? 60 : 105)) continue
+      const f = s.timber[trunk.id]?.fall
+      if (!f || now < f.at) {
+        limbs.add(standing)
+        continue
+      }
+      // Follow the same hinge as the falling crown, then break away on impact.
+      if (f.settled || now >= f.impact + 180) continue
+      const pose = timberPose(trunk, f, now)
+      pivot.position.set(pose.x, pose.y, pose.z)
+      pivot.rotation.set(-pose.tilt, -f.yaw, 0, 'YXZ')
+      pivot.scale.setScalar(Math.min(1, (f.impact + 180 - now) / 180))
+      pivot.updateMatrix()
+      limbs.add(pivot.matrix.clone().multiply(align.makeRotationY(f.yaw)).multiply(local))
+    }
+    limbs.finish()
+  }
   // A close branch can pass between the lens and the elf. Give its
   // hanging cones the same camera cutaway so they don't float in midair.
   const cones = m.canopy(m.painted)
@@ -1063,30 +1111,23 @@ export function resources(scene: T.Scene, m: Models) {
     }
     if (p.iceMount)
       return { p, mesh: hangingIce(m, stock, p, rock), height: p.iceMount.height - 1.1 }
-    const name = p.item === 'stick' ? 'GroundSticks' : p.item === 'stone' ? 'GroundStones' : 'Cones'
-    const bough = p.high ? boughHeight(p.high) : 0
-    const ground = p.high ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
-    if (p.trunk) {
-      const yaw = Math.atan2(p.x - p.trunk.x, p.z - p.trunk.z)
-      m.place(
-        'ConeBough',
-        p.trunk.x,
-        ground,
-        p.trunk.z,
-        [1, 1, dist(p, p.trunk) / 3.6],
-        yaw,
-        null,
-        true,
-        boughs,
-      )
-    }
+    const name =
+      p.item === 'stick'
+        ? 'GroundSticks'
+        : p.item === 'stone'
+          ? 'GroundStones'
+          : p.high
+            ? 'Cones'
+            : 'SoloCone'
+    const bough = p.item === 'cone' ? boughHeight(p.high!) : 0
+    const ground = bough ? y + bough : snowHeight(p.x, p.z) - (p.item === 'stone' ? 0.004 : 0.026)
     const mesh = m.make(name, stock, p.x, ground, p.z, 1, p.item === 'cone' ? cones : undefined)
-    if (!p.high) {
+    if (!bough) {
       const dx = snowHeight(p.x + 0.38, p.z) - snowHeight(p.x - 0.38, p.z)
       const dz = snowHeight(p.x, p.z + 0.38) - snowHeight(p.x, p.z - 0.38)
       mesh.rotation.set(-Math.atan2(dz, 0.76), i * 1.92, Math.atan2(dx, 0.76), 'ZXY')
     }
-    return { p, mesh, height: p.high ? bough + 0.116 : 0.682 }
+    return { p, mesh, height: bough ? bough + 0.116 : 0.682 }
   })
   batchStock(scene, stock, m.view)
   const bushes = patches.filter((p) => p.item === 'berry' && !p.starter)
@@ -1114,6 +1155,7 @@ export function resources(scene: T.Scene, m: Models) {
   scene.add(gems)
   return (s: World, me: Elf, now: number, eye: Vec = me) => {
     wisps(s, me, now, eye)
+    drawBranches(s, now, eye)
     let n = 0
     for (const { p, mesh, spent, height, crown, timber } of views) {
       const d = dist(me, p)

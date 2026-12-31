@@ -80,8 +80,9 @@ onYard(() => {
     // Standing redwoods require two elves and a physical saw. Account
     // for them separately when planning the long Hard campaign.
     .filter((p) => p.tool !== 'saw')
-    // Every new order can use a two-elf branch. Taller stacks are optional.
-    .filter((p) => !p.high || p.high === 1)
+    // Budget for two-elf branches. Taller stacks, felling and the rare
+    // single cones at ground level are optional help on the route.
+    .filter((p) => p.high === 1 || (!p.high && p.item !== 'cone'))
     .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
     .sort((a, b) => a.m - b.m)
   grove = redwoods.map((p) => ({ p, m: trailMetres(p) })).sort((a, b) => a.m - b.m)

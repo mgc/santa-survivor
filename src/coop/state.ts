@@ -991,8 +991,9 @@ export class Projection {
       else excess.add(id)
     }
     s.patches = { ...w.patches, ...counts }
-    // Older rooms lack initial stock for the extra oaks and redwoods.
-    for (const p of patches) if (p.item === 'wood' && p.tool) s.patches[p.id] ??= p.capacity
+    // Older rooms lack the extra oaks, redwoods and single low cones.
+    for (const p of patches)
+      if ((p.item === 'wood' && p.tool) || p.item === 'cone') s.patches[p.id] ??= p.capacity
     this.excessDrops = []
     // A cut and its meal, a snowball and its cone, or a bone and its knife
     // share one serial. A worn hat also claims its loose drop's serial.

@@ -33,11 +33,13 @@ def roots(M, x=0, z=0, r=1, steep=False, stump=False):
 
 # A branch bends under its snow load. The main stem, its two side
 # branches and their fans of needles share the same bent centerline.
-def limb(M, x, y, z, a, r, w, rise, seed):
+def limb(M, x, y, z, a, r, w, rise, seed, pine=False):
     starts = [(layer, len(layer.v)) for layer in (M, M.shadow)]
     rng = random.Random(713 + seed * 17)
     sweep = rng.uniform(-0.167, 0.154)
     lift = rng.uniform(-0.078, 0.176) + (0.144 if seed < 61 else 0.0)
+    if pine:
+        lift = rng.uniform(.014, .128)
     s, c = sin(a), cos(a)
 
     def pt(t, l, h=0):
@@ -80,6 +82,8 @@ def limb(M, x, y, z, a, r, w, rise, seed):
             M.face((n + 2, n + 1, n + 3))
 
         tint = rng.choice(["163246", "1b3846", "12313d", "1c3742", "183850"])
+        if pine:
+            tint = rng.choice(["204b4a", "344e47", "214457", "1b4947", "2c5350"])
         # Splay the sprays to the sides, then turn up the outer ends. A
         # second fan just under the cap hangs vertically below this one.
         count = 4 if not j or seed % 3 != 1 else 3
@@ -113,12 +117,16 @@ def limb(M, x, y, z, a, r, w, rise, seed):
                 tip=True,
             )
 
-        if j and rng.random() < 0.279:
+        if j and rng.random() < (0.076 if pine else 0.279):
             continue
         snow = rng.choice(["97aad5", "b9c8ea", "c9d7f8", "a6bae3", "adbde3"])
         load = rng.uniform(0.721, 1.16)
         extent = rng.uniform(0.681, 0.939)
         width = min(0.371, 0.437 * w) * rng.uniform(0.824, 1.171)
+        if pine:
+            width *= 1.33
+            load *= 1.16
+            extent = min(.98, extent + .074)
         height = load * rng.uniform(0.173, 0.241)
         lean = rng.uniform(-0.114, 0.078)
         # Keep the lip, shoulders and peak for a solid cast shadow.
@@ -235,7 +243,8 @@ def evergreen(M, name):
             needle_paint(M, mesh)
         # The gate and collectible boughs have fixed supports. On free
         # trees, interpolate along the same vertical span as the trunk.
-        span = {"BlueSpruce": (1.474, 7.749), "FlagFir": (1.38, 6.546),
+        span = {"BlueSpruce": (1.474, 7.749), "WhitePine": (1.55, 8.2),
+                "FlagFir": (1.38, 6.546),
                 "MarkedPine": (2.777, 12.362)}.get(name)
         # Two temporary UV sets become one normalized four-byte _WIND
         # in pack.mjs. Blender inverts the second component on export.
@@ -1036,19 +1045,39 @@ for i in range(7):
 M.ball((0,.349,.052),(.261,.208,.227),lambda t,a:mix("453945","aa9784",t),
        7,5,noise=.113)
 M.build("GroundStones")
-M=Clay()
-for j in range(4):
-    with turn([M],.284*cos(j*2.39),.334*sin(j*2.39),j*1.249):
-        M.ball((0,.216,0),(.141,.227,.134),bark,7,5)
-        for k in range(22):
-            a=k*2.391
-            h=.036+k*.017
-            r=.063+.117*sin(.286+k*.134)
-            with turn([M],0,0,a):
-                M.tube([(0,h,.052,.038,.039),(0,h+.074,r,.073,.038),
-                        (0,h+.144,r*1.251,.017,.011)],0,
-                       lambda t,a:mix("6a2c1a","d38549",t),5,ref=(1,0,0))
-        M.tube([(0,.362,0),(.041,.552,.033)],.038,"a56431",5)
+# Long, pendant cones with overlapping copper scales. Keep the stem
+# attached at the +3.6 m tip of ConeBough even on the single low fruit.
+def pinecone(M, x, z, scale):
+    M.tube([(0, .732, 0, .041), (x * .68, .701, z * .74, .033),
+            (x, .557, z, .029)], 0, "835132", 6)
+    with turn([M], x, z, x * 3, .59):
+        M.tube([(0, 0, 0, .052*scale), (0, -.206*scale, 0, .143*scale),
+                (0, -.43*scale, 0, .157*scale), (0, -.759*scale, 0, .038*scale)],
+               0, "6d331d", 7)
+        for row in range(6):
+            h = -.026 - .109 * row
+            size = [.64, .87, 1, 1, .82, .55][row]
+            for i in range(6):
+                with turn([M], 0, 0, (i + row * .5) * tau / 6):
+                    s = size * scale
+                    color = ["c46828", "e39548", "da7531"][(i+row)%3]
+                    M.tube([(0, h*scale, .085*s, .049*s, .033*s),
+                            (0, (h-.121)*scale, .171*s, .113*s, .056*s),
+                            (0, (h-.194)*scale, .204*s, .061*s, .031*s),
+                            (0, (h-.226)*scale, .197*s)], 0,
+                           lambda t, a: shade(color, .35 + 1.23*t + .24*cos(a)),
+                           5, ref=(1,0,0), tip=True, cap=False)
+        M.ball((0, -.067*scale, 0), (.138*scale, .085*scale, .148*scale),
+               snow, 8, 4, noise=.162)
+
+
+M = Clay()
+pinecone(M, 0, 0, 1)
+M.build("SoloCone")
+M = Clay()
+pinecone(M, -.337, -.053, .851)
+pinecone(M, .321, -.092, .731)
+pinecone(M, .019, .211, 1.12)
 M.build("Cones")
 # Keep the old ground clusters' random draws out of the following scenery.
 random.getrandbits(7 * (2 + 12) * 2 * 32)
@@ -1250,7 +1279,7 @@ for j in range(6):
     blade(M,.43*x,.37*h,.47*z,.053,.178,.082,a+.863,"889442",True)
 M.build("Rowan")
 
-# A laden lower branch on the tall spruce beside Timber Run. Anchor at
+# A laden branch on a white pine. Anchor at
 # the trunk, with a hanging stem at +3.6 m. The cones are separate meshes
 # because the crew can empty each bough independently.
 M=Clay()
@@ -1282,13 +1311,14 @@ for j in range(4):
         limb(
             M,
             0,
-            0.59 - j * 0.139,
+            1.027 - j * 0.139,
             0.743 + j * 0.692,
             sign * (0.856 - 0.076 * j),
             1.397 - j * 0.174,
             0.577 - 0.043 * j,
-            0.783,
+            0.336,
             seed=117 + 7 * j + sign,
+            pine=True,
         )
 M.tube(
     [
@@ -1304,18 +1334,6 @@ M.tube(
     8,
     curve=3,
 )
-for sign in [-1, 1]:
-    M.tube(
-        [
-            (0, 0.767, 3.593, 0.041),
-            (0.076 * sign, 0.416, 3.621, 0.022),
-            (0.206 * sign, 0.255, 3.63, 0.012),
-        ],
-        0,
-        "765337",
-        6,
-    )
-bow(M, 0.02, 0.772, 3.661, 0.726)
 evergreen(M, "ConeBough")
 
 for name in ["QuarryCrane","SpruceGate","HollyTree","HollowBridge"]:
@@ -1340,6 +1358,35 @@ for key,ratio in [("HollyTree",.187),("HollowBridge",.196),("SpruceGate",.207),
     bpy.ops.object.modifier_apply(modifier=mod.name)
     distant.data.validate()
     distant.data.update()
+
+# Eastern white pine. Straight bole, exposed lower trunk and horizontal
+# whorls of soft blue-green needles. Keep the leader over the roots.
+M = Clay()
+M.shadow = Clay()
+M.sprigs = {}
+spine = [(0, -.31, 0, .492), (0, 1.55, 0, .317), (0, 3.41, 0, .268),
+         (0, 4.43, 0, .225), (0, 5.57, 0, .186), (0, 6.53, 0, .148),
+         (0, 7.33, 0, .099), (0, 7.85, 0, .066), (0, 8.2, 0, .038)]
+M.tube(spine, 0, bark_color, 11, curve=3)
+M.shadow.tube(spine, 0, bark_color, 7)
+roots(M, r=.89)
+rng = random.Random(81563)
+for level, (radius, count) in enumerate([(3.42, 6), (3.11, 6), (2.75, 5),
+                                          (2.17, 5), (1.47, 4), (.893, 4)]):
+    x, y, z, _ = spine[2 + level]
+    for j in range(count):
+        yaw = j*tau/count + level*2.311 + rng.uniform(-.16, .16)
+        length = radius * rng.uniform(.768, 1.043)
+        rise = rng.uniform(.149, .491) if level < 5 else .041
+        limb(M, x, y-rise+rng.uniform(-.11, .11), z, yaw, length,
+             min(1.193, length * .471), rise, 240 + level*7 + j, pine=True)
+for j in range(15):
+    a = j * 2.4
+    r = .056 + j * .039
+    h = 8.151 - .036 * j
+    sprig(M, (0, h, 0), (r*sin(a), h+.339-.016*j, r*cos(a)),
+          .147, rng.uniform(-1.2, 1.2), "316555", rng)
+evergreen(M, "WhitePine")
 
 from timber import timber
 timber(roots)

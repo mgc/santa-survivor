@@ -271,7 +271,7 @@ export function mapView(s: World, p: Elf, where?: Destination) {
           .map((k) => {
             const title =
               branches[k.id as keyof typeof branches] +
-              ' · Get a lift, jump with a crow hat or hotdog, or shoot down pinecones'
+              ' · Chop the pine, shoot down cones, get a lift or jump with a crow hat or hotdog'
             const [x, y] = xy(k)
             const b = boughs.get(k.id)
             const line =

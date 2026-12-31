@@ -9,7 +9,6 @@ import { valley } from './game/terrain.ts'
 import { finishSurface } from './surface.ts'
 import {
   type Band,
-  branchDepth,
   groundMaterial,
   groundRangeSquared,
   needleDepth,
@@ -511,14 +510,13 @@ export class Models {
         mesh.customDepthMaterial = reedMaterial(this.painted, this.reeds, this.breeze, true)
       }
       if (band && b.shadow) mesh.customDepthMaterial = groundMaterial(b.mat, band, this, true)
-      if (name === 'ConeBough') mesh.customDepthMaterial = branchDepth(this)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         if (b.colors.length) mesh.setColorAt(i, b.colors[i])
       })
       // Preserve sun-facing geometry before the eye list is compacted.
       // Reeds still bend around moving elves and need their live depth pass.
-      const cached = this.sunlight && b.shadow && name !== 'Reeds' && name !== 'ConeBough'
+      const cached = this.sunlight && b.shadow && name !== 'Reeds'
       if (cached) {
         const shape = this.meshes.get(name + 'Shadow') ?? mesh.geometry
         for (const matrix of b.matrices) this.sunlight!.add(shape, matrix)

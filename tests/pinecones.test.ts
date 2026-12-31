@@ -10,7 +10,7 @@ import { target } from '../src/game/interaction.ts'
 import { free } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { elevation } from '../src/game/terrain.ts'
-import { hangingTargets } from '../src/game/yard.ts'
+import { hangingTargets, orchard, smallTrees, stands } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -18,7 +18,11 @@ const coneTargets = hangingTargets.filter((q) => q.patch.item === 'cone')
 const holly = coneTargets.find((b) => b.id === 'cone2')!
 function aim(t: Trial, weapon: 'bow' | 'shotgun', branch = holly) {
   // Shoot across the opening beside the generated trunk or ledge.
-  const south = branch === holly || branch.id === 'ice3' || branch.id === 'ice5'
+  const south =
+    branch === holly ||
+    branch.id.startsWith('lowCone') ||
+    branch.id === 'ice3' ||
+    branch.id === 'ice5'
   const p = t.by('a', branch, south ? 0 : 5, south ? 5 : 0)
   assert(free(p, tune.radius, t.s))
   p.hand = { id: ++t.s.serial, kind: weapon }
@@ -32,7 +36,7 @@ function aim(t: Trial, weapon: 'bow' | 'shotgun', branch = holly) {
 
 for (const weapon of ['bow', 'shotgun'] as const) {
   test(weapon + ' drops one pinecone or icicle per hit, collectible only after landing', () => {
-    assert.equal(coneTargets.length, 7)
+    assert.equal(coneTargets.length, 9)
     for (const branch of hangingTargets) {
       const t = new Trial()
       const { s } = t
@@ -123,6 +127,58 @@ function pick(t: Trial, id: string) {
   assert.equal(target(p, t.s)?.label, 'Take pinecone')
   t.ok(id, 'e')
 }
+
+test('white pines grow apart from mistletoe and only the two singles can be picked on foot', () => {
+  const t = new Trial()
+  assert(dist(holly, orchard) >= 5)
+  assert.equal(new Set(coneTargets.map((b) => b.patch.trunk!.id)).size, 6)
+  let picked = 0
+  for (const q of coneTargets) {
+    const trunk = q.patch.trunk!
+    assert(smallTrees.has(trunk.id))
+    assert.equal(stands.get(trunk.id)?.model, 'WhitePine')
+    const p = t.by('a', q, 0, 0.65)
+    const choice = target(p, t.s)
+    assert.equal(choice?.patch?.id, q.id)
+    if (q.patch.high) {
+      assert(choice?.blocked, q.id)
+    } else {
+      assert(!choice?.blocked, q.id)
+      t.ok('a', 'e')
+      assert.equal(t.s.patches[q.id], 0)
+      picked++
+    }
+  }
+  assert.equal(picked, 2)
+})
+
+test('an axe sheds the remainder of a partly picked bough exactly once for the whole crew', () => {
+  const t = new Trial()
+  const trunk = holly.patch.trunk!
+  const { s } = t
+  const peer = replica(t.game)
+  pick(t, 'b')
+  t.by('b', orchard)
+  const a = t.by('a', trunk, 0, 2)
+  a.hand = { kind: 'axe', id: ++s.serial }
+  t.ok('a', 'click', { choice: trunk.id }, a.yaw, tune.chopDelay)
+  const remaining = holly.patch.capacity - 1
+  assert.equal(peer.sync().patches[holly.id], remaining)
+  assert.equal(s.dropped.length, 1)
+  t.fellNotched('a', trunk)
+  t.advance(1500)
+  for (const view of [s, peer.sync(), peer.join()]) {
+    assert.equal(view.patches[holly.id], 0)
+    assert.equal(view.patches[trunk.id], 3)
+    const loose = view.dropped.filter((d) => d.source === holly.id)
+    assert.equal(loose.length, remaining)
+    assert.equal(new Set(loose.map((d) => d.item.id)).size, remaining)
+    for (const d of loose) {
+      assert.equal(d.height, holly.height)
+      assert(d.item.kind === 'bundle' && d.item.items[0] === 'cone')
+    }
+  }
+})
 
 test('hand picking and repeated shots use one finite branch supply across reloads', () => {
   const t = new Trial()

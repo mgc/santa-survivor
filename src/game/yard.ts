@@ -1,7 +1,7 @@
 import { wispSites } from './wisps.ts'
 import { cabinOffset, workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
-import { type Vec, type Obstacle } from './geometry.ts'
+import { dist, type Vec, type Obstacle } from './geometry.ts'
 import type { Ingredient } from './items.ts'
 import { tune } from './rules.ts'
 import { isMapSeed } from './map-seed.ts'
@@ -114,7 +114,7 @@ export const porch = [-3.08, 4.73, 15.08].map((x) =>
 export const worktop = box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench')
 export const gateSpruce = { x: -24.24, z: -6.14 }
 export type Stand = {
-  model: 'BlueSpruce' | 'FlagFir' | 'BirchPair'
+  model: 'BlueSpruce' | 'WhitePine' | 'FlagFir' | 'BirchPair'
   width: number
   height: number
   angle: number
@@ -173,7 +173,8 @@ function plant() {
   add('stick', [4, 4, 16, 16, 16, 4, 16])
   add('stone', [4, 4, 10, 10, 10, 10])
   add('berry', [5, 5, 14, 14, 14, 14, 14, 14])
-  patches.push({ ...sites.cone2, item: 'cone', id: 'cone2', high: 1, capacity: 16 })
+  const hollow: Patch = { ...orchard, item: 'cone', id: 'cone2', high: 1, capacity: 16 }
+  patches.push(hollow)
   // Fill these slots once the supporting birches have their permanent IDs.
   const iceIndex = patches.length
   const oakYield = 16
@@ -237,6 +238,7 @@ function plant() {
   // the forest. Their positions and IDs no longer depend on a lucky roll.
   for (const p of plan.roosts) fir(p.x, p.z, 1.13 + 0.25 * roll())
   for (const p of Object.values(plan.pines)) fir(p.x, p.z, 1.24 + roll() * 0.21)
+  const firstWild = forest.length
   for (let i = 0; i < 3050; i++) {
     const x = limits.left + roll() * (limits.right - limits.left)
     const z = limits.north + roll() * (limits.south - limits.north)
@@ -268,6 +270,19 @@ function plant() {
     if (forest.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (gapWidth + p.radius!) ** 2)) continue
     fir(x, z, 0.72 + roll() * 0.77 - mask * 0.052)
   }
+  // Holly Hollow keeps its mistletoe on the old tree. The cones grow on
+  // the nearest suitable pine with room for a separate hanging cluster.
+  const candidates = forest
+    .slice(firstWild)
+    .filter((t) => dist(t, orchard) >= 6.5 && t.size >= 1)
+    .sort((a, b) => dist(a, orchard) - dist(b, orchard))
+  for (const trunk of candidates) {
+    const site = plan.fruitSite(trunk, forest, 3.51)
+    if (!site) continue
+    Object.assign(hollow, site, { trunk })
+    break
+  }
+  if (!hollow.trunk) throw new Error('Missing Hollow pine on seed ' + valley.seed)
   smallTree(orchard.x, orchard.z, 0.68, 6)
   const birchTrees = birches.map(([x, z]) => smallTree(x, z, 0.71, 7.1))
   // Three old firs just outside the side fences frame the entrances.
@@ -341,6 +356,17 @@ function plant() {
     ...sites.crown3,
   })
 
+  // At most two low, single cones. A shot, hand pick or axe cut spends
+  // the same finite supply, independently of the high cluster above.
+  let low = 0
+  for (const id of ['uphill', 'switchback', 'fenWest', 'fenEast', 'crown']) {
+    const trunk = supportTree(id)
+    const site = plan.fruitSite(trunk, forest, 3.21)
+    if (!site) continue
+    patches.push({ ...site, id: 'lowCone' + low++, trunk, high: 0, capacity: 1, item: 'cone' })
+    if (low === 2) break
+  }
+
   // Keep the actual trunk sizes and rotations in the valley layout. A worker
   // needs the same length as the standing mesh without loading any artwork.
   const stands = new Map<string, Stand>()
@@ -366,16 +392,18 @@ function plant() {
         tint: 1,
       })
     } else {
-      stands.set(f.id, {
-        model: 'BlueSpruce',
-        width: f.size,
-        height: spruceHeight(f.x, f.z, f.size, roll()),
-        angle: f.angle,
-        tint: 0.819 + roll() * 0.393,
-      })
+      // Consume the same two rolls for every full-sized tree so the
+      // special pines don't change the surrounding forest.
+      const height = spruceHeight(f.x, f.z, f.size, roll())
+      const tint = 0.819 + roll() * 0.393
+      stands.set(
+        f.id,
+        supports.has(f)
+          ? { model: 'WhitePine', width: f.size / 1.32, height: 1, angle: f.angle, tint: 1 }
+          : { model: 'BlueSpruce', width: f.size, height, angle: f.angle, tint },
+      )
     }
-    // Trimming sticks cannot remove a pinecone branch or the delivery tree.
-    if (!supports.has(f)) smallTrees.set(f.id, stickTrees.get(f.id)!)
+    smallTrees.set(f.id, stickTrees.get(f.id)!)
   }
   const distantTreeSeed = seed
   seed = 492

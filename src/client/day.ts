@@ -735,6 +735,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         (t.kind === 'bow' ? 'Aim up at the cluster and release' : 'Face the cluster and shoot') +
         '</small></span>'
       )
+    if (!icy && t?.kind === 'axe')
+      return '<span>Pinecones<small>Chop the trunk to drop every cone</small></span>'
     const n = q.patch.high + 1
     if (!icy && n === 2 && hasHighJump(p, s)) {
       if (p.y < tune.liftHeight)

@@ -23,7 +23,6 @@ import {
   oreVeins,
   stickTrees,
   smallTrees,
-  coneSpruce,
   type Patch,
 } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
@@ -625,10 +624,10 @@ test('a concurrent pickaxe strike and barrel blast converge on one vein of loose
   assert.equal(late.projection.changes(late.replica).length, 0)
 })
 
-test('concurrent trimmings on a cone spruce merge, and the last cut drops just one stick', () => {
+test('concurrent trimmings on the delivery tree merge, and the last cut drops just one stick', () => {
   const game = room()
   for (const p of Object.values(game.s.players)) p.hand = { kind: 'axe', id: ++game.s.serial }
-  const tree = stickTrees.get(coneSpruce.id)!
+  const tree = stickTrees.get('tree')!
   const base = A.from(createDoc(game, 'red'))
   assert.equal(base.world.patches[tree.id], undefined)
   function cut(doc: A.Doc<GameDoc>, id: string, serial: number) {

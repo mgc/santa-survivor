@@ -516,8 +516,9 @@ test('a redwood falling near the valley edge lands in bounds and clears both han
   }
 })
 
-test('the Christmas tree and a bough support yield sticks without losing their trunk', () => {
-  for (const id of ['tree', 'forest3']) {
+test('the Christmas and mistletoe trees yield sticks without losing their trunks', () => {
+  for (const { id } of stickTrees.values()) {
+    if (smallTrees.has(id)) continue
     const t = new Trial()
     const tree = stickTrees.get(id)!
     const saw = setUp(t, beside(tree))

@@ -357,7 +357,8 @@ test('every small tree yields four loose sticks and no timber, even with a teamm
     t.ok('a', 'e')
     assert.equal(s.dropped.length, 0)
     const cut = () => t.ok('a', 'click', { choice: site.id }, a.yaw, tune.chopDelay)
-    const ice = patches.find((p) => p.iceMount && p.trunk === site)
+    const laden = patches.filter((p) => p.trunk?.id === site.id)
+    const clusterSize = laden.reduce((n, p) => n + p.capacity, 0)
     const sticks = () => s.dropped.filter((d) => d.source === site.id)
     assert.equal(s.patches[site.id], undefined)
     for (let i = 1; i <= 4; i++) {
@@ -377,10 +378,11 @@ test('every small tree yields four loose sticks and no timber, even with a teamm
         assert.equal(s.dropped.length, 1)
         t.advance(fall.end - s.now)
         assert(fall.settled)
-        if (ice) {
-          const pieces = s.dropped.filter((d) => d.source === ice.id)
-          assert.equal(pieces.length, ice.capacity)
-          for (const d of pieces) assert(d.item.kind === 'bundle' && d.item.items[0] === 'ice')
+        for (const branch of laden) {
+          const pieces = s.dropped.filter((d) => d.source === branch.id)
+          assert.equal(pieces.length, branch.capacity)
+          for (const d of pieces)
+            assert(d.item.kind === 'bundle' && d.item.items[0] === branch.item)
         }
         assert.equal(a.hp, 100, site.id)
         const aim = alongBole(fall.rest, fall.yaw, 0.5 * logLength(1, trunkSize(site.id)))
@@ -399,7 +401,7 @@ test('every small tree yields four loose sticks and no timber, even with a teamm
       if (!smallTrees.has(site.id)) assert(!s.timber[site.id])
       assert.equal(s.patches[site.id], 4 - i, site.id)
       assert.equal(sticks().length, i)
-      assert.equal(s.dropped.length, i + (i > 1 && ice ? ice.capacity : 0))
+      assert.equal(s.dropped.length, i + (i > 1 ? clusterSize : 0))
       assert.equal(a.hand, axe)
     }
     cut()
@@ -410,11 +412,11 @@ test('every small tree yields four loose sticks and no timber, even with a teamm
       assert.deepEqual(d.item.items, ['stick'])
     }
     for (let i = 0; i < 4; i++) {
-      // Face the stick when icicles have landed among the cuttings.
-      t.by('b', sticks()[0], 0, ice ? 0.4 : 0)
+      // Face the stick when cones or icicles have landed among the cuttings.
+      t.by('b', sticks()[0], 0, clusterSize ? 0.4 : 0)
       t.ok('b', 'e')
     }
-    assert.equal(s.dropped.length, ice?.capacity ?? 0)
+    assert.equal(s.dropped.length, clusterSize)
     assert(t.b.hand?.kind === 'bundle')
     assert.deepEqual(t.b.hand.items, ['stick', 'stick', 'stick', 'stick'])
     if (site.id === 'tree') {

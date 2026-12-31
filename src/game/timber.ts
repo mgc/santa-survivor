@@ -55,7 +55,14 @@ onYard(() => {
     const { model, width, height } = stands.get(id)!
     const spruce = model === 'BlueSpruce',
       birch = model === 'BirchPair'
-    const top = spruce ? 7.749 * height - 0.142 : birch ? 5.496 * height : 6.546 * height - 0.082
+    const top =
+      model === 'WhitePine'
+        ? 8.2 * height - 0.142
+        : spruce
+          ? 7.749 * height - 0.142
+          : birch
+            ? 5.496 * height
+            : 6.546 * height - 0.082
     const length = top - cutHeight
     const radius = (spruce ? 0.35 : birch ? 0.43 : 0.38) * width
     sizes.set(id, {

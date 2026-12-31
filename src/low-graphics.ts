@@ -41,8 +41,8 @@ function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Flo
     }
     return source.subarray(0, written)
   }
-  // Keep the overlapping scales on the small clusters hanging from the bow.
-  if (name === 'Cones') return simplify(source, positions, 0.33)
+  // Keep the overlapping scales on the hanging cones.
+  if (name === 'Cones' || name === 'SoloCone') return simplify(source, positions, 0.33)
   // Retain more of the features seen close up. At the default fraction
   // the cabin roof develops gaps and adjoining deck boards lose edges.
   const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)
@@ -88,9 +88,7 @@ function reducedFaces(m: Models, scene: T.Scene) {
   scene.traverse((item) => {
     if (
       item instanceof T.Mesh &&
-      ['FlagFir', 'Yule', 'FallingCrown', 'FenRedwood', 'ConeSpruce', 'YuleSuit'].includes(
-        item.name,
-      )
+      ['FlagFir', 'Yule', 'FallingCrown', 'FenRedwood', 'WhitePine', 'YuleSuit'].includes(item.name)
     )
       shapes.set(item.geometry, item.name)
   })
@@ -101,13 +99,17 @@ function reducedFaces(m: Models, scene: T.Scene) {
     // The atlas and lazy timber sections need the original topology even
     // after a context restore or an axe strike while playing on Low.
     if (['BlueSpruce', 'TimberBole', 'TimberNotch', 'BirchPair'].includes(name)) continue
-    if ((name === 'FlagFir' || name === 'Yule') && geometry === m.geometry(name)) continue
+    if (
+      (name === 'FlagFir' || name === 'WhitePine' || name === 'Yule') &&
+      geometry === m.geometry(name)
+    )
+      continue
     const positions = geometry.getAttribute('position').array
     if (!(positions instanceof Float32Array)) continue
     // Preserve the chisel rims on copper and the thin snow lip where the
     // icicles attach. Removing the lip leaves the shards floating on Low.
     if (name === 'CopperVein' || name === 'IceLedge') continue
-    // Keep the narrow ties that attach the two hanging cones to the bow.
+    // Keep the narrow tips that support the hanging cones.
     if (name === 'ConeBough') continue
     let cached = reductions.get(geometry)
     if (cached?.full !== full) {

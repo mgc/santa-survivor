@@ -255,11 +255,20 @@ test('A finished console, a saved wisp or one on its way home avoids the early F
   assert.equal(fenLead(s), 26)
 })
 
-test('Pinecones direct the crew to the right bough, including a solo invitation and a three-elf stack', () => {
+test('Pinecones direct the crew to the right bough, from a low cone to a three-elf stack', () => {
   const { s, p, next } = morning()
   s.orders = [{ kind: 'bird', day: 3, qty: 1, done: 0 }]
   s.stock.stick = 2
-  assert.match(next()!.tip, /invite a friend/)
+  assert.match(next()!.tip, /low pinecone/)
+  for (const site of patches) if (site.item === 'cone' && !site.high) s.patches[site.id] = 0
+  assert.match(next()!.tip, /Chop a blue-green pine/)
+  p.hand = { kind: 'axe', id: ++s.serial }
+  const pine = patches.find((q) => q.id === 'cone2')!.trunk!
+  const route = destination('cone2', s, p)!
+  assert.equal(route.x, pine.x)
+  assert.equal(route.z, pine.z)
+  assert.match(route.tip, /Chop the trunk/)
+  p.hand = null
   const hat = ++s.serial
   s.crowns[hat] = { x: p.x, z: p.z, yaw: 0, at: s.now, by: p.id, kind: 'crowHat' }
   assert.equal(next()?.label, 'Pinecone · High jump')
