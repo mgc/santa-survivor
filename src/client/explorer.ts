@@ -5,7 +5,7 @@ import { selectValley } from '../game/yard.ts'
 import { valley } from '../game/terrain.ts'
 import { icon, installIcons } from './icons.ts'
 import { paintLoading } from './paint-loading.ts'
-import { valleyIllustration } from './valley-map.ts'
+import { atlasView } from './valley-map.ts'
 import type { createTour } from './explore-play.ts'
 
 // The atlas can generate, compare and share valleys with no room or WebGL.
@@ -92,7 +92,7 @@ function show(seed: number, push = false) {
   copy.textContent = 'Copy link'
   error.hidden = true
   find<HTMLAnchorElement>('.play-map').href = '?new&seed=' + seed
-  chart.innerHTML = valleyIllustration()
+  chart.innerHTML = atlasView()
   const url = '?explore&seed=' + seed
   if (push) history.pushState(null, '', url)
   else history.replaceState(null, '', url)
@@ -167,9 +167,7 @@ function fromAddress() {
   const place = params.get('ride') === 'dark' ? 'dark' : params.get('visit')
   if (
     place &&
-    (['west', 'east', 'south', 'north', 'dark', 'bridge', 'fork', 'oak', 'spruce'].includes(
-      place,
-    ) ||
+    (['west', 'east', 'south', 'north', 'dark', 'fork', 'oak', 'spruce'].includes(place) ||
       [...atlas.querySelectorAll<HTMLElement>('[data-visit],[data-pin]')].some(
         (b) => (b.dataset.visit ?? b.dataset.pin) === place,
       ))

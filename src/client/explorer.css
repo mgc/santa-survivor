@@ -70,6 +70,20 @@ body.explorer {
   border: 1px solid #f9dea7;
   border-radius: 0.1em;
 }
+.chart [data-visit='bridge'] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: max(8%, 30px);
+  height: max(5.6%, 26px);
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  box-shadow: none;
+}
+.chart [data-visit='bridge']:is(:hover, :focus-visible) {
+  border-color: #fff5bc;
+  box-shadow: 0 0 0 2px #443623aa;
+}
 .chart .map.generated .map-pin {
   font:
     bold 2cqw Georgia,

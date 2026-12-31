@@ -56,6 +56,11 @@ try {
   await page.keyboard.press('m')
   await page.waitForSelector('#atlas:visible')
   assert.equal(await page.locator('.chart').innerHTML(), original)
+  await page.getByRole('button', { name: 'Visit the stone bridge' }).click()
+  await page.waitForSelector('#tour-bar:visible')
+  assert.equal(page.url(), atlas + '25&visit=bridge')
+  await page.keyboard.press('m')
+  await page.waitForURL(atlas + '25')
   assert.deepEqual(errors, [])
   console.log('✓ A 3D reroll can lose a gate, move to the square and return offline.')
 } finally {
