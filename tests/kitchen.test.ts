@@ -62,14 +62,14 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
   assert.equal(target(a, s), undefined)
   assert(indoors(t.b))
 })
-test('aim selects the Snackbar or wrapping table and each draws on its own nearby helpers', () => {
+test('aim selects the Snack bar or wrapping table and each draws on its own nearby helpers', () => {
   const t = new Trial()
   const { a, b, s } = t
   s.owned.push('ribbon')
   assert(!free(snackbar, tune.radius, s))
   t.by('a', snackbar, 0, 1.35)
   assert(free(a, tune.radius, s))
-  assert.equal(target(a, s)?.label, 'Snackbar')
+  assert.equal(target(a, s)?.label, 'Snack bar')
   t.by('b', wrap)
   b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice'] }
   s.stock.berry = 1
@@ -132,7 +132,7 @@ test('gathered ingredients turn into one transferable serial, from counter to be
   assert.equal(s.shelf.length, 0)
   assert.match(t.send('a', 'take', { id: pop.id })!, /taken/)
 })
-test('the Snackbar spends local bundles before shared stock and keeps other ingredients and extra servings', () => {
+test('the Snack bar spends local bundles before shared stock and keeps other ingredients and extra servings', () => {
   const t = new Trial()
   const { s, a, b } = t
   t.by('a', snackbar, -0.6)
@@ -642,7 +642,7 @@ test('a hotdog lets a solo elf jump to a pair branch for a minute, with taller t
   assert.match(t.send('a', 'e')!, /Lift a friend/)
 })
 
-test('hotdogs also use meat brought straight to the Snackbar, with each extra portion safely dropped', () => {
+test('hotdogs also use meat brought straight to the Snack bar, with each extra portion safely dropped', () => {
   const t = new Trial()
   const { s, a, b } = t
   t.by('a', snackbar)
@@ -856,7 +856,7 @@ test('the blue bed settles the day once, pauses paid jobs, and wakes the crew wi
   assert.equal(s.mill.output.length, 1)
 })
 
-test('the Snackbar stays open on day five but the bed cannot skip Christmas Eve', () => {
+test('the Snack bar stays open on day five but the bed cannot skip Christmas Eve', () => {
   const t = new Trial()
   const { s, a } = t
   s.day = 5
@@ -877,9 +877,26 @@ test('the Snackbar stays open on day five but the bed cannot skip Christmas Eve'
   t.reveal()
   assert.equal(s.phase, 'siege')
   assert(!indoors(s.players.a))
-  t.by('a', snackbar)
-  assert.equal(stationAt(a, s), undefined)
-  assert(t.send('a', 'craft', { choice: 'popsicle' }))
+})
+
+test('elves can share ingredients, cook and eat at the Snack bar during the siege', () => {
+  const t = new Trial()
+  t.siege()
+  const { s, a, b } = t
+  t.by('a', snackbar, -0.55)
+  t.by('b', snackbar, 0.55)
+  assert.equal(stationAt(a, s), 'kitchen')
+  assert.equal(target(a, s)?.menu, 'kitchen')
+  s.stock.berry = 1
+  b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice'] }
+  t.ok('a', 'craft', { choice: 'popsicle' })
+  assert.equal(a.hand?.kind, 'popsicle')
+  assert.equal(b.hand, null)
+  assert.equal(s.stock.berry, 0)
+  t.ok('a', 'e')
+  assert.equal(a.hand, null)
+  assert.equal(a.swiftUntil, s.now + 30000)
+  assert.equal(s.phase, 'siege')
 })
 
 test('the cabin entrance closes for the whole crew during Santa’s siege', () => {

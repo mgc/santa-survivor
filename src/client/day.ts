@@ -395,7 +395,7 @@ function directions(
               : station === 'bench'
                 ? 'Workbench'
                 : station === 'kitchen'
-                  ? 'Snackbar'
+                  ? 'Snack bar'
                   : 'Chest',
         )
       : ''
@@ -878,7 +878,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
           ? q.kind === 'bench'
             ? 'The Workbench can use your bundle'
             : q.kind === 'kitchen'
-              ? 'The Snackbar can use your bundle'
+              ? 'The Snack bar can use your bundle'
               : 'The mill can use your bundle'
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
@@ -1212,8 +1212,8 @@ export function dayView(
       tag(porchDoor, 3.55, icon('bed') + 'Cabin', 'defense')
     if (!indoors(p) && !s.drill) {
       const counterDistance = dist(p, snackbar)
-      if (s.phase !== 'siege' && counterDistance < 12 && counterDistance > tune.reach.kitchen)
-        tag(snackbar, 1.96, icon('iceCream') + 'Snackbar', 'defense')
+      if (counterDistance < 12 && counterDistance > tune.reach.kitchen)
+        tag(snackbar, 1.96, icon('iceCream') + 'Snack bar', 'defense')
       for (const kind of priorityDrops) {
         const drop = s.dropped.find(
           (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,

@@ -63,7 +63,7 @@ export function sequence(cut) {
     'Red jumps to the hole and pulls Blue out of the freezing water',
     { gain: 4 },
   )
-  cut('cook', 'stove', -0.59, 1.49, 'At the workshop Snackbar', { gain: 3 })
+  cut('cook', 'stove', -0.59, 1.49, 'At the workshop Snack bar', { gain: 3 })
   cut('cook', 'recipes', -0.06, 1.87, 'Cook a hotdog from wolf meat', { gain: 4 })
   cut('cook', 'hotdog', 0.01, 2.19, 'Turn around with a hotdog and a popsicle', {
     crop: [1248, 702, 652, 254],

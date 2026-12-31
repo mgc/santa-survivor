@@ -68,7 +68,7 @@ const mornings = [
   'Lift a friend to reach the pinecones.',
   'Bring home a sled full of supplies.',
   'Stock up on wisps for the next order.',
-  'Try the Snackbar for a warm meal.',
+  'Try the Snack bar for a warm meal.',
   'Keep an eye on your unfinished orders.',
 ]
 // Includes the unfurl and fade.

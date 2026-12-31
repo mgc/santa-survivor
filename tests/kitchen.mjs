@@ -43,14 +43,14 @@ try {
   }
   await key(a, 'm')
   await a.page.locator('[data-pin="kitchen"]').waitFor()
-  assert.match(await a.page.locator('[data-pin="kitchen"]').innerText(), /Snackbar/)
+  assert.match(await a.page.locator('[data-pin="kitchen"]').innerText(), /Snack bar/)
   assert.match(await a.page.locator('[data-pin="cabin"]').innerText(), /Cabin/)
   await shot(a, 'map')
   await a.page.locator('[data-pin="kitchen"]').click()
   t.pose(0, snackbar.x - 0.53, snackbar.z + 1.74)
   await sleep(800)
   await look(a, 0)
-  await a.page.locator('#prompt').filter({ hasText: 'Snackbar' }).waitFor()
+  await a.page.locator('#prompt').filter({ hasText: 'Snack bar' }).waitFor()
   await shot(a, 'worktop')
   await key(a, 'e')
   const craft = a.page.locator('[data-craft=popsicle]')
@@ -174,7 +174,7 @@ try {
   assert(Math.hypot(a.p.vx, a.p.vz) <= 5.61)
   await keys(a)
   console.log(
-    'Two elves gathered, shared the Snackbar, crafted, dropped, stored and ate one popsicle. Boost expired at normal speed.',
+    'Two elves gathered, shared the Snack bar, crafted, dropped, stored and ate one popsicle. Boost expired at normal speed.',
   )
   const near = async (player, position, dz = 1.72) => {
     t.pose(player.i, position.x, position.z + dz, player.p.yaw)
@@ -265,7 +265,7 @@ try {
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === bear), 'bear meat stored')
 
-  // Blue returns to the Snackbar. A single click spends the meat on
+  // Blue returns to the Snack bar. A single click spends the meat on
   // the shared shelf. Red keeps the normal four-piece limit.
   await keys(b, 's')
   await until(() => b.p.z > 4.21, 4000, 'leave the cabin')
@@ -282,7 +282,7 @@ try {
     blue.hitAt = s.now
   })
   await together((q) => q.s.players[b.id].hp === 32, 'injury')
-  await prompt(b, 'Snackbar')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   const jam = b.page.locator('[data-craft=handJam]:enabled')
   await jam.waitFor()
@@ -305,7 +305,7 @@ try {
   await sleep(450)
   await shot(b, 'healed')
   console.log('Both players saw the guest heal from 32 to 82 with Hand Jam.')
-  await prompt(b, 'Snackbar')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   await b.page.locator('[data-craft=hotdog]:enabled').click()
   await together(
@@ -320,7 +320,7 @@ try {
     (q) => q.s.players[b.id].jumpUntil > q.s.now + 56000 && !q.s.players[b.id].strongUntil,
     'hotdog high jump',
   )
-  await prompt(b, 'Snackbar')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   await b.page.locator('[data-craft=bearrito]:enabled').click()
   await together(
@@ -366,7 +366,7 @@ try {
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.kind === 'snowball', 'collect snowball')
   await near(a, snackbar)
-  await prompt(a, 'Snackbar')
+  await prompt(a, 'Snack bar')
   await key(a, 'e')
   await a.page.locator('[data-craft=iceCream]:enabled').click()
   await together(
@@ -443,6 +443,47 @@ try {
   await sleep(640)
   await shot(a, 'crowned-dawn')
   await shot(b, 'dawn')
+
+  // Miss the final order and cook at the same counter with Santa in the yard.
+  t.change((s) => {
+    s.day = s.days
+    s.orders = [{ day: s.days, kind: 'car', qty: 1, done: 0 }]
+  })
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(d.crew, 'tally')
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(d.crew, 'siege')
+  t.change((s, [red]) => {
+    red.hand = null
+    s.stock.berry = s.stock.ice = 1
+  })
+  await near(a, snackbar)
+  await prompt(a, 'Snack bar')
+  await shot(a, 'siege-worktop')
+  await key(a, 'e')
+  await a.page.getByRole('heading', { name: 'Snack bar', exact: true }).waitFor()
+  await a.page.getByRole('heading', { name: 'Snack bar supplies', exact: true }).waitFor()
+  await shot(a, 'siege-menu')
+  await craft.click()
+  await together(
+    (q) =>
+      q.s.phase === 'siege' &&
+      q.s.players[a.id].hand?.kind === 'popsicle' &&
+      !q.s.stock.ice &&
+      !q.s.stock.berry,
+    'cook during the siege',
+  )
+  await prompt(a, 'Eat berry popsicle')
+  await until(() => a.s.now - a.p.useAt >= tune.pickDelay)
+  await key(a, 'e')
+  await together(
+    (q) => q.s.players[a.id].swiftUntil > q.s.now && !q.s.players[a.id].hand,
+    'eat during the siege',
+  )
+  await key(a, 'm')
+  await a.page.locator('.order-book').filter({ hasText: 'cook at the Snack bar' }).waitFor()
+  assert.match(await a.page.locator('[data-pin="kitchen"]').innerText(), /Snack bar/)
+  await shot(a, 'siege-map')
   assert.deepEqual(d.errors, [])
 } catch (e) {
   await d.debug()

@@ -84,7 +84,7 @@ const landmarks = () => ({
   redwoods: mark(valley.nodes.grove, 'saw', 'Redwoods'),
   ...(valley.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
   cabin: mark(porchDoor, 'bed', 'Cabin', 'Rest in the blue bed.'),
-  kitchen: mark(snackbar, 'iceCream', 'Snackbar', 'Make treats at the right end of the workshop.'),
+  kitchen: mark(snackbar, 'iceCream', 'Snack bar', 'Make treats at the right end of the workshop.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
   mill: mark(mill, 'mill', 'Magic Mill'),
@@ -205,8 +205,6 @@ export function destination(
     return { ...places.cabin, tip: 'The shift has ended.' }
   if (where === 'cabin' && s.day === s.days)
     return { ...places.cabin, tip: 'The bed is off limits on Christmas Eve.' }
-  if (where === 'kitchen' && s.phase === 'siege')
-    return { ...places.kitchen, tip: 'The Snackbar is closed during the siege.' }
   if (where === 'redwoods') {
     // Follow the wood to its landing, then point to the next stocked tree.
     let nearest: Guide | undefined

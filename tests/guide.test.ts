@@ -116,11 +116,11 @@ test('hunting parts lead to storage until their designs are learned, respecting 
   }
 })
 
-test('the Snackbar and cabin waypoints describe separate places and opening hours', () => {
+test('the Snack bar and cabin waypoints describe separate places and opening hours', () => {
   const { s, p } = morning()
   const food = () => destination('kitchen', s, p)!
   const cabin = () => destination('cabin', s, p)!
-  assert.equal(food().label, 'Snackbar')
+  assert.equal(food().label, 'Snack bar')
   assert.equal(food().x, snackbar.x)
   assert.equal(food().z, snackbar.z)
   assert.match(cabin().tip, /Rest in the blue bed/)
@@ -128,7 +128,7 @@ test('the Snackbar and cabin waypoints describe separate places and opening hour
   assert.match(food().tip, /Make treats/)
   assert.match(cabin().tip, /Christmas Eve/)
   s.phase = 'siege'
-  assert.match(food().tip, /Snackbar is closed/)
+  assert.match(food().tip, /Make treats/)
   assert.match(cabin().tip, /cabin is closed/)
 })
 

@@ -1,5 +1,5 @@
 // Only the preview build imports this file. Create a real room so an
-// invite link still works after the host has reached the Snackbar.
+// invite link still works after the host has reached the Snack bar.
 import { openPeer as connect, type Join } from '../src/coop/peer.ts'
 import { snackbar } from '../src/game/yard.ts'
 import { Shift } from '../src/game/shift.ts'

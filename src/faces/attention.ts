@@ -89,7 +89,7 @@ export function eyeContact(s: World, p: Elf, people: Elf[]) {
 export function station(s: World, p: Elf, now: number) {
   if (p.sled || p.on || p.y > 0.21 || Math.abs(p.z - mill.z) > 4.1) return
   const key = stationAt(p, s)
-  if (!key || key === 'chest' || (s.phase === 'siege' && key !== 'bench')) return
+  if (!key || key === 'chest' || (s.phase === 'siege' && (key === 'mill' || key === 'wrap'))) return
   const target = key === 'wrap' ? (facingBows(p, s) ? bowMat : paperMat) : stations[key]
   const activity = p.activity
   const operating =

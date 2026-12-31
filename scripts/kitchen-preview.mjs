@@ -15,4 +15,4 @@ const site = await preview({
   preview: { host: '127.0.0.1', port, strictPort: true },
 })
 site.printUrls()
-console.log('With ingredients at the Snackbar · ' + site.resolvedUrls.local[0] + '#kitchen')
+console.log('With ingredients at the Snack bar · ' + site.resolvedUrls.local[0] + '#kitchen')

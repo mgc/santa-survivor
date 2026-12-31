@@ -152,7 +152,7 @@ export function stationAt(p: Elf, s: World) {
   return stationIds
     .filter((k) => {
       if (k === 'bench' && !hasBench(s)) return false
-      if (k === 'kitchen' && (s.phase === 'siege' || s.drill)) return false
+      if (k === 'kitchen' && s.drill) return false
       return near(p, stations[k], tune.reach[k], k, s)
     })
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
@@ -174,7 +174,7 @@ export function tableWork(p: Elf, s: World) {
 
 function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
-  if (k === 'kitchen') return { kind: k, pos, label: 'Snackbar', menu: k }
+  if (k === 'kitchen') return { kind: k, pos, label: 'Snack bar', menu: k }
   if (k === 'mill') {
     if (s.phase !== 'working') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
     const toy = s.mill.output[0] ?? emerging(s)
