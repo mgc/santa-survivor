@@ -104,6 +104,13 @@ try {
       await sleep(Math.max(0, started + 1150 - red.s.now))
       await shot(red, prefix + '-magic')
       await sleep(Math.max(0, started + 3100 - red.s.now))
+      // The fixture receives a snapshot before the browser paints it. Wait
+      // for the last counter to catch up, then verify every value on both seats.
+      await red.page
+        .locator('#tally [data-count]')
+        .last()
+        .filter({ hasText: expected.at(-1) })
+        .waitFor({ timeout: 1200 })
     }
     await Promise.all(
       d.crew.map(async (a) => {
