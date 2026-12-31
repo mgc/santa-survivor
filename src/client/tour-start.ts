@@ -1,5 +1,7 @@
+import { Vector3 } from 'three'
+import { Follow } from '../camera.ts'
 import { offset, loadInWay, type Mount } from '../game/cannon-body.ts'
-import { bearing, diff, dist } from '../game/geometry.ts'
+import { bearing, diff, dist, type Vec } from '../game/geometry.ts'
 import { seatRiders } from '../game/hauling.ts'
 import { newHorse, seatHorse } from '../game/horse.ts'
 import { onIce } from '../game/ice.ts'
@@ -13,6 +15,56 @@ import { alongTrail, length } from '../game/valley.ts'
 import type { World } from '../game/world.ts'
 import { cannonOrigin, chest, crane, forest, patches, redwoods, spawn } from '../game/yard.ts'
 import { visitor as id } from './tour-frame.ts'
+
+// Check the opening frame and the settled shoulder view with normal camera
+// collision. A perfectly walkable patch can put the lens against a hillside.
+const scout = new Follow()
+scout.resize(16, 9)
+function framing(s: World, at: Mount, subject?: Vec, height = 0.5) {
+  const p = { ...s.players[id], x: at.x, z: at.z, yaw: at.yaw, face: at.yaw }
+  scout.reset(p)
+  scout.update(p, 0, [p], undefined, s)
+  const first = scout.boom
+  scout.update(p, 0.7, [p], undefined, s)
+  const room = Math.min(first, scout.boom)
+  if (!subject) return room
+  const { x, z } = subject
+  const point = new Vector3(x, elevation(x, z) + height, z).project(scout.camera)
+  // Leave headroom below the controls for the landmark, including its top.
+  return Math.min(room, (0.94 - Math.abs(point.y)) * 4)
+}
+
+// Prefer the marked clearing or the original approach. Try nearby angles
+// only if the foreground or the slope gets in the way.
+function lookout(s: World, subject: Vec, spots: Vec[], height: number) {
+  let best = spots[0],
+    score = -Infinity
+  for (const q of spots) {
+    if (
+      !free(q, 0.6, s) ||
+      onIce(q.x, q.z) ||
+      loadInWay(s, q, 0.6) ||
+      s.barrels.some((b) => dist(q, b) < 1.1) ||
+      (s.horse && dist(q, s.horse.motion) < 1.6)
+    )
+      continue
+    const at = { ...q, yaw: bearing(q, subject) }
+    // A clear line to the centre can still be hemmed in by low boughs.
+    // Stop short of the landmark's own footprint on both sweeps.
+    const visible = (pad: number) => {
+      const edge = offset(at, 0, Math.max(0, dist(q, subject) - 2.3 - pad * 1.5))
+      return clear(q, edge, undefined, s, undefined, pad)
+    }
+    const penalty = !visible(0.35) ? 0.65 : visible(1.25) ? 0 : 0.26
+    const value = framing(s, at, subject, height) - penalty
+    if (value > score) {
+      score = value
+      best = q
+      if (value >= 0.82) break
+    }
+  }
+  return best
+}
 
 // On curved roads the tangent at the first bend can run straight into
 // a spruce. Give the rider a clear first stretch to learn the controls.
@@ -35,6 +87,9 @@ function ridingHeading(s: World, start: Mount) {
         break
       length += trailDistance(p.x, p.z) < 2.25 ? 1 : 0.55
     }
+    // A short stretch with room to see ahead beats a long one with
+    // the camera trapped directly over the saddle.
+    if (length > score && length > 0) length *= Math.min(1, framing(s, heading) / 0.76) ** 2
     if (length > score) {
       best = heading.yaw
       score = length
@@ -48,6 +103,7 @@ function ridingHeading(s: World, start: Mount) {
 function visitTree(s: World, small: boolean) {
   const p = s.players[id]
   p.hand = { kind: 'axe', id: ++s.serial }
+  let best = -Infinity
   for (const tree of small ? forest : patches) {
     if (tree.tool !== 'axe') continue
     for (let i = 0; i < 12; i++) {
@@ -60,10 +116,12 @@ function visitTree(s: World, small: boolean) {
       if (Math.abs(elevation(x, z) - elevation(tree.x, tree.z)) > 0.55) continue
       const eye = { x: x - 4 * Math.sin(yaw), z: z + 4 * Math.cos(yaw) }
       if (!clear(aim, eye, undefined, s, undefined, 0.55)) continue
-      if (toolSite(aim, target(aim, s)) === tree.id) {
-        Object.assign(p, { x, z, yaw, face: yaw })
-        return
-      }
+      if (toolSite(aim, target(aim, s)) !== tree.id) continue
+      const room = framing(s, aim, tree, 0.6)
+      if (room <= best) continue
+      Object.assign(p, { x, z, yaw, face: yaw })
+      best = room
+      if (room >= 0.8) return
     }
   }
 }
@@ -80,9 +138,14 @@ export function arrive(place: string) {
   const { timber, grove, split, holly, fen } = v.nodes
   s.horse = newHorse(s.now)
   const hollow = v.links.find((l) => l.to === 'holly' || l.from === 'holly')!
-  const stop = alongTrail(hollow.path, hollow.to === 'holly' ? hollow.length - 6.5 : 6.5)
-  const start = (point: { x: number; z: number }, yaw: number) =>
+  const nearHolly = (d: number) =>
+    alongTrail(hollow.path, hollow.to === 'holly' ? hollow.length - d : d)
+  const start = (point: Vec, yaw: number) =>
     Object.assign(p, { x: point.x, z: point.z, yaw, face: yaw })
+  function view(subject: Vec, height: number, spots: Vec[]) {
+    const eye = lookout(s, subject, spots, height)
+    start(eye, bearing(eye, subject))
+  }
   if (place === 'west' || place === 'east' || place === 'south' || place === 'north') {
     const key = place === 'north' ? 'lane' : place
     const inside = approach(key, -1.45)
@@ -91,10 +154,10 @@ export function arrive(place: string) {
     visitTree(s, place === 'spruce')
   } else if (place === 'bridge') {
     const bridge = v.river.bridge
-    const road = v.links.find((l) => l.path.includes(bridge))!
-    const approach = road.path.slice(0, road.path.indexOf(bridge) + 1)
-    const eye = alongTrail(approach, length(approach) - 11)
-    start(eye, bearing(eye, bridge))
+    const { path } = v.links.find((l) => l.path.includes(bridge))!
+    const crossing = length(path.slice(0, path.indexOf(bridge) + 1))
+    const spots = [-11, 11, -9, 9, -7, 7].map((d) => alongTrail(path, crossing + d))
+    view(bridge, 0.7, spots)
   } else if (place === 'fork') {
     const approach = v.routes[v.runGate]
     const eye = alongTrail(approach, 7)
@@ -130,19 +193,44 @@ export function arrive(place: string) {
     h.name = meadow ? 'Midnight' : 'Juniper'
     h.riders.push(id)
     h.motion.mode = 'ride'
-    p.yaw = h.motion.yaw = ridingHeading(s, meadow ?? { ...holly, yaw: bearing(holly, stop) })
+    // Check headings from saddle height, then align horse and rider.
     seatHorse(s)
-  } else if (place === 'holly') start(stop, bearing(stop, holly))
-  else if (place === 'meadow' && v.nodes.meadow) start(v.nodes.meadow, bearing(v.nodes.meadow, fen))
-  else if (place === 'fen') start(fen, 0)
-  else if (place === 'split') start(split, bearing(split, crane))
-  else if (place === 'timber') start(timber, Math.PI)
-  else if (place === 'redwoods') start(grove, bearing(grove, redwoods[0]))
-  else if (place === 'kitchen') start({ x: -14, z: 1.7 }, 0)
+    p.yaw = h.motion.yaw = ridingHeading(
+      s,
+      meadow ?? { ...holly, yaw: bearing(holly, nearHolly(6.5)) },
+    )
+    seatHorse(s)
+  } else if (place === 'holly') {
+    view(holly, 1.4, [6.5, 5, 8, 10].map(nearHolly))
+  } else if (place === 'meadow' && v.nodes.meadow) {
+    const meadow = v.nodes.meadow
+    const yaw = bearing(meadow, fen)
+    start(meadow, framing(s, { ...meadow, yaw }) >= 0.65 ? yaw : bearing(meadow, entrances.south))
+  } else if (place === 'fen') start(fen, 0)
+  else if (place === 'split' || place === 'redwoods') {
+    const quarry = place === 'split'
+    const subject = quarry ? crane : redwoods[0]
+    const center = quarry ? split : grove
+    const angle = bearing(subject, center)
+    const spots = [center]
+    // Sweep out from the approach, alternating sides of the clearing.
+    for (const distance of [9, 6]) {
+      for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7]) {
+        const yaw = angle + (step * Math.PI) / 7
+        spots.push(offset({ ...subject, yaw }, 0, distance))
+      }
+    }
+    view(subject, quarry ? 4.6 : 2.5, spots)
+  } else if (place === 'timber') {
+    view(v.arch, 2.1, [timber, { x: timber.x, z: timber.z + 2 }])
+  } else if (place === 'kitchen') start({ x: -14, z: 1.7 }, 0)
   else if (place === 'chest') start({ x: chest.x, z: 0.7 }, 0)
   else if (place === 'cannon') {
-    const view = offset(cannonOrigin, 1.45, 4.6)
-    start(view, bearing(view, cannonOrigin))
+    view(
+      cannonOrigin,
+      1.15,
+      [1.45, -1.45, 0, 2.4, -2.4].map((x) => offset(cannonOrigin, x, 4.6)),
+    )
   } else start(spawn[0], p.yaw)
   return game
 }

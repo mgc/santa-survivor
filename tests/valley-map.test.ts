@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { branches, destination, fenLead, guidance, places } from '../src/client/guide.ts'
-import { mapView, valleyArt, valleyIllustration } from '../src/client/valley-map.ts'
+import { atlasView, mapView, valleyArt, valleyIllustration } from '../src/client/valley-map.ts'
 import { duskDuration } from '../src/game/campaign.ts'
 import { stockYard, trailMetres } from '../src/game/planner.ts'
 import { newElf } from '../src/game/player.ts'
@@ -42,6 +42,8 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
     assert(!/NaN|undefined|Infinity/.test(drawing))
     assert(drawing.includes('viewBox="0 0 160 133"'))
     assert(!valleyArt().includes('data-pin'))
+    assert(atlasView().includes('data-visit="bridge"'))
+    assert(!drawing.includes('data-visit'))
     assert.equal(drawing.includes('data-pin="meadow"'), !!v.south)
     assert.equal(destination('meadow', s, p)?.x, v.nodes.meadow?.x)
     assert.equal(destination('meadow', s, p)?.z, v.nodes.meadow?.z)
@@ -78,6 +80,7 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
       // Neither an on-trail fork nor a gate flag may disappear under a label.
       for (const [x, z] of [
         ...flags.map(([x, z]) => [x, z - 3]),
+        [v.river.bridge.x, v.river.bridge.z],
         [v.nodes.fork.x, v.nodes.fork.z],
       ]) {
         const u = ((x - v.frame.x + 80) * 100) / 160

@@ -349,6 +349,18 @@ export function valleyIllustration() {
   if (!backdrop) backdrop = valley ? drawValley(valley) : woodcut()
   return backdrop
 }
+
+// The crossing is already drawn to scale. Give it a keyboard and pointer
+// target in the atlas without adding another label over the road.
+export function atlasView() {
+  const [x, y] = xy(bridge)
+  return (
+    `<button data-visit="bridge" style="${at(x, y)}"
+    title="Visit the stone bridge" aria-label="Visit the stone bridge"></button>` +
+    valleyIllustration()
+  )
+}
+
 export function mapView(s: World, p: Elf, where?: Destination) {
   const chart = valleyIllustration()
   const crew = online(s)

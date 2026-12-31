@@ -8,7 +8,7 @@ Press **M** in the square and point to a destination to see which gate leads the
 
 ### Exploring without a room
 
-Open `?explore` on a build of the game. The atlas draws locally. Enter a seed or press **R** to roll a new map. Click a place to start a 3D visit. **WASD** moves, dragging or the arrow keys turns, **Space** jumps and **E** interacts. **T** restarts the visit and **M** returns to the chart. **Play this map** opens a real room using the selected layout and needs a connection.
+Open the [Valley atlas](https://santa.horse/?explore) or add `?explore` to a local build. The atlas draws locally. Enter a seed or press **R** to roll a new map. Click a place name or the stone bridge to start a 3D visit. **WASD** moves, dragging or the arrow keys turns, **Space** jumps and **E** interacts. **T** restarts the visit and **M** returns to the chart. **Play this map** opens a real room using the selected layout and needs a connection.
 
 | URL suffix | What to look for |
 |---|---|
