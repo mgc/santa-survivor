@@ -38,7 +38,7 @@ import { tune } from './rules.ts'
 import { reinforcements, rulesFor, santaHit, santaStats } from './tuning.ts'
 import { enemyDamage, gatePackSize } from './difficulty.ts'
 import { deck, inSquare, lane, spawn } from './yard.ts'
-import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
+import { maxHealth, online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
 // approach, other enemies, revive window and powder fuses on room time.
@@ -547,8 +547,9 @@ export class Battle {
       return cancelAttacks(s)
     }
     for (const p of elves) {
-      if (p.hp < tune.maxHealth && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
-        p.hp = Math.min(tune.maxHealth, p.hp + 2 / tune.hz)
+      const cap = maxHealth(s, p)
+      if (p.hp < cap && s.now - Math.max(p.hitAt, p.healAt) > 12_000)
+        p.hp = Math.min(cap, p.hp + 2 / tune.hz)
     }
     defend(s, elves)
     const rules = rulesFor(s)

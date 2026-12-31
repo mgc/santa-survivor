@@ -43,7 +43,7 @@ import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
 import { recipes, benchIds, benchCost, benchDesign, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
-import { canRestart, live, type World } from '../game/world.ts'
+import { canRestart, live, maxHealth, type World } from '../game/world.ts'
 import { clamp } from '../game/geometry.ts'
 import { hrtfEnabled, musicMuted, muted, toggleHrtf, toggleMusic, toggleSound } from '../audio.ts'
 import { analytics, toggleAnalytics } from './analytics.ts'
@@ -866,14 +866,14 @@ export function menus(
     last = now
     if (page === 'bench') el('#modal [data-tune]').hidden = !!s.trial
     const health = el('#menu-health')
-    health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === 100)
+    health.hidden = !live(s) || (s.phase !== 'siege' && !s.dusk && p.hp === maxHealth(s, p))
     if (!health.hidden) {
       const alert = p.hp
         ? threat(s, p)
         : freezing(s, p.id)
           ? 'Freezing · Waiting for rescue'
           : keyHint('Downed · X to crawl')
-      health.classList.toggle('danger', !!alert || p.hp <= 35)
+      health.classList.toggle('danger', !!alert || p.hp <= 0.35 * maxHealth(s, p))
       html(health, icon('heart') + Math.ceil(p.hp) + (alert ? ' · ' + alert : ''))
     }
     txt(

@@ -431,7 +431,7 @@ export function recordFall(s: World, body: Corpse | FallenCrow) {
   }
   s.corpses.push(body)
 }
-export function crownFor(s: World, p: Elf) {
+export function crownFor(s: Pick<World, 'crowns'>, p: Pick<Elf, 'id'>) {
   // A new trophy replaces whichever hat the elf was wearing.
   let latest: Crown | undefined
   for (const id in s.crowns) {
@@ -440,9 +440,15 @@ export function crownFor(s: World, p: Elf) {
   }
   return latest
 }
-export function wornHat(s: World, p: Elf): Hat | undefined {
+export function wornHat(s: Pick<World, 'crowns'>, p: Pick<Elf, 'id'>): Hat | undefined {
   const award = crownFor(s, p)
   return award && (award.kind ?? 'bearCrown')
+}
+export function healthScale(s: Pick<World, 'crowns'>, p: Pick<Elf, 'id'>) {
+  return wornHat(s, p) === 'wolfHat' ? tune.wolfHealth : 1
+}
+export function maxHealth(s: World, p: Elf) {
+  return tune.maxHealth * healthScale(s, p)
 }
 export function live(s: World) {
   return (

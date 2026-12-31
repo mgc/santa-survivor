@@ -14,7 +14,7 @@ import {
   type Obstacle,
 } from './geometry.ts'
 import { playingRecorder, trapped, type Control, type Elf } from './player.ts'
-import { wornHat, type Defense, type World } from './world.ts'
+import { type Defense, type World } from './world.ts'
 import { hasBench } from './designs.ts'
 import { stepLength, tune } from './rules.ts'
 import { snowAngel } from './snow-angel.ts'
@@ -140,7 +140,6 @@ export function walkingMultiplier(s: World, at: Vec, p: Elf, now = s.now, packed
 export function speed(p: Elf, s?: World, now = s?.now ?? 0, packed = 0) {
   if (!p.hp) return 0.96
   let k = s ? walkingMultiplier(s, p, p, now, packed) : 1
-  if (s && wornHat(s, p) === 'wolfHat') k *= 1 + tune.wolfWalkGain
   if (s && Object.values(s.players).some((q) => q.on === p.id)) k *= 0.8
   if (now < p.swiftUntil) k *= 1 + tune.popsicleGain
   if (p.hand?.kind === 'barrel') k *= 0.87

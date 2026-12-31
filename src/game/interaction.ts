@@ -62,6 +62,7 @@ import {
 import { tune } from './rules.ts'
 import {
   live,
+  maxHealth,
   online,
   type Barrel,
   type Corpse,
@@ -398,7 +399,7 @@ function jamTarget(p: Elf, s: World) {
   let best: Elf | undefined
   let score = Infinity
   for (const q of online(s)) {
-    if (q.id === p.id || !q.hp || q.hp >= tune.maxHealth || Math.abs(p.y - q.y) >= 1.9) continue
+    if (q.id === p.id || !q.hp || q.hp >= maxHealth(s, q) || Math.abs(p.y - q.y) >= 1.9) continue
     const d = dist(p, q)
     const dot = Math.cos(bearing(p, q) - yaw)
     if (d > tune.reach.elf || dot < 0.89 || !clear(p, q, undefined, s)) continue
@@ -452,7 +453,7 @@ export function updateRevive(p: Elf, s: World) {
   } else {
     const hole = occupiedHole(s, friend.id)
     if (hole) pullOut(s, p, friend, hole)
-    friend.hp = 50
+    friend.hp = maxHealth(s, friend) / 2
     friend.knock = null
     friend.healAt = s.now
   }
@@ -508,7 +509,7 @@ export function settleDrink(s: World, p: Elf) {
     request.round !== s.round ||
     Math.abs(s.now - request.at) > 1900 ||
     !canInteract(p, s) ||
-    p.hp >= tune.maxHealth ||
+    p.hp >= maxHealth(s, p) ||
     above(s, p) ||
     carried(s, p.id)
   )
@@ -516,7 +517,7 @@ export function settleDrink(s: World, p: Elf) {
   const fountain = s.defenses.find((v) => v.id === request.id)
   if (!fountain || !canReachFountain(p, fountain, s) || refillSeconds(fountain, s.now)) return
   fountain.fireAt = p.drinkAt = s.now
-  p.hp = tune.maxHealth
+  p.hp = maxHealth(s, p)
 }
 
 function doorTarget(p: Elf, s: World): Target | undefined {
@@ -668,7 +669,7 @@ function nearbyTarget(
       kind: 'eat',
       pos: p,
       label: 'Eat ' + gearNames[p.hand.kind].toLowerCase(),
-      blocked: p.hand.kind === 'handJam' && p.hp >= tune.maxHealth ? 'Health full' : undefined,
+      blocked: p.hand.kind === 'handJam' && p.hp >= maxHealth(s, p) ? 'Health full' : undefined,
     }
   }
   const available = !p.hand || canStow(p.hand)
@@ -825,7 +826,7 @@ function nearbyTarget(
     const seconds = refillSeconds(fountain, s.now)
     const blocked = seconds
       ? 'Refills in ' + seconds + 's'
-      : p.hp >= tune.maxHealth
+      : p.hp >= maxHealth(s, p)
         ? 'Health full'
         : p.drink
           ? 'Pouring…'
@@ -917,7 +918,8 @@ export function use(
   markUse(p, s.now, null)
   if (p.hand?.kind === 'handJam' && (q.kind === 'heal' || q.kind === 'eat')) {
     const recipient = q.elf ?? p
-    recipient.hp = Math.min(tune.maxHealth, recipient.hp + tune.maxHealth * tune.handJamHeal)
+    const cap = maxHealth(s, recipient)
+    recipient.hp = Math.min(cap, recipient.hp + cap * tune.handJamHeal)
     recipient.jamAt = s.now
     p.hand = null
     p.aim = p.face = recipient === p ? p.face : bearing(p, recipient)

@@ -119,11 +119,12 @@ try {
   }
   await hatRecipe('wolfHat', 'Wolfskin hat')
   assert.equal(blue.p.pack[0].kind, 'axe')
-  await blue.page.locator('#belt').filter({ hasText: '+15% walk speed' }).waitFor()
+  await both((q) => q.s.players[blue.id].hp === 200, 'double health on both clients')
+  await blue.page.locator('#belt').filter({ hasText: '2× max health' }).waitFor()
   await sleep(1100)
   await shot(blue, 'wolf-hat')
   console.log(
-    '✓ Red shot the wolf. Blue chopped it, made a wolfskin hat and equipped it for +15% walking speed.',
+    '✓ Red shot the wolf. Blue chopped it, made a wolfskin hat and equipped it for 200 HP.',
   )
 
   await near(blue, bone, 1.3)

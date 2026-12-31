@@ -225,7 +225,7 @@ export const designs: Record<Design, Plan> = {
     family: 'Mobility',
     name: 'Millinery',
     price: 4,
-    effect: `Make a wolfskin hat from a wolf head for +${tune.wolfWalkGain * 100}% walking speed. A fancy crow hat made from a crow body lets you jump to pick low pinecones.`,
+    effect: `Make a wolfskin hat from a wolf head to double your health. A fancy crow hat made from a crow body lets you jump to pick low pinecones.`,
     requires: ['skis'],
     station: 'bench',
   },

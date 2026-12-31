@@ -77,7 +77,7 @@ import { elevation, openFlank } from '../game/terrain.ts'
 import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
-import { wornHat, type Sled, type World } from '../game/world.ts'
+import { maxHealth, wornHat, type Sled, type World } from '../game/world.ts'
 import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
 import { departure, fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
@@ -217,7 +217,7 @@ function inventory(s: World, p: Elf, now: number) {
     .join('')
   return (
     '<div class="plaque hp' +
-    (p.hp <= 35 ? ' hurt' : '') +
+    (p.hp <= 0.35 * maxHealth(s, p) ? ' hurt' : '') +
     '">' +
     icon('heart') +
     Math.ceil(p.hp) +
@@ -672,7 +672,8 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return key + '<span>' + title + '<small>' + detail + '</small></span>'
   }
   if (q.kind === 'heal' && q.elf) {
-    const gain = Math.ceil(Math.min(tune.maxHealth - q.elf.hp, tune.maxHealth * tune.handJamHeal))
+    const cap = maxHealth(s, q.elf)
+    const gain = Math.ceil(Math.min(cap - q.elf.hp, cap * tune.handJamHeal))
     return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>Hand Jam · +${gain} HP</small></span>`
   }
   if (q.kind === 'eat' && q.blocked && t?.kind === 'handJam')
@@ -1025,8 +1026,8 @@ export function dayView(
     const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const health =
-      q.hp < 100 && q.hp
-        ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
+      q.hp < maxHealth(s, q) && q.hp
+        ? '<span class="health"><i style="width:' + frames(q.hp / maxHealth(s, q)) + '"></i></span>'
         : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
     const seated = q.slip ? slipPose(q, now).down : 0
@@ -1595,7 +1596,7 @@ export function dayView(
     )
     danger.classList.toggle('freezing', freezing(s, p.id))
     danger.style.opacity = String(
-      Math.max(p.hp < 25 ? 0.44 : 0, p.hitAt ? clamp(1 - (now - p.hitAt) / 420, 0, 1) : 0),
+      Math.max(p.hp < 0.25 * maxHealth(s, p) ? 0.44 : 0, p.hitAt ? clamp(1 - (now - p.hitAt) / 420, 0, 1) : 0),
     )
   }
 }

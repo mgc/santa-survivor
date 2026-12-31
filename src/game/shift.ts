@@ -104,7 +104,16 @@ import {
 import { offer, orderChange, orderRolls, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { register, SledRides } from './stats.ts'
-import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
+import {
+  canRestart,
+  live,
+  ended,
+  maxHealth,
+  newWorld,
+  online,
+  type Phase,
+  type World,
+} from './world.ts'
 import { patches, quarryBarrels, selectValley, spawn } from './yard.ts'
 import { randomMapSeed } from './map-seed.ts'
 
@@ -348,7 +357,13 @@ export class Shift {
       p.strongUntil = 0
       limitBundle(s, p)
       const { hand, pack, footwear, connected } = p
-      Object.assign(p, newElf(p.i, p.id, s.day), { hand, pack, footwear, connected })
+      Object.assign(p, newElf(p.i, p.id, s.day), {
+        hand,
+        pack,
+        footwear,
+        connected,
+        hp: maxHealth(s, p),
+      })
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
     }
     for (const sled of s.sleds) {

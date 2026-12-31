@@ -1068,6 +1068,8 @@ for (const hat of ['wolfHat', 'crowHat', 'bearCrown'] as const) {
     const awards = Object.values(again.replica.s.crowns)
     assert.equal(awards.length, 1)
     assert.equal(awards[0].kind, hat)
+    for (const p of Object.values(again.replica.s.players))
+      assert.equal(p.hp, hat === 'wolfHat' && awards[0].by === p.id ? 200 : 100)
     assert(!again.replica.s.dropped.length && !again.replica.s.corpses.length)
   })
 }

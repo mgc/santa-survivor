@@ -13,7 +13,6 @@ import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName, layout } from './keys.ts'
 import { Vector3, type Camera } from 'three'
 import { elevation, openFlank } from '../game/terrain.ts'
-import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { rulesFor } from '../game/tuning.ts'
@@ -37,7 +36,7 @@ import { presentCapacity } from '../game/cannon-body.ts'
 import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
-import { canRestart, crownFor, ended, live, online, wornHat, type World } from '../game/world.ts'
+import { canRestart, crownFor, ended, live, maxHealth, online, wornHat, type World } from '../game/world.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -126,7 +125,7 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     const alone = total < 2
     const pending = preview && !preview.canChoose ? preview.check : undefined
     // Only identify a player once their actual seat is known.
-    const healthy = p.hp === tune.maxHealth
+    const healthy = p.hp === maxHealth(s, p)
     you.hidden = !!preview || (alone && healthy)
     if (!you.hidden) {
       const { x, y, z } = p

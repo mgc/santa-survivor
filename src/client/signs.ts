@@ -57,7 +57,7 @@ export function wispHint(n: number) {
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const wearBonus: Record<Hat | Footwear, string> = {
   bearCrown: `+${tune.crownCapacity} carry capacity`,
-  wolfHat: `+${tune.wolfWalkGain * 100}% walk speed`,
+  wolfHat: `${tune.wolfHealth}× max health`,
   crowHat: 'Jump for pinecones',
   shoes: `+${tune.snowGain * 100}% on snow · Ice grip`,
   skis: `+${tune.snowGain * 100}% on snow · Glide downhill`,

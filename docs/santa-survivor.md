@@ -112,7 +112,7 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 
 | Hat | How to obtain it | While worn |
 |---|---|---|
-| Wolfskin hat | Craft from 1 wolf head | +15% walking speed |
+| Wolfskin hat | Craft from 1 wolf head | 2× max health |
 | Fancy crow hat | Craft from 1 crow body | Jump high enough to pick low pinecones alone while wearing it. |
 | Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 

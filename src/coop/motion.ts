@@ -5,7 +5,7 @@ import { horseSlots, riderSlot, type HorseSlot } from '../game/mounts.ts'
 import { hitchedSled } from '../game/tow.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
-import { recordFall, type Enemy, type Sled, type World } from '../game/world.ts'
+import { healthScale, recordFall, type Enemy, type Sled, type World } from '../game/world.ts'
 import type { Shift } from '../game/shift.ts'
 import { tune } from '../game/rules.ts'
 
@@ -301,8 +301,11 @@ export class MotionStream {
         m.time = s.now
         // Only live shifts regenerate health. An older pose should never
         // heal damage already received through the lobby document.
+        // Send base-health units. A pose can cross a hat change in the document.
         if (s.phase !== 'waiting')
-          m.health = Object.fromEntries(Object.values(s.players).map((q) => [q.id, q.hp]))
+          m.health = Object.fromEntries(
+            Object.values(s.players).map((q) => [q.id, q.hp / healthScale(s, q)]),
+          )
       }
       for (const e of s.enemies) {
         const v = enemyPose(e)
@@ -456,7 +459,8 @@ export class MotionStream {
       }
       for (const [id, hp] of Object.entries(m.health ?? {})) {
         const q = s.players[id]
-        if (q?.hp && hp > q.hp) q.hp = hp
+        if (!q?.hp) continue
+        q.hp = Math.max(q.hp, Math.min(tune.maxHealth, hp) * healthScale(s, q))
       }
     } else if (game.coordinator) {
       for (const { dx, dz, ...hit } of m.hits ?? []) {

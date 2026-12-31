@@ -18,7 +18,7 @@ export const tune = {
   fullSpeed: 0.93, // fraction of each ride's top speed needed to run someone down
   strongCapacity: 8,
   crownCapacity: 1,
-  wolfWalkGain: 0.15,
+  wolfHealth: 2,
   popsicleGain: 0.6,
   walkGain: 0.2,
   snowGain: 0.3,

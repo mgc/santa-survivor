@@ -2,9 +2,8 @@ import { features, type Expression } from './head.ts'
 import { danger, eyeContact, station } from './attention.ts'
 import { clamp } from '../game/geometry.ts'
 import { guarding, dodging } from '../game/duel.ts'
-import { live, type World } from '../game/world.ts'
+import { live, maxHealth, type World } from '../game/world.ts'
 import { lastBite, playingRecorder, trapped, type Elf } from '../game/player.ts'
-import { tune } from '../game/rules.ts'
 import { freezing, ice } from '../game/ice.ts'
 import { snowAngel } from '../game/snow-angel.ts'
 import type { Acting } from './rig.ts'
@@ -133,7 +132,7 @@ function respond(start: number, random: () => number) {
     if (s.phase === 'waiting') {
       if (
         recent(p.hitAt, now, 245) &&
-        (p.hp < tune.maxHealth ||
+        (p.hp < maxHealth(s, p) ||
           people.some((q) => q.activity?.kind === 'slap' && q.activity.victim === p.id))
       )
         return { name: 'Alarm', tip: -0.16, roll: 0.21 }

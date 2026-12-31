@@ -4,7 +4,7 @@ import { isFootwear, isWearable, type Hat, type Footwear } from './items.ts'
 import { clear } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { crownFor, type Corpse, type Crown, type World } from './world.ts'
+import { crownFor, maxHealth, type Corpse, type Crown, type World } from './world.ts'
 
 // The first landing is close enough to pick up without turning away from
 // the bench. Spread additional pieces around the elf when making a batch.
@@ -47,6 +47,7 @@ export function awardCrown(s: World, body: Corpse) {
 // the default. Only the previous trophy falls off when another replaces it.
 function wear(s: World, id: number, award: Crown) {
   const p = s.players[award.by]
+  const before = maxHealth(s, p)
   const old = crownFor(s, p)
   if (old) {
     for (const key in s.crowns) {
@@ -62,6 +63,8 @@ function wear(s: World, id: number, award: Crown) {
     }
   }
   s.crowns[id] = award
+  // Preserve the fraction left, including 0 HP, on every swap and trophy award.
+  p.hp *= maxHealth(s, p) / before
   limitBundle(s, p)
 }
 

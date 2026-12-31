@@ -5,7 +5,7 @@ import { carcassTarget } from '../src/game/carcasses.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { crowFall, crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
-import { strike, weaponStats } from '../src/game/damage.ts'
+import { hurt, strike, weaponStats } from '../src/game/damage.ts'
 import { flightTime } from '../src/game/drops.ts'
 import { swings } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
@@ -17,6 +17,7 @@ import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { crownFor, wornHat } from '../src/game/world.ts'
 import { bench, chest, patches } from '../src/game/yard.ts'
+import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
 const spot = { x: 0, z: 6 }
@@ -190,7 +191,8 @@ test('wolf heads and fallen crows travel to the bench before either hat can be w
   t.by('a', wolfHat, 0, 0.5)
   t.ok('a', 'e')
   assert.equal(wornHat(s, a), 'wolfHat')
-  assert.equal(speed(a, s), normal * 1.15)
+  assert.equal(speed(a, s), normal)
+  assert.equal(a.hp, 200)
   assert.equal(speed(b, s), normal)
   assert(!s.dropped.some((d) => d.item.kind === 'bearCrown'))
 
@@ -206,6 +208,7 @@ test('wolf heads and fallen crows travel to the bench before either hat can be w
   const gear = structuredClone([a.hand, a.pack])
   t.ok('a', 'e')
   assert.equal(wornHat(s, a), 'crowHat')
+  assert.equal(a.hp, 100)
   assert.equal(speed(a, s), normal)
   assert.deepEqual([a.hand, a.pack], gear)
   const old = s.dropped.find((d) => d.item.kind === 'wolfHat')!
@@ -215,15 +218,67 @@ test('wolf heads and fallen crows travel to the bench before either hat can be w
   t.advance(flightTime(old))
   t.ok('b', 'e')
   assert.equal(wornHat(s, b), 'wolfHat')
-  assert.equal(speed(b, s), normal * 1.15)
+  assert.equal(speed(b, s), normal)
+  assert.equal(b.hp, 200)
   assert(!s.dropped.includes(old))
   t.next()
   assert.equal(wornHat(t.s, t.a), 'crowHat')
   assert.equal(wornHat(t.s, t.b), 'wolfHat')
+  assert.equal(t.b.hp, 200)
   const bear = spawnEnemy(t.s, 'bear', spot)
   strike(t.s, bear, bear.hp, t.a)
   assert.equal(crownFor(t.s, t.a), t.s.crowns[bear.id])
   assert.equal(t.s.dropped.find((d) => d.item.kind === 'crowHat')?.item.id, body.id)
+})
+
+test('a wounded elf keeps the same health fraction on swapping hats, syncing and rejoining', () => {
+  const t = new Trial()
+  const { s, a } = t
+  a.hp = 63
+  const peer = replica(t.game)
+  const check = (hp: number) => {
+    for (const world of [s, peer.sync(), peer.join()]) assert.equal(world.players.a.hp, hp)
+  }
+  t.by('a', spot)
+  const item = { id: ++s.serial, kind: 'wolfHat' as const }
+  s.dropped.push({ ...spot, item, from: spot, at: s.now - 1000 })
+  t.ok('a', 'e')
+  check(126)
+  assert(hurt(s, a, 25))
+  check(101)
+  const bear = spawnEnemy(s, 'bear', spot)
+  strike(s, bear, bear.hp, a)
+  check(50.5)
+  const dropped = s.dropped.find((d) => d.item.id === item.id)!
+  t.advance(flightTime(dropped))
+  t.by('a', dropped, 0, 0.4)
+  t.ok('a', 'e')
+  check(101)
+})
+
+test('reviving, feeding and regenerating a wolfskin wearer can refill the extra heart', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  t.by('b', spot)
+  s.dropped.push({
+    ...spot,
+    item: { id: ++s.serial, kind: 'wolfHat' },
+    from: spot,
+    at: s.now - 1000,
+  })
+  t.ok('b', 'e')
+  t.by('a', b)
+  assert(hurt(s, b, 200))
+  t.holdE('a')
+  assert.equal(b.hp, 100)
+  a.hand = { id: ++s.serial, kind: 'handJam' }
+  assert.equal(target(a, s)?.elf, b)
+  t.ok('a', 'e')
+  assert.equal(b.hp, 200)
+  b.hp = 198
+  t.advance(12_000)
+  t.step(2 * tune.hz)
+  assert.equal(b.hp, 200)
 })
 
 test('12 Days keeps crows from the same roost distinct on the shelf and through a batch craft', () => {

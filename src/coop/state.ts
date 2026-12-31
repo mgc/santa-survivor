@@ -14,7 +14,7 @@ import {
 import { ingredientIds, isPriorityDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { animalHole, icePose, type IceHole } from '../game/ice.ts'
-import type { Corpse, Enemy, Sled, World } from '../game/world.ts'
+import { healthScale, type Corpse, type Enemy, type Sled, type World } from '../game/world.ts'
 import { awardCrown } from '../game/wearables.ts'
 import { emptyStats, totals, type Stats, type Total } from '../game/stats.ts'
 import type { Shift } from '../game/shift.ts'
@@ -146,7 +146,14 @@ function shared(s: World) {
     orders: lines,
     delivered: unsettled ? delivered - parked.length : delivered,
     parked: Object.fromEntries(parked.map((t) => [t.id, t])),
-    players: Object.fromEntries(Object.entries(players).map(([id, p]) => [id, member(p)])),
+    // Store base HP so a contested hat can only double the winning elf's health.
+    players: Object.fromEntries(
+      Object.entries(players).map(([id, p]) => {
+        const q = member(p)
+        q.hp /= healthScale(s, p)
+        return [id, q]
+      }),
+    ),
     sleds: sleds.map(({ id, cargo, riders, pusher, unloadedAt, hitched, crashAt }) => ({
       id,
       cargo,
@@ -743,7 +750,8 @@ export class Projection {
         prev.hp > 0 &&
         q.hp > 0
       )
-        q.hp = prev.hp
+        q.hp = prev.hp / healthScale(s, prev)
+      q.hp *= healthScale(w, q)
       // A remote dismount can arrive before its first pose on foot. Clear
       // the derived seat height and runner velocity along with the claim.
       if (p.sled && p.sled !== q.sled) dismount(s, p)
