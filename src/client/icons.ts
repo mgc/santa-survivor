@@ -22,7 +22,8 @@ const gold = color('gold'),
   mint = color('mint'),
   green = color('fir')
 const dark = 'var(--ink-line,#182035)',
-  ivory = 'var(--detail,#fff4d4)'
+  ivory = 'var(--detail,#fff4d4)',
+  ivoryFill = `var(--enamel,${ivory})`
 const path = (d: string, fill: string, stroke = dark, w = 1.5) =>
   '<path d="' + d + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + w + '"/>'
 const ink = (d: string, stroke = dark, width = 1.6) => path(d, 'none', stroke, width)
@@ -183,12 +184,12 @@ const designs: Record<Design, string> = {
     disc(24, 24, 2.4, blue) +
     disc(16, 15, 2.8, wood),
   wand:
-    disc(24, 7, 7.2, '#69e6ff55', 'none') +
+    disc(24, 7, 7.2, 'var(--ink-line,#69e6ff55)', 'none') +
     path('M3 26L23.5 5.5L26 8L7 30Q2 31 3 26Z', wood) +
-    ink('M7 26L23 9', '#ffc585', 1.15) +
-    path('M2 26L9 19L13 23L6 30Q2 31 2 26Z', '#81462b') +
-    ink('M9 20L12 23M6 23L9 26', gold, 1.5) +
-    disc(24, 7, 4.3, ivory, '#77ecfd', 1.8),
+    ink('M7 26L23 9', 'var(--enamel,#ffc585)', 1.15) +
+    path('M2 26L9 19L13 23L6 30Q2 31 2 26Z', 'var(--enamel,#81462b)') +
+    ink('M9 20L12 23M6 23L9 26', `var(--ink-line,${gold})`, 1.5) +
+    disc(24, 7, 4.3, ivoryFill, 'var(--enamel,#77ecfd)', 1.8),
   cane:
     path('M3 28L17 6C24 -4 37 6 28 15L23 12Q27 7 22 9L8 31Z', ivory) +
     ink('M7 22L11 25M12 15L16 18M16 8L21 11M23 4L24 7M29 7L26 10', red, 3),
@@ -211,7 +212,7 @@ const designs: Record<Design, string> = {
     disc(27, 4, 3.6, red),
   armor:
     path('M3 5L10 2Q16 10 22 2L29 5L27 12L24 13L26 27L16 31L6 27L8 13L5 12Z', wood) +
-    ink('M11 7L10 25M16 9V28M21 7L22 25', '#703a22', 1.3) +
+    ink('M11 7L10 25M16 9V28M21 7L22 25', 'var(--ink-line,#703a22)', 1.3) +
     ink('M6 11L16 13L26 11M7 23L16 25L25 23', dark, 3) +
     disc(16, 17, 6, gold) +
     disc(16, 17, 4, green, dark, 0.7) +
@@ -260,7 +261,7 @@ const designs: Record<Design, string> = {
     ink('M19 19L27 7', ivory, 1.3) +
     disc(20, 18, 3, gold),
   boneKnife:
-    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', `var(--enamel,${ivory})`) +
+    path('M10 19L18 8Q22 4 30 2L24 14L15 23Z', ivoryFill) +
     ink('M14 19L25 8L20 16', 'var(--ink-line,#c69158)', 1.4) +
     path('M3 26L10 17L16 23L7 30Q2 31 3 26Z', red) +
     ink('M6 23L10 27M8 20L13 25', ivory, 1.3) +
@@ -282,7 +283,7 @@ const designs: Record<Design, string> = {
     ink('M7 15L28 10', gold, 1.4),
   recorder:
     '<g transform="rotate(40 16 16)">' +
-    path('M14 -1H18L20 5V9L18.7 11V26L20.5 30Q16 33 11.5 30L13.3 26V11L12 9V5Z', ivory) +
+    path('M14 -1H18L20 5V9L18.7 11V26L20.5 30Q16 33 11.5 30L13.3 26V11L12 9V5Z', ivoryFill) +
     path('M12 7H20V11H12ZM12 25H20V28H12Z', red, dark, 1) +
     ink('M14.5 4H17.5', dark, 2) +
     [13, 16, 19, 22].map((y) => disc(16, y, 1.1, dark, dark, 0)).join('') +

@@ -171,6 +171,17 @@ try {
       })
     })
     assert(middle, 'Recorder connects Barricade to Chocolate fountain on the middle branch')
+    // The shared SVG stamps must take their colors from each upgrade diamond.
+    for (const id of ['wand', 'armor', 'recorder']) {
+      const paints = await a.page
+        .locator(`#stamp-${id} [fill]`)
+        .evaluateAll((shapes) =>
+          shapes.flatMap((shape) => [shape.getAttribute('fill'), shape.getAttribute('stroke')]),
+        )
+      assert(paints.length > 0, id)
+      for (const paint of paints)
+        assert.match(paint, /^(none$|var\(--(enamel|ink-line|detail),)/, id)
+    }
     assert.equal(await a.page.locator('#rates').count(), 0)
     assert.doesNotMatch(await a.page.innerText('#night-go'), /Anyone can undo|reset ready votes/)
     await waitFor(a, '#night-go', 'Ready for dawn')
