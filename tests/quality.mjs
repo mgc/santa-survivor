@@ -74,6 +74,16 @@ try {
   await shown('#labels > div:not(.bearing)', /^Red$/)
   await host.page.locator(own + ':not(.hit)').waitFor()
   assert.deepEqual(await flashes.jsonValue(), ['Red'])
+  assert.equal(await host.page.locator('#labels .own-health .i-heart').count(), 0)
+  const besideName = await page.locator(redBar).evaluate((meter) => {
+    const range = document.createRange()
+    range.selectNodeContents(meter.closest('#labels > div'))
+    range.setEndBefore(meter)
+    const name = range.getBoundingClientRect()
+    const bar = meter.getBoundingClientRect()
+    return bar.left > name.right && Math.abs(bar.y + bar.height / 2 - name.y - name.height / 2) < 2
+  })
+  assert(besideName, 'The health bar should sit to the right of the teammate name')
   await hold('handJam')
   await shown('#prompt', 'Heal Red')
   await shot(guest, 'hand-jam')

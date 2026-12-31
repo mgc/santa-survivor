@@ -1069,11 +1069,8 @@ export function dayView(
     const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const title = name + toy + distance
-    const row = injured(q)
-      ? '<span class="elf-vitals"><span>' + title + '</span>' + healthBar(q) + '</span>'
-      : title
-    if (elfTag(s, q, row, cls, stacked)) return
+    const title = name + toy + distance + (injured(q) ? healthBar(q) : '')
+    if (elfTag(s, q, title, cls, stacked)) return
 
     direction(p, q, name + distance, cls, q.y >= p.y)
   }
@@ -1138,16 +1135,14 @@ export function dayView(
     const riding = p.horse && riderSlot(s, p.id)
     if (injured(p)) {
       const stacked = !!p.on || !!above(s, p)
-      elfTag(s, p, icon('heart') + healthBar(p), 'own-health', stacked)
+      elfTag(s, p, healthBar(p), 'own-health', stacked)
     }
     for (const q of others) {
-      // Rescue markers already name their targets. Leave shared handles
-      // and seats clear of duplicate names, but still show injuries.
+      // Rescue markers already name their targets. Keep shared handles and
+      // seats clear unless an injury needs a name and a health bar.
       if (!q.connected || q.id === guide?.playerId) continue
-      if (load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))) {
-        if (injured(q)) elfTag(s, q, healthBar(q))
-        continue
-      }
+      const sharing = load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))
+      if (sharing && !injured(q)) continue
       teammate(
         p,
         q,

@@ -953,27 +953,6 @@ main:has(#fps:not([hidden])) #start-keys {
   height: 100%;
   transition: width 0.12s;
 }
-#labels .elf-vitals {
-  display: grid;
-  justify-items: center;
-  gap: 0.24em;
-  min-width: 4.1em;
-  padding-bottom: 0.12em;
-}
-#labels .elf-vitals > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 0.29em;
-}
-#labels .elf-health {
-  display: block;
-  width: 100%;
-  min-width: 4.1em;
-  height: max(5px, 0.42em);
-  border-radius: 1em;
-  box-shadow: 0 0 0 1px #04101d, inset 0 0 0 1px #fff2;
-  background: #351d26;
-}
 #labels .elf-health i {
   background: #7af2ad;
   border-radius: inherit;
@@ -985,13 +964,16 @@ main:has(#fps:not([hidden])) #start-keys {
   background: #ff6055;
 }
 #labels .own-health {
-  padding: 0.18em 0.45em 0.18em 0.3em;
+  padding: 0.22em 0.32em;
   background: #061622dc;
   border-radius: 1em;
 }
 #labels .own-health .elf-health {
   width: 5.2em;
   height: max(6px, 0.5em);
+  border-radius: 1em;
+  box-shadow: 0 0 0 1px #04101d, inset 0 0 0 1px #fff2;
+  background: #351d26;
 }
 #labels .elf-health.hit {
   animation: health-hit 0.4s ease-out;
