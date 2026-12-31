@@ -24,7 +24,7 @@ All six heads were built locally. No project files went to a generation service,
 
 ## In the game
 
-The game has [ten default profiles](../src/game/profile.ts). The six-elf images below show the earlier cast. To check a custom face in play, use the lobby pencil or **Workbench → Character**, then **Save elf**. Compare the [sleeping face](design/frost-on-glass.md#the-3d-room) during Dream Upgrades and the [portrait](../src/client/elf-portrait.ts) in the results table.
+The game has [ten default profiles](../src/game/profile.ts). The six-elf images below show the earlier cast. To check a custom face in play, use the lobby pencil or **Workbench → Character**, then **Save elf**. Compare the [sleeping face](design/frost-on-glass.md#the-3d-room) during Slumber and the [portrait](../src/client/elf-portrait.ts) in the results table.
 
 ![Six elves face the camera between Santa’s letter and the roster](../evidence/characters/lobby-6.jpg)
 

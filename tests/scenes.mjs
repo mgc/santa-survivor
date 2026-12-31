@@ -401,7 +401,7 @@ async function emptyOpening(d, report, t) {
   await shot(red, 'empty-tally')
   await phase(d.crew, 'snowflake', 10000)
   await settle(2310)
-  assert.equal(await red.page.locator('.night-head h1').textContent(), 'Dream Upgrades')
+  assert.equal(await red.page.locator('.night-head h1').textContent(), 'Slumber')
   await shot(red, 'snowflake')
   assert.equal(await red.page.getAttribute('[data-node="walk"]', 'aria-pressed'), 'true')
   await blue.page.locator('#planning [data-select="walk"] .i-walk').waitFor()

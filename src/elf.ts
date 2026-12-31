@@ -30,7 +30,7 @@ import { snowHeight } from './snow.ts'
 import { elfSupport, snowDepth, wading } from './game/snowpack.ts'
 import type { SnowPaths } from './game/snow-paths.ts'
 import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
-import { lastBite, playingRecorder, type Elf } from './game/player.ts'
+import { facingOut, lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { snowAngel } from './game/snow-angel.ts'
 import { defaults } from './game/profile.ts'
 import { angelPose, bootPose, slipPose, stepLength } from './stride.ts'
@@ -462,6 +462,8 @@ export function elf(
       const throwable = item?.kind === 'grenade' || item?.kind === 'snowball'
       const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || throwable
       const placing = isPlaceable(item)
+      const atDoor = facingOut(p)
+      const carryYaw = atDoor ? p.face : p.yaw
       // Wind the ribbons in over the right mat, fold paper over the left.
       // Walking or turning away releases the pose.
       const mat = work?.toy.wrap ? bowMat : paperMat
@@ -497,7 +499,7 @@ export function elf(
           : flourish > 0.1
             ? bearing(p, mat)
             : (sighted || placing) && !riding && !cheering
-              ? p.yaw
+              ? carryYaw
               : runner && !p.horse
                 ? -runner.rotation.y
                 : p.face
@@ -538,7 +540,7 @@ export function elf(
         // square to the rail and keeps one hand on it during a slap.
         if (grip || p.horse) yaw = p.face
         else if (runner && p.pushing) yaw = -runner.rotation.y
-        else if (archery && !p.slip) yaw = p.yaw
+        else if (archery && !p.slip) yaw = carryYaw
         else yaw += error * ease(dt, wet ? 5.5 : since < 330 ? 28 : 16)
       }
       turn = mix(turn, clamp(error * 0.93, -1, 1), ease(dt, 9))
@@ -878,7 +880,8 @@ export function elf(
           -0.048 + turn * 0.084,
         )
       }
-      const nock = bow(p, now, yaw, archery, bowShot, fold > 0.15)
+      const aim = archery && atDoor ? { yaw, angle: p.angle, power: 0 } : bowShot
+      const nock = bow(p, now, yaw, archery, aim, fold > 0.15)
       if (cargo) {
         // Each elf cradles their load outside a different thigh. Leave
         // the space between the riders clear, including on banked turns.

@@ -1,4 +1,4 @@
-import { beds, indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
+import { beds, entry, indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
 import { isSaw, carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
 import { horseSlots, riderSlot } from './game/mounts.ts'
@@ -23,7 +23,7 @@ import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
 import { snowHeight } from './snow.ts'
 import { center as faceCenter } from './faces/geometry.ts'
 import { isPriorityDrop, isPlaceable, isToy } from './game/items.ts'
-import { spawnYaw, type Elf } from './game/player.ts'
+import { facingOut, spawnYaw, type Elf } from './game/player.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
 import { LobbyFrame } from './lobby.ts'
 import { live, type World } from './game/world.ts'
@@ -153,21 +153,27 @@ export class Follow {
       if (Math.abs(view.yaw) + Math.abs(view.pitch) < 0.001) view.yaw = view.pitch = 0
     }
     yaw += view.yaw
+    const k = 1 - Math.exp(-dt * 19)
     if (indoors(p)) {
-      // Look straight up the runner. On phones, slide the crop as the
-      // player steps off the rug, without changing the movement axes.
+      // Follow every step, stopping at the threshold so the elf can
+      // walk out beneath the camera. In bed, follow the sleeper.
+      const bed = p.sleepRound && p.i !== undefined ? beds[p.i] : undefined
+      const x = bed ? loftX + bed.pillowX / loftScale : p.x
+      const follow = reducedMotion || !indoors(a) ? 1 : k
+      a.x += (x - a.x) * follow
+      a.z += (Math.min(entry.z, p.z) - a.z) * follow
+
+      // Keep the lens beneath the ridge. Shift the projection to follow
+      // the last steps under the eaves without rotating the walking axes.
+      const tilt = 0.287
       const half = Math.max(0.382, 0.414 / c.aspect)
-      const across =
-        p.sleepRound && p.i !== undefined ? beds[p.i].pillowX : (p.x - loftX) * loftScale
-      const crop = Math.max(0, 0.676 - half * c.aspect)
-      c.filmOffset =
-        c.getFilmWidth() *
-        crop *
-        1.19 *
-        Math.sign(across) *
-        clamp((Math.abs(across) - 1.02) / 4.5, 0, 1)
-      c.position.set(loftX, 5.36 / loftScale, 14.1 / loftScale)
-      c.rotation.set(-0.287, 0, 0)
+      const across = (a.x - loftX) * loftScale
+      const track = 1.42 * Math.tanh(across / 1.42)
+      const back = 14.1 + 0.64 * (a.z - entry.z) * loftScale
+      const depth = (back - a.z * loftScale) * Math.cos(tilt) + (5.36 - 1.2) * Math.sin(tilt)
+      c.filmOffset = (c.getFilmWidth() * (across - track)) / depth
+      c.position.set(loftX + track / loftScale, 5.36 / loftScale, back / loftScale)
+      c.rotation.set(-tilt, 0, 0)
       c.fov = MathUtils.radToDeg(2 * Math.atan(half))
       c.updateProjectionMatrix()
       c.updateMatrixWorld()
@@ -177,7 +183,6 @@ export class Follow {
       c.filmOffset = 0
       c.updateProjectionMatrix()
     }
-    const k = 1 - Math.exp(-dt * 19)
     // Looking down the runners should line up with W. Anchor the boom
     // over the bed so the handle arc doesn't swing the camera out wide.
     // Keep a failed one-elf heave in the normal side view. The camera
@@ -301,7 +306,8 @@ export class Follow {
     // An elf standing directly behind a trap can completely hide the
     // preview. Look down along the same yaw while carrying a kit. Linger
     // briefly after setting it down so the new object stays in view.
-    const kit = isPlaceable(p.hand)
+    const atDoor = facingOut(p)
+    const kit = !atDoor && isPlaceable(p.hand)
     // Stay under the roof at the workbench. Kits deploy out on the snow.
     if (kit && !p.sled && !p.horse && !p.on && !onDeck(p.x, p.z)) this.holdKit = 0.39
     else this.holdKit = p.hand || p.sled || p.on || !p.hp ? 0 : Math.max(0, this.holdKit - dt)
@@ -504,7 +510,7 @@ export class Follow {
     if (Math.abs(this.passing) < 0.0001) this.passing = 0
     const side = this.passing * (1 - this.counter) * (1 - this.table)
     const zoom = Math.abs(side)
-    const bow = p.hand?.kind === 'bow' && p.hp && state && !p.pushing
+    const bow = !atDoor && p.hand?.kind === 'bow' && p.hp && state && !p.pushing
     this.archery += ((bow ? 1 : 0) - this.archery) * (1 - Math.exp(-dt * 9))
     if (this.archery < 0.0001) this.archery = 0
     const tension = bow && p.drawing ? draw({ drawing: p.drawing }, state.now) : 0

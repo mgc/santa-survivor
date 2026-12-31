@@ -75,8 +75,8 @@ const surfaceVertex = /* glsl */ `
     local=position;
     vec3 p=local;
     #ifdef LINEN
-      // Lift only the collar and the shoulders, not the oak frame or the pillow.
-      p.y+=lift*smoothstep(.68,1.15,p.y)*(1.-smoothstep(.54,1.92,p.z));
+      // Only the occupied duvet and the hands resting on it have weight.
+      p.y+=lift*_surface.w;
     #endif
     point=(modelMatrix*vec4(p,1.)).xyz;
     N=mat3(modelMatrix)*normal;
@@ -97,7 +97,7 @@ const surfaceVertex = /* glsl */ `
 
 const surfaceFragment = /* glsl */ `
   uniform sampler2D paint;
-  uniform float age,night,cloud,bounce;
+  uniform float age,night,cloud,bounce,ambient;
   uniform vec3 lamps[6];
   varying vec3 point,local,N,pigment,finish;
   ${flame}
@@ -127,8 +127,11 @@ const surfaceFragment = /* glsl */ `
     tint=mix(tint,vec3(1.81,.717,.42),dusk);
     float cool=(.122+.878*max(0.,dot(n,normalize(window))))/(1.+.098*dot(window,window));
     float side=(.146+.854*max(0.,dot(n,normalize(dormer))))/(1.+.37*dot(dormer,dormer));
+    // At bedtime the room loses its fill light. Keep the blue window
+    // spill on the sleepers and let the two wicks light the near wood.
     vec3 light=mix(vec3(.092,.065,.087),vec3(.564,.466,.427),day)*(.97+.48*n.y);
-    light+=vec3(.121,.07,.061)*max(n.z,0.)+tint*(cool+.513*side);
+    light+=vec3(.121,.07,.061)*max(n.z,0.);
+    light=ambient*light+tint*(cool+.513*side)*(.56+.44*ambient);
     vec3 spec=rim*(cool+side)*tint*.112;
     vec3 base=pigment;
     vec2 uv=vec2(local.x+.43*local.z,local.y+.63*local.z);
@@ -141,6 +144,7 @@ const surfaceFragment = /* glsl */ `
       vec3 dir=normalize(v);
       float power=j<2?1.52:(j==5?2.83:j==4?2.417:3.28);
       float warm=power*pulse(age+1.655*float(j))/(.25+dot(v,v));
+      warm*=mix(.12+.66/(1.+3.5*dot(v,v)),1.,ambient);
       // The firebox lights the room through the grate. Its iron casing
       // catches a little of the spill without glowing like the coals.
       if(j==5) warm*=.12+.88*smoothstep(.03,.68,dot(v,v));
@@ -157,9 +161,9 @@ const surfaceFragment = /* glsl */ `
       #endif
       vec3 grain=texture2D(paint,board*vec2(.42,5.32)+.088*brush.x).rgb-.5;
       base*=max(.48,1.+.47*brush.x+.33*brush.z+(1.-.78*brass)*(.73*grain.x+.51*grain.z));
-      spec+=brass*vec3(1.,.612,.246)*(.33*rim+3.41*pow(max(0.,dot(n,normalize(vec3(-.51,.66,.62)))),23.));
+      spec+=ambient*brass*vec3(1.,.612,.246)*(.33*rim+3.41*pow(max(0.,dot(n,normalize(vec3(-.51,.66,.62)))),23.));
       #ifdef OAK
-        light+=vec3(.344,.176,.097)*(.22+.78*max(0.,n.y));
+        light+=ambient*vec3(.344,.176,.097)*(.22+.78*max(0.,n.y));
         ao=mix(ao,1.,bounce);
         base*=1.+bounce*(1.-finish.x);
         ao*=mix(.31,1.,smoothstep(.03,.342,point.y));
@@ -172,7 +176,7 @@ const surfaceFragment = /* glsl */ `
           spec+=tint*(.037+.163*rim);
         }
         // Lamplight reflected along the sloping rafters.
-        light+=vec3(.68,.293,.116)*smoothstep(2.72,4.,y)*(.14+.86*max(n.z,0.));
+        light+=ambient*vec3(.68,.293,.116)*smoothstep(2.72,4.,y)*(.14+.86*max(n.z,0.));
         ao*=1.-.635*smoothstep(5.42,9.12,z);
         ao*=1.-.39*smoothstep(3.81,7.32,y);
         ao*=1.-.38*smoothstep(5.52,6.43,x)*(1.-smoothstep(.04,.72,y));
@@ -194,7 +198,7 @@ const surfaceFragment = /* glsl */ `
           light+=tint*shaft*(.576+1.212*day);
           spec+=tint*(.018+.071*day)*shaft;
           ao*=1.-.74*exp(-feet);
-          if(y>.004 && x<.973){
+          if(y>.004 && x<1.94){
             base*=.866+.129*brush.x+.116*brush.z;
             light+=vec3(.201,.159,.222);
             float line=abs(fract((x+z)*18.)-.5);
@@ -210,7 +214,7 @@ const surfaceFragment = /* glsl */ `
       base*=1.+.37*brush.x+.27*brush.z;
       vec3 key=normalize(vec3(-sign(point.x)*.52,.92,1.));
       float diffuse=.34+.66*max(0.,dot(n,key));
-      light+=vec3(.592,.459,.379)*diffuse;
+      light+=ambient*vec3(.592,.459,.379)*diffuse;
       spec*=.27;
       #ifdef LINEN
         // Two courses of stitching follow the round of the quilt.
@@ -230,7 +234,7 @@ const surfaceFragment = /* glsl */ `
         ao*=mix(1.,.486,smoothstep(.55,.778,abs(local.x)));
       #endif
       #ifdef FACE
-        light+=vec3(.745,.374,.221)*diffuse;
+        light+=ambient*vec3(.745,.374,.221)*diffuse;
         spec+=vec3(.14,.29,.61)*rim*night*max(0.,dot(n,normalize(window)));
         spec+=vec3(.073,.037,.016)*pow(max(0.,dot(n,normalize(key+view))),19.);
       #endif
@@ -331,6 +335,8 @@ export function cabin(m: Models) {
   const gable = new T.Group()
   scene.add(gable)
   cabinWindows(gable, m, sky)
+  const windowStockings = new T.Group()
+  gable.add(windowStockings)
   const stove = new T.Group()
   stove.position.set(hearth.x, 0.168, hearth.z - 0.072)
   stove.rotation.y = -0.34
@@ -341,7 +347,10 @@ export function cabin(m: Models) {
   function fitWindow(scale: number, sill: number) {
     gable.scale.set(scale, scale, 1)
     gable.position.y = sill - 0.365 * scale
+    // As the glass widens over the beds, clear the tips of the nightcaps.
+    windowStockings.position.y = 2.37 + Math.min(0.3, 2 * (scale - 1))
   }
+  const fill = { value: 1 }
   function surface(kind: 'ROOM' | 'OAK' | 'LINEN' | 'FACE' | 'KNIT', dyes = {}) {
     return new T.ShaderMaterial({
       vertexColors: true,
@@ -349,6 +358,7 @@ export function cabin(m: Models) {
       defines: { [kind]: 1 },
       uniforms: {
         ...sky,
+        ambient: fill,
         paint: { value: m.paint },
         lamps: { value: lights },
         bounce: { value: 0 },
@@ -394,14 +404,14 @@ export function cabin(m: Models) {
 
     const stocking = new T.Mesh(m.geometry('Stocking'), surface('KNIT', dyes))
     stocking.scale.x = -side
-    if (end) stocking.position.set(side * 2.743, 2.819, gableZ + 0.244)
+    if (end) stocking.position.set(side * 2.47, 0, gableZ + 0.244)
     else {
       // Leave the open window seat clear on the right.
       const peg = z * loftScale
       stocking.position.set(side * 5.883, 3.175, peg)
       stocking.rotation.y = -side * 0.83
     }
-    const wall = end ? gable : scene
+    const wall = end ? windowStockings : scene
     wall.add(stocking)
 
     const faceMaterial = surface('FACE', dyes)
@@ -422,6 +432,7 @@ export function cabin(m: Models) {
     sleeper.add(head, cap, rest)
     sleeper.position.set(0, -1.461, -0.269)
     const pillow = new T.Group()
+    pillow.position.set(-0.012, end ? 1.376 : 1.324, 0.37)
     pillow.rotation.set(end ? -0.079 : -0.268, end ? 0.224 : -0.916, 0.042, 'YXZ')
     pillow.scale.setScalar(1.171)
     pillow.add(sleeper)
@@ -436,9 +447,8 @@ export function cabin(m: Models) {
       dyes.cloth.value.setHex(look ? wool[look.color] : 0x78777f)
       quilt.geometry = m.geometry(asleep ? 'DreamQuilt' : 'DayQuilt')
       pillow.visible = asleep
-      dyes.lift.value = asleep ? 0.011 * Math.sin(1.57 * sky.age.value + i * 2.1) : 0
+      dyes.lift.value = asleep ? 0.015 * Math.sin(1.57 * sky.age.value + i * 2.1) : 0
       if (!asleep || !look) return
-      pillow.position.set(-0.012, (end ? 1.376 : 1.324) + dyes.lift.value, 0.37)
       wear(crownFor(world, player))
       if (previous && sameFace(previous, look)) return
       custom?.dispose()
@@ -463,6 +473,7 @@ export function cabin(m: Models) {
 
   function dressRoom(seconds: number, world: World, now: number, dream: boolean) {
     const { night, cloud, intensity, snow, storm } = skyConditions(world, now)
+    fill.value = dream ? 0.12 : 1
     sky.age.value = seconds
     sky.night.value = dream ? 1 : night
     sky.cloud.value = dream ? 0 : cloud
@@ -470,7 +481,7 @@ export function cabin(m: Models) {
     sky.snow.value = dream || snow || storm ? 1 : 0
     m.daylight.value = 1 - sky.night.value
     rim.intensity = 1.37 + 1.468 * m.daylight.value
-    ambient.intensity = 1.38 + 0.51 * m.daylight.value
+    ambient.intensity = fill.value * (1.38 + 0.51 * m.daylight.value)
     lamp.intensity = 9.74 + 0.63 * Math.sin(seconds * 7.1)
     occupants.visible = !dream
     const crew = online(world)

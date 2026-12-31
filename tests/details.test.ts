@@ -702,8 +702,10 @@ test('the same ten beds follow seat colours, occupancy, the valley clock and the
   loft.enter(3, camera, s, s.deadline - 100)
   assert.equal(pegs[0].night.value, 1)
   assert.equal(pegs[0].snow.value, 1)
+  assert.equal(pegs[0].ambient.value, 1)
   c.connected = false
   loft.update(4, s, 16 / 9)
+  assert(pegs[0].ambient.value < 0.2)
   assert.equal(pegs[8].assigned.value, 0)
   assert.equal(parts('DreamQuilt').length, 2)
   assert.equal(parts('DayQuilt').length, 8)
@@ -713,6 +715,33 @@ test('the same ten beds follow seat colours, occupancy, the valley clock and the
     assert(Math.abs(Math.abs(scale.x) - scale.y) < 1e-6)
     assert(Math.abs(scale.y - scale.z) < 1e-6)
   }
+})
+
+test('breathing lifts the quilt over the chest while the pillow and head stay still', () => {
+  const loft = cabin(m)
+  const s = newWorld()
+  s.players.a = newElf(0, 'a')
+  loft.update(1, s, 16 / 9)
+  const quilt = loft.scene.getObjectByProperty('geometry', m.geometry('DreamQuilt')) as T.Mesh<
+    T.BufferGeometry,
+    T.ShaderMaterial
+  >
+  const { position, _surface } = quilt.geometry.attributes
+  let chest = 0
+  for (let i = 0; i < position.count; i++) {
+    const weight = _surface.getW(i)
+    const z = position.getZ(i)
+    if (z < 0.4 || position.getY(i) < 0.75 || z > 2.15) assert.equal(weight, 0)
+    if (z > 0.6 && z < 1.03 && weight > 0.9) chest++
+  }
+  assert(chest > 0)
+  const head = loft.scene.getObjectByProperty('geometry', m.geometry('DreamHead0'))!
+  const pose = head.getWorldPosition(new V())
+  const lift = quilt.material.uniforms.lift
+  assert(lift.value > 0)
+  loft.update(3, s, 16 / 9)
+  assert(lift.value < 0)
+  assert.deepEqual(head.getWorldPosition(new V()), pose)
 })
 
 test('the shelf sits over the chest and stays below the tall dream planning panel', () => {
@@ -1941,6 +1970,28 @@ test('Hand Jam drips below the mitten, spreads on landing and returns to shape o
   props.inHand(item, load)
   load.updateMatrixWorld()
   assert(new T.Box3().setFromObject(glob, true).equals(held))
+})
+
+test('carried gear leaves the elf facing out on the steps until the player aims', () => {
+  const rig = elf(new T.Scene(), m, 0)
+  const p = newElf(0)
+  Object.assign(p, doorstep, { useAt: 4000, useCue: 'door', face: Math.PI, aim: Math.PI })
+  function settle(yaw: number) {
+    p.yaw = yaw
+    for (let frame = 0; frame < 30; frame++) {
+      m.shadows.begin(p.x, p.z)
+      rig.update(p, 5000 + frame * 16, 1 / 60, [p])
+    }
+    return -rig.root.rotation.y
+  }
+  for (const kind of ['bow', 'shotgun', 'snowball', 'barricade'] as const) {
+    p.hand = { kind, id: 1 }
+    assert(Math.cos(settle(0)) < -0.99, kind)
+    assert(Math.sin(settle(Math.PI / 2)) > 0.99, kind)
+  }
+  p.hand = { kind: 'bow', id: 1 }
+  p.drawing = { at: 5000, item: p.hand.id }
+  assert(Math.cos(settle(0)) > 0.99)
 })
 
 test('every elf and held item grow 50% in the cabin and return to yard size on exit', () => {

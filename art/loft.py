@@ -29,7 +29,6 @@ def casement(b, width, sill, peak, eave, mullion):
         b.beam((x, (sill + eave) / 2, 0), (0, eave + 0.23 * (peak - eave), 0), k, 0.087, walnut)
         b.beam((x, (sill + eave) / 2, 0), (0, sill, 0), k, 0.087, walnut)
     b.box((0, (sill + peak) / 2, 0), (k * 1.16, peak - sill, 0.115), walnut)
-    b.ball((0, (sill + eave) / 2, 0.072), (k * 1.74, k * 1.74, k * 0.84), brass, 18, 10)
     b.box((0, sill - 0.095, 0.126), (2 * width + 0.56, 0.192, 0.524), cherry)
     b.box((0, sill - 0.025, 0.143), (2 * width + 0.61, 0.054, 0.516), honey)
     b.ball((0, sill, -0.116), (width, 0.079, 0.145), snow, 26, 6, noise=0.068)
@@ -93,23 +92,24 @@ def shell(b):
 
 def carpet(b):
     # Deep indigo wool, a double edge, and two knotted ends.
-    b.box((0, 0.011, 1.932), (1.916, 0.028, 8.69), "263d66", 0.01)
-    for z in (-1.13, 0.91, 2.95, 4.99):
+    width, length, middle = 3.84, 10.1, 1.25
+    b.box((0, 0.011, middle), (width, 0.028, length), "263d66", 0.01)
+    for z in (-2.75, -0.75, 1.25, 3.25, 5.25):
         first = len(b.v)
-        flake(b, 0, 0, 0, 0.298, "59688a")
+        flake(b, 0, 0, 0, 0.44, "7786a1")
         place(b, first, (0, 0.024, z), rot(-pi / 2, "X"))
     for s in (-1, 1):
-        for k, color in [(0.872, "ce9c60"), (0.92, "a87f55")]:
-            b.box((s * k, 0.026, 1.932), (0.017, 0.004, 8.66), color)
+        for inset, color in [(0.162, "ce9c60"), (0.06, "a87f55")]:
+            b.box((s * (width / 2 - inset), 0.026, middle), (0.026, 0.004, length - 0.03), color)
+        z = middle + s * length / 2
         for j in range(5):
-            b.box((0, 0.026, 1.932 + s * (4.235 + j * 0.022)),
-                  (1.889, 0.005, 0.012), "a48961" if j % 2 else "d1ac76")
-        z = 1.932 + 4.345 * s
-        for i in range(-32, 33):
-            x = i * 0.029
+            b.box((0, 0.026, z - s * (0.022 + j * 0.034)),
+                  (width - 0.03, 0.005, 0.017), "a48961" if j % 2 else "d1ac76")
+        for i in range(-56, 57):
+            x = i * 0.034
             b.tube([(x, 0.023, z), (x, 0.025, z + s * 0.037),
                     (x + rand(-0.017, 0.017), 0.011, z + s * rand(0.094, 0.132))],
-                   0.011, shade(cream, rand(0.56, 1.0)), 5)
+                   0.013, shade(cream, rand(0.56, 1.0)), 5)
 
 
 def four_poster(b):

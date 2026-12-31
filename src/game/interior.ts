@@ -6,15 +6,16 @@ import type { Obstacle, Vec } from './geometry.ts'
 // moving the rest of the party or duplicating anyone's inventory.
 export const loftX = 160
 export const loftScale = 0.69
-export const indoors = (p: Vec) => Math.abs(p.x - loftX) < 10 && Math.abs(p.z) < 12
+export const indoors = (p: Vec) => Math.abs(p.x - loftX) < 10 && Math.abs(p.z) < 17
 // Scale around each elf's boots. The camera and walking coordinates stay fixed.
 export const cabinElfScale = 1.5
 export const porchDoor = { x: -11.91 + cabinOffset, z: -3.9 }
 export const porchReach = 3.28
-// Face the open snow lane toward the workshop. Straight away from
-// the stairs puts the camera against the wall and the elf on the ice.
-export const yardYaw = Math.PI / 2
 export const doorstep = { x: porchDoor.x, z: -1.75 }
+export const entry = { x: loftX, z: 5.95 / loftScale }
+// Keep the sign at the fringe and let the elf walk past it, out of frame.
+export const runnerEnd = { x: loftX, z: 6.59 / loftScale }
+export const exitMat = { x: loftX, z: 10.32 / loftScale }
 // The stage is in metres. Keep the bed positions, walkable aisle, camera
 // and projected prompts on the same grid, facing the gable at negative Z.
 export const gableZ = -5.478
@@ -33,7 +34,7 @@ export const floor = {
   left: loftX - halfRoom,
   right: loftX + halfRoom,
   north: -4.556 / loftScale,
-  south: 7.08 / loftScale,
+  south: exitMat.z + 0.86,
 }
 
 // Seat numbers survive reconnects and profile changes. Alternate sides
@@ -103,6 +104,4 @@ export function bedStep(i: number) {
   return { x: end ? loftX + side * 1.46 : x - (side * 0.55) / loftScale, z }
 }
 export const bedside = { x: loftX - 1.25 / loftScale, z: (gableZ + 0.727) / loftScale }
-export const entry = { x: loftX, z: 5.95 / loftScale }
-export const exitMat = { x: loftX, z: 6.59 / loftScale }
 export const onExitMat = (p: Vec) => indoors(p) && p.z >= exitMat.z

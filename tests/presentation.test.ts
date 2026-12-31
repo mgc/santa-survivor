@@ -3,7 +3,16 @@ import test from 'node:test'
 import * as T from 'three'
 import { treeScale } from '../src/tree-wire.ts'
 import { Follow } from '../src/camera.ts'
-import { beds, bedStep, entry, loftScale, loftX } from '../src/game/interior.ts'
+import {
+  beds,
+  bedStep,
+  doorstep,
+  entry,
+  exitMat,
+  loftScale,
+  loftX,
+  porchDoor,
+} from '../src/game/interior.ts'
 import { center as faceCenter } from '../src/faces/geometry.ts'
 import { newElf } from '../src/game/player.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -21,11 +30,12 @@ test('each bed can be found from the runner and its sleeper stays in frame on ta
     rig.resize(w, h)
     for (const [i, bed] of beds.entries()) {
       const p = Object.assign(newElf(i), entry)
+      rig.reset(p)
       rig.update(p, 1 / 60)
       const foot = new T.Vector3(bed.x, 1.95, bed.z).project(rig.camera)
       assert(Math.abs(foot.x) < 1 && Math.abs(foot.y) < 1)
       Object.assign(p, bedStep(i), { sleepRound: 1 })
-      rig.update(p, 1 / 60)
+      for (let frame = 0; frame < 30; frame++) rig.update(p, 1 / 60)
       for (const edge of [-0.4, 0.4]) {
         const x = loftX + (bed.pillowX + edge) / loftScale
         const hat = new T.Vector3(x, 2.3, bed.pillowZ / loftScale).project(rig.camera)
@@ -34,6 +44,61 @@ test('each bed can be found from the runner and its sleeper stays in frame on ta
     }
     rig.update(newElf(0), 1 / 60)
     assert.equal(rig.camera.filmOffset, 0)
+  }
+})
+
+test('the cabin camera tracks through the centre of the rug and lets the elf walk out of frame', () => {
+  const rig = new Follow()
+  rig.resize(1440, 810)
+  const p = Object.assign(newElf(0), entry)
+  rig.reset(p)
+  rig.update(p, 1 / 60)
+  const start = rig.camera.position.clone()
+  p.x += 0.1
+  p.z -= 0.1
+  rig.update(p, 1 / 60)
+  assert(rig.camera.position.x > start.x && rig.camera.position.z < start.z)
+  for (const x of [5.4, 1.1, 0, -1.1, -5.4]) {
+    p.x = loftX + x / loftScale
+    p.z = 2.17 / loftScale
+    rig.update(p, 1 / 60, [], undefined, undefined, true)
+    const chest = new T.Vector3(p.x, 1.2 / loftScale, p.z).project(rig.camera)
+    assert(Math.abs(chest.x) < 0.001 && Math.abs(chest.y) < 0.6)
+    assert.equal(rig.camera.rotation.y, 0)
+  }
+  Object.assign(p, exitMat)
+  rig.update(p, 1 / 60, [], undefined, undefined, true)
+  assert(rig.camera.position.distanceTo(start) < 0.001)
+  const hat = new T.Vector3(p.x, 3, p.z).project(rig.camera)
+  assert(hat.y < -1)
+})
+
+test('the porch view frames the elf against the door until they aim or move', () => {
+  const rig = new Follow()
+  const s = newWorld()
+  s.phase = 'working'
+  const p = newElf(0)
+  s.players[p.id] = p
+  Object.assign(p, doorstep, { yaw: 0, face: Math.PI, useCue: 'door' })
+  rig.resize(1280, 720)
+  const settle = () => {
+    for (let i = 0; i < 45; i++) rig.update(p, 1 / 60, [p], undefined, s)
+    return rig.camera.position.clone()
+  }
+  rig.reset(p)
+  const porch = settle()
+  const door = new T.Vector3(porchDoor.x, 2.2, porchDoor.z).project(rig.camera)
+  const elf = new T.Vector3(p.x, 1.2, p.z).project(rig.camera)
+  assert(Math.abs(door.x) < 0.01 && Math.abs(elf.x) < 0.01 && elf.y < door.y)
+  for (const kind of ['bow', 'barricade'] as const) {
+    rig.reset(p)
+    p.vx = 0
+    p.hand = { kind, id: 1 }
+    assert(settle().distanceTo(porch) < 0.01)
+    if (kind === 'bow') p.drawing = { at: 0, item: 1 }
+    else p.vx = 1
+    assert(settle().distanceTo(porch) > 0.1)
+    p.drawing = null
   }
 })
 

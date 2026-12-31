@@ -128,7 +128,7 @@ try {
     t.advance(t.s.deadline - t.s.now)
     t.advance(3500)
     await see('#tally-heading', 'Day ' + day + ' complete')
-    await see('#next-night', day === 12 ? 'Vacation' : 'Dream Upgrades')
+    await see('#next-night', day === 12 ? 'Vacation' : 'Slumber')
     if (day === 11) await see('#tally', '1 day until Christmas Eve')
     if (day === 12) {
       await see('#tally', 'Every order filled!')

@@ -48,6 +48,7 @@
   color: var(--ice);
 }
 #modal .panel:has(.control-layout) {
+  width: min(66rem, 94vw);
   gap: 0.46rem;
   padding-block: 0.8rem;
 }

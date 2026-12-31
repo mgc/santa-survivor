@@ -172,7 +172,7 @@ export function tally() {
       }
       if (age >= cue.total || reduced.matches) rolling.length = 0
       const nextName =
-        !left ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Dream Upgrades' : 'Dawn'
+        !left ? (t.missing.length ? 'Siege' : 'Vacation') : t.bank ? 'Slumber' : 'Dawn'
       txt(next, nextName + ' · ' + Math.max(0, Math.ceil((s.deadline - now) / 1000)) + 's')
     }
   }

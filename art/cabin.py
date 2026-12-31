@@ -152,6 +152,8 @@ def bedding(b, asleep=True):
         place(b, pillow, (0, 0.87, 0.272), rot(-1.39, "X"))
 
     # Draped duvet. The embroidery on each square follows the actual folds.
+    cover = len(b.v)
+
     def quilt(u, t, stitch=0):
         a = u * 1.563
         x = (0.763 - 0.041 * t**12) * sin(a)
@@ -239,6 +241,14 @@ def bedding(b, asleep=True):
                 ],
                 hand,
             )
+
+    # The pillow and mattress share this mesh but never rise. Keep the
+    # hands and stitched trim together with the cloth under them.
+    b.breath = np.zeros(len(b.v), dtype=np.float32)
+    for i in range(cover, len(b.v)):
+        _, depth, height = b.v[i]  # Blender Z up, feet toward -Y
+        chest = exp(-((depth + 0.82) / 0.59) ** 2)
+        b.breath[i] = chest * min(1, max(0, (height - 0.76) / 0.32))
 
 
 def stove(b):
@@ -351,7 +361,10 @@ for build, name, clay in [
     (bearrito, "Bearrito", Clay()),
 ]:
     build(clay)
-    clay.build(name)
+    mesh = clay.build(name).data
+    if name == "DreamQuilt":
+        breath = mesh.attributes.new(name="_breath", type="FLOAT", domain="POINT")
+        breath.data.foreach_set("value", clay.breath)
 with open(os.path.join(work, "sleepers.json")) as file:
     heads = [head(data).build(f"DreamHead{i}") for i, data in enumerate(json.load(file))]
 if not os.getenv("FAST"):

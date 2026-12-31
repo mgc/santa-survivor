@@ -219,7 +219,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         const hint =
           s.day === s.days
             ? 'No upgrades left. Prepare to fight Santa.'
-            : `Unlock ${designs[r.requires].name} in Dream Upgrades.`
+            : `Unlock ${designs[r.requires].name} in Slumber.`
         return `<article class="entry">${icon(k)}<div><h4>${products[k].name} <small>Locked</small></h4>
           <p>${hint}</p></div></article>`
       }

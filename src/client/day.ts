@@ -9,7 +9,7 @@ import {
   loftX,
   porchDoor,
   porchReach,
-  exitMat,
+  runnerEnd,
 } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
@@ -1073,9 +1073,11 @@ export function dayView(
     // their name and health to the pillow until they get back up.
     let node
     if (q.sleepRound) {
-      const { pillowX, pillowZ } = beds[q.i]
-      const pillow = { x: loftX + pillowX / loftScale, z: pillowZ / loftScale }
-      node = tag(pillow, 3.03, title, cls)
+      const { pillowX, pillowZ, side, end } = beds[q.i]
+      // Keep the two names by the window over the caps, clear of the stockings.
+      const x = pillowX + (end ? side * 0.37 : 0)
+      const pillow = { x: loftX + x / loftScale, z: pillowZ / loftScale }
+      node = tag(pillow, end ? 3.2 : 3.03, title, cls)
     } else node = tag(q, labelHeight(s, q, stacked), title, cls, stacked)
     // Changing distance or equipment rebuilds the label. Only the first
     // visible meter for a given hit gets the flash.
@@ -1169,7 +1171,7 @@ export function dayView(
         // A portrait crop may only show the foot of the last bed. Keep
         // the marker on its own quilt even when the player stands beside it.
         const foot = project(b, 1.95)
-        if (foot.x >= 0 && foot.x <= innerWidth) {
+        if (!foot.behind && foot.x >= 0 && foot.x <= innerWidth && foot.y <= innerHeight) {
           const x = b.x + b.side * (b.end ? 0.72 : 1.14) / loftScale
           const pt = project({ x, z: b.z }, 1.95)
           put(label(swatch(p) + 'Your bed', 'gear bunk'), pt.x, pt.y, true)
@@ -1297,7 +1299,7 @@ export function dayView(
       if (tag(b, height, icon(b.kind) + caption, 'defense') && ++placed >= 3) break
     }
     if (indoors(p)) {
-      if (tip.hidden && p.z >= 2.5) tag(exitMat, 1.46, 'Yard ↓', 'defense')
+      if (tip.hidden && p.z >= 2.5) tag(runnerEnd, 1.46, 'Yard ↓', 'defense')
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
       tag(porchDoor, 3.55, icon('bed') + 'Cabin', 'defense')
     if (!indoors(p) && !s.drill) {
@@ -1518,9 +1520,10 @@ export function dayView(
       const atFeet = project(p, 0)
       const above = project(p, p.y + 2.5 * cabinElfScale)
       const bottom = atFeet.y + innerHeight * 0.117
-      // At the near end, the space above a hat belongs to the next bed.
+      // At the near end, place the prompt on the rug beside the elf.
+      // The camera follows their coat and the next bed is above their hat.
       if (q?.kind === 'bed' && bottom >= innerHeight * 0.88) {
-        put(tip, innerWidth * 0.5, innerHeight * 0.81)
+        put(tip, atFeet.x, innerHeight * 0.81, false, -beds[p.i].side * innerHeight * 0.14)
         return
       }
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24

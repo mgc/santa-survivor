@@ -4,7 +4,7 @@
 
 A crew of one to ten elves has five or twelve shifts to fill Santa’s orders. Make the toys, wrap them and put them under the courtyard fir. Clear the whole list by the Christmas Eve bell and the crew gets a beach vacation. Leave one gift outstanding and Santa comes to collect in person. **If every elf goes down together, the run ends immediately**, even on the first morning.
 
-[Run](#run-structure) · [First gift](#first-gift) · [Workshop](#workshop-and-magic) · [Orders](#orders-and-deliveries) · [Forest](#forest-and-hauling) · [Scoring](#nightly-scoring) · [Dream Upgrades](#the-snowflake) · [Combat](#elves-and-damage) · [Endings](#christmas-eve) · [Controls](#controls) · [Playtests](#playtest-checks)
+[Run](#run-structure) · [First gift](#first-gift) · [Workshop](#workshop-and-magic) · [Orders](#orders-and-deliveries) · [Forest](#forest-and-hauling) · [Scoring](#nightly-scoring) · [Slumber](#the-snowflake) · [Combat](#elves-and-damage) · [Endings](#christmas-eve) · [Controls](#controls) · [Playtests](#playtest-checks)
 
 This spec describes the current game. The [implementation spec](santa-survivor-implementation.md) explains how it works. See [art direction](README.md#art-direction) for the visual references.
 
@@ -114,7 +114,7 @@ Follow the **Snack bar** pin to the red counter at the right end of the workshop
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-In Dream Upgrades, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
+In Slumber, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
 Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
 
@@ -196,7 +196,7 @@ Keep the toy’s identity and finish through handoffs, storage, drops, slaps and
 
 ### Building and placing defenses
 
-Unlock a design in Dream Upgrades, pay materials for each unit at the Workbench, carry the kit to open snow, turn to aim the preview and press **E**. A blocked placement keeps the kit in hand. **X** drops an inactive kit. Leave the deck, fir, spawn area, resources and occupied ground clear. The valley holds up to 36 placed defenses and six sleds.
+Unlock a design in Slumber, pay materials for each unit at the Workbench, carry the kit to open snow, turn to aim the preview and press **E**. A blocked placement keeps the kit in hand. **X** drops an inactive kit. Leave the deck, fir, spawn area, resources and occupied ground clear. The valley holds up to 36 placed defenses and six sleds.
 
 | Defense | Effect |
 |---|---|
@@ -221,7 +221,7 @@ Each line asks for a specific toy and count. The crew sees the new list at dawn,
 
 Day two adds two presents for a pair and three for crews of three to ten after difficulty scaling. Solo targets on day two are four on Easy, six on Medium and seven on Hard. For a pair on Easy in Quick Game, the five base targets are **24, 6, 6, 7 and 26** with both toy families unlocked by day three.
 
-From day four, each target can shift by one present either way with equal chances for −1, 0 and +1. Dream Upgrades shows the possible range. The planner still checks materials, time and debt before issuing the order.
+From day four, each target can shift by one present either way with equal chances for −1, 0 and +1. Slumber shows the possible range. The planner still checks materials, time and debt before issuing the order.
 
 From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
@@ -326,11 +326,11 @@ The bell closes deliveries. The score settles once the square is clear. The ship
 
 An extra console in Basic paper with a bow earns four delivery points. That includes two for the console, one for the bow and one for the extra. Using Fancy paper brings the total to five. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
-After tally on every night before Christmas Eve, a positive balance opens **Dream Upgrades**. An empty bank skips directly to morning. Night one always opens after a completed shift. The night of December 23 is the last opportunity to spend. Christmas Eve still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
+After tally on every night before Christmas Eve, a positive balance opens **Slumber**. An empty bank skips directly to morning. Night one always opens after a completed shift. The night of December 23 is the last opportunity to spend. Christmas Eve still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 
 ## The Snowflake
 
-**Dream Upgrades** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
+**Slumber** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
 The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Nimbleness**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
 
@@ -527,6 +527,6 @@ Watch where a new pair hesitates on the first delivery. Ask which order is still
 
 ### Reference material
 
-[The Longest Night](README.md#art-direction) · [Opening and mornings](README.md#opening-and-mornings) · [Detached workshop](design/workshop-layouts/detached/README.md) · [Valley](design/map-ideas/README.md) · [Dream Upgrades](design/frost-on-glass.md) · [Endings](design/endings/README.md)
+[The Longest Night](README.md#art-direction) · [Opening and mornings](README.md#opening-and-mornings) · [Detached workshop](design/workshop-layouts/detached/README.md) · [Valley](design/map-ideas/README.md) · [Slumber](design/frost-on-glass.md) · [Endings](design/endings/README.md)
 
 The mill imagery draws on the [Song of Grótti](https://vsnr.org/wp-content/uploads/2021/11/Grottasongr.pdf#page=40) and the [binding of Gleipnir](https://wiki.fysik.dtu.dk/~askhl/files/The_Prose_Edda.pdf#page=34).

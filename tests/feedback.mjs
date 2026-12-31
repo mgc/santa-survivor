@@ -323,7 +323,7 @@ try {
   await phase(crew, 'working')
   assert(crew.every((a) => !a.s.blood.length))
   await hear('daybreak', 2)
-  console.log('Both twilight passages, tally sounds, Dream Upgrades and clean snow')
+  console.log('Both twilight passages, tally sounds, Slumber and clean snow')
 
   async function finalNight() {
     t.change((s) => {
@@ -459,7 +459,7 @@ try {
     )
     assert.equal(clips('stomp').length, 2, 'one jump and one knockdown')
     const firstMorning = clips('daybreak')[0].at
-    // The same track plays during Dream Upgrades and the lobby after Play again.
+    // The same track plays during Slumber and the lobby after Play again.
     const dreams = clips('dreams').filter((e) => e.at > firstMorning)
     assert.equal(dreams.length, 2)
     assert(dreams[0].at < siege)

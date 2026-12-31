@@ -6,7 +6,6 @@ import {
   indoors,
   porchDoor,
   porchReach,
-  yardYaw,
   doorstep,
   entry,
   atBed,
@@ -549,7 +548,9 @@ export function crossThreshold(p: Elf, s: World) {
   if (!open.length) return 'Doorway blocked'
   const spot = open.find((q) => crew.every((other) => dist(other, q) > 0.7))
   Object.assign(p, spot ?? open[0])
-  p.yaw = p.face = p.aim = leaving ? yardYaw : 0
+  // Both views look north. On the porch the elf faces down the steps.
+  p.yaw = 0
+  p.face = p.aim = leaving ? Math.PI : 0
   p.vx = p.vz = p.iceSteps = 0
   markUse(p, s.now, 'door')
 }

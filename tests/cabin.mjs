@@ -5,7 +5,6 @@ import {
   driver,
   key,
   keys,
-  look,
   phase,
   shot,
   sleep,
@@ -111,8 +110,9 @@ try {
   await keys(a, 's')
   await together((q) => !indoors(q.s.players[a.id]), 'automatic exit')
   await keys(a)
-  await sleep(1550)
-  await look(a, 0)
+  await sleep(650)
+  assert(Math.cos(a.p.face) < -0.99 && Math.cos(a.p.yaw) > 0.99)
+  await shot(a, 'yard')
   await enter()
   mates[3].send('e')
   await count(9)
@@ -120,6 +120,8 @@ try {
   t.advance(t.s.deadline - t.s.now - 22500)
   await sleep(700)
   await shot(a, 'ten-night')
+  const tip = await page.locator('#prompt').boundingBox()
+  assert(tip.x + tip.width < desktop.width / 2 - 70, 'the prompt stays clear of the elf')
   await key(a, 'e')
   await together((q) => q.s.phase === 'tally' && q.s.bedtime, 'all ten settled early')
   t.advance(t.s.deadline - t.s.now)
@@ -127,7 +129,7 @@ try {
   await sleep(1700)
   await shot(a, 'ten-vote')
   assert.deepEqual(d.errors, [])
-  console.log('Ten peers agreed on bedtime, wake-up, automatic exit and Dream Upgrades.')
+  console.log('Ten peers agreed on bedtime, wake-up, automatic exit and Slumber.')
 } finally {
   await d?.browser.close()
   await game.close()

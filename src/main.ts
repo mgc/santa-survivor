@@ -1,4 +1,4 @@
-import { indoors, yardYaw } from './game/interior.ts'
+import { indoors } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
 import { combatNear, guarding, practiceKits, trials } from './game/duel.ts'
@@ -163,9 +163,9 @@ function crossThreshold(bedtime = false) {
   // Hold the old lens through the fade out. Switch under solid black, then
   // bring up the room or the first beat of the scorecard.
   const now = performance.now()
-  const out = bedtime ? 590 : 440
-  const reveal = tune.bedtimeMs
-  const duration = reveal + (bedtime ? 750 : 620)
+  const out = bedtime ? 590 : 170
+  const reveal = bedtime ? tune.bedtimeMs : out + 65
+  const duration = reveal + (bedtime ? 750 : 240)
   readyAt = now + reveal
   fadeUntil = bedtime ? readyAt : now + out + 16
   const shade = blackScreen()
@@ -1131,7 +1131,7 @@ function snapshot(s: World) {
   } else if (prev && live(prev) && !live(s)) syncMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
     crossThreshold()
-    follow.reset({ ...me, yaw: indoors(me) ? 0 : yardYaw })
+    follow.reset(me)
     follow.resize(innerWidth, innerHeight)
     lifts = new Lifts()
     drawingWith = undefined

@@ -5,7 +5,7 @@ import { neutralAngle } from './bow.ts'
 import type { SawDirection } from './cannon-body.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
-import { doorstep, entry, indoors } from './interior.ts'
+import { doorstep, entry, indoors, porchReach } from './interior.ts'
 import { isToy, type BeltItem, type Footwear, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
 import type { TuningView } from './tuning.ts'
@@ -143,6 +143,20 @@ export function recorderLure(crew: Elf[], now: number) {
   return crew.find(
     (p) =>
       p.playingRecorder && now - p.playingRecorder.at >= tune.recorderDelay && playingRecorder(p),
+  )
+}
+
+// Hold the exit pose and camera until the elf moves, turns or takes aim.
+// A carried bow or building kit would otherwise point straight at the door.
+export function facingOut(p: Vec & Partial<Elf>) {
+  return (
+    p.useCue === 'door' &&
+    p.yaw === 0 &&
+    p.face === Math.PI &&
+    !p.drawing &&
+    !p.vx &&
+    !p.vz &&
+    dist(p, doorstep) < porchReach
   )
 }
 

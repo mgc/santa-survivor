@@ -12,7 +12,7 @@ import {
   loftScale,
   loftX,
   readingNookZ,
-  yardYaw,
+  runnerEnd,
 } from '../src/game/interior.ts'
 import { clear, free, resolve } from '../src/game/movement.ts'
 import { target, stationAt } from '../src/game/interaction.ts'
@@ -42,6 +42,8 @@ test('walk in from the porch, up the carpet to bed, and down to leave without us
   assert.equal(a.z, entry.z)
   assert.equal(a.yaw, 0)
   assert(!target(a, s))
+  walk(t, 'a', 0, 1, Math.floor(tune.hz / 2))
+  assert(a.z > runnerEnd.z && indoors(a), 'walk clear of the fringe before exiting')
   walk(t, 'a', 0, -1, 4 * tune.hz)
   assert.equal(stationAt(a, s), undefined)
   assert.equal(target(a, s)?.kind, 'recorder')
@@ -49,7 +51,10 @@ test('walk in from the porch, up the carpet to bed, and down to leave without us
   assert.equal(target(a, s)?.kind, 'bed')
   walk(t, 'a', 0, 1, 4 * tune.hz)
   assert(!indoors(a))
-  assert.equal(a.yaw, yardYaw)
+  assert.equal(a.yaw, 0)
+  assert.equal(a.face, Math.PI)
+  assert.equal(a.aim, Math.PI)
+  assert.equal(target(a, s)?.kind, 'door')
   assert.equal(s.phase, 'working')
 })
 

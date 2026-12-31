@@ -545,13 +545,13 @@ try {
   t.advance(t.s.deadline - t.s.now)
   t.advance(3000)
   await text('#tally', '4 days until Christmas Eve')
-  await text('#next-night', 'Dream Upgrades')
+  await text('#next-night', 'Slumber')
   await wait(850)
   await fit('#tally .panel')
   await shot('first-tally')
   t.advance(tune.tally)
   await visible('[data-buy="walk"]')
-  await text('.night-head h1', 'Dream Upgrades')
+  await text('.night-head h1', 'Slumber')
   await text('#planning', 'Recommended upgrade')
   await visible('#planning [data-select="walk"] .i-walk')
   await visible('[data-node="walk"][aria-pressed="true"]')
@@ -559,7 +559,7 @@ try {
   await visible('[data-node="axe"].owned')
   await wait(1100)
   await shot('first-night')
-  mark('Dream Upgrades points to Nimbleness before the sled')
+  mark('Slumber points to Nimbleness before the sled')
 
   const all = await page.locator('[data-node]').evaluateAll((nodes) =>
     nodes.map((btn) => {

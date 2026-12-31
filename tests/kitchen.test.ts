@@ -56,7 +56,7 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
   }
   walkOut(t, a)
   assert(free(a, tune.radius, s))
-  assert.equal(target(a, s), undefined)
+  assert.equal(target(a, s)?.kind, 'door')
   assert(indoors(t.b))
 })
 test('aim selects the Snack bar or wrapping table and each draws on its own nearby helpers', () => {
@@ -356,7 +356,7 @@ test('the two benches enforce different recipes and the threshold stays clear of
   assert.notEqual(target(a, s)?.kind, 'door')
 })
 
-test('the whole rug leads out with a snack, facing a clear run toward the workshop', () => {
+test('an elf can carry a snack outside, turn toward the workshop and eat it', () => {
   for (const side of [-1, 0, 1]) {
     const t = new Trial()
     const { a, s } = t
@@ -365,6 +365,8 @@ test('the whole rug leads out with a snack, facing a clear run toward the worksh
     assert.equal(target(a, s)?.kind, 'eat')
     walkOut(t, a)
     assert.equal(a.hand.kind, 'popsicle')
+    assert.equal(target(a, s)?.kind, 'door')
+    a.yaw = Math.PI / 2
     assert.equal(target(a, s)?.kind, 'eat')
     t.ok('a', 'e')
     assert.equal(a.hand, null)

@@ -1,5 +1,5 @@
 import { browserGame } from './browser-game.mjs'
-// Two clients use Dream Upgrades and play the dusk roll. Stage a shared
+// Two clients use Slumber and play the dusk roll. Stage a shared
 // blast after the roll to inspect the fall, then join from the same link.
 import {
   agree,
