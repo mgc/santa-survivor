@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { compilePass, drawPixel } from '../scene-draw.ts'
+import { compileView, drawPixel } from '../scene-draw.ts'
 import { elf } from '../elf.ts'
 import { features, targets } from '../faces/head.ts'
 import { newElf } from '../game/player.ts'
@@ -97,11 +97,19 @@ export function resultPortraits(renderer: T.WebGLRenderer, models: Models) {
       release()
     },
     prepare() {
-      compilePass(renderer, target, scene, camera)
       if (renderer.getContext().isContextLost()) return
+      // Pose first so the portrait never compiles the gameplay rig's
+      // hidden bow, projectiles or effects for the multisample target.
+      pose(defaults[0])
+      const saved = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(target)
+        compileView(renderer, scene, camera, true)
+      } finally {
+        renderer.setRenderTarget(saved)
+      }
       // Drivers can defer work until the first draw on this multisample
       // target. Exercise the same clothes, face and fade without a readback.
-      pose(defaults[0])
       drawPixel(renderer, scene, camera, target)
     },
     async still(profile: Profile) {

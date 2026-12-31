@@ -169,6 +169,9 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 }
 #lobby .panel {
   position: absolute;
+  /* Keep the clipped frame on its own layer when joining swaps the
+     spinner for the ready controls and the yard starts moving. */
+  will-change: transform;
   right: var(--inset);
   bottom: var(--inset);
   width: min(19.5rem, 46vw);

@@ -158,7 +158,6 @@ export async function build(
   let loft: ReturnType<typeof cabin> | undefined
   let fallback: ReturnType<typeof temporaryRoom> | undefined
   let enteredAt: number | undefined
-  let warmedLoft = false
   const otherScenes = new Set<T.Scene>()
   let intruders: ReturnType<typeof visitor> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -364,10 +363,7 @@ export async function build(
         enteredAt ??= performance.now()
         if (performance.now() - enteredAt >= 2500) fallback = temporaryRoom()
       }
-      if (loft && upgrading && !warmedLoft) {
-        compilePass(renderer, low?.frame ?? null, loft.scene, loft.camera)
-        warmedLoft = true
-      }
+      if (loft && upgrading && !inside) loft.prepare(age, renderer, low?.frame ?? null)
       const beach = s.phase === 'vacation'
       const won = s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0
       if (!vacation && (won || beach) && m.request('shore')) {

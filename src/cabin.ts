@@ -11,6 +11,7 @@ import {
 } from './game/interior.ts'
 import { crownFor, online, type World } from './game/world.ts'
 import * as T from 'three'
+import { compilePass, drawPixel } from './scene-draw.ts'
 import { crownMount } from './crown.ts'
 import { center, forward } from './faces/geometry.ts'
 import { features, sculpt, skinColor, targets } from './faces/head.ts'
@@ -531,5 +532,43 @@ export function cabin(m: Models) {
     camera.setViewOffset(aspect, 1, 0, offset, aspect, 1)
     camera.updateMatrixWorld()
   }
-  return { scene, camera, update, enter, occupants }
+
+  // The driver can defer each program's setup until the first draw.
+  // During tally use the real lighting, but draw only one example at a
+  // time. Leave the sleeping poses and live occupants alone.
+  const sampleLayer = 2
+  const sampleEye = new T.PerspectiveCamera()
+  sampleEye.layers.set(sampleLayer)
+  for (const light of [ambient, rim, lamp]) light.layers.enable(sampleLayer)
+  let samples: (T.Mesh | T.Points)[] | undefined
+  let next = 0.85
+  function prepare(age: number, renderer: T.WebGLRenderer, target: T.WebGLRenderTarget | null) {
+    if (!samples) {
+      compilePass(renderer, target, scene, camera)
+      const kinds = new Map<string, T.Mesh | T.Points>()
+      scene.traverse((mesh) => {
+        if (!(mesh instanceof T.Mesh || mesh instanceof T.Points)) return
+        const mat = mesh.material
+        if (!(mat instanceof T.ShaderMaterial)) return
+        // Beds reuse one shader per finish, with different uniform values.
+        const kind = Object.keys(mat.defines)[0] ?? mat.fragmentShader
+        if (!kinds.has(kind)) kinds.set(kind, mesh)
+      })
+      samples = [...kinds.values()]
+      return
+    }
+    if (!samples.length || age < next) return
+    const mesh = samples.pop()!
+    const cull = mesh.frustumCulled
+    try {
+      mesh.layers.enable(sampleLayer)
+      mesh.frustumCulled = false
+      drawPixel(renderer, scene, sampleEye, target)
+    } finally {
+      mesh.layers.disable(sampleLayer)
+      mesh.frustumCulled = cull
+    }
+    next = age + 0.18
+  }
+  return { scene, camera, update, enter, occupants, prepare }
 }

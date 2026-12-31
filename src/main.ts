@@ -1529,6 +1529,9 @@ async function boot() {
     const value = 5 + Math.round(56 * fraction)
     if (value > progress.value) progress.value = value
   }).then((loaded) => {
+    // The opening ribbon can transfer during graphics setup, after the
+    // models and terrain textures have finished using the connection.
+    document.head.append(el<HTMLTemplateElement>('#shift-art').content)
     editor.load(loaded)
     return loaded
   })

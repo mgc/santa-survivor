@@ -65,6 +65,7 @@ for (const first of ['porch', 'dream', 'prefetched', 'retry']) {
     const seen = (name) => loaded.filter((n) => n === name).length
     const opened = () => page.evaluate(() => window.openedPacks)
     assert(!seen('heads'))
+    assert.equal(seen('snacks'), 1)
     await until(() => seen('cabin'))
     assert.equal(seen('shore'), 0)
     if (first === 'prefetched' || retry) {
@@ -114,12 +115,13 @@ for (const first of ['porch', 'dream', 'prefetched', 'retry']) {
       console.log(name, 'rendered after the delayed download')
     }
     await until(() => sounds.has('step.wav'))
-    assert(!sounds.has('mill.wav'))
+    const gameplay = ['mill.wav', 'recorder-squeak.mp3', 'cabin-bell.mp3']
+    for (const name of gameplay) assert(!sounds.has(name), name)
     assert(!sounds.has('surf.wav'))
     await page.click('#ready')
     await page.click('#solo-continue')
     await phase([seat], 'working')
-    await until(() => sounds.has('mill.wav'))
+    await until(() => gameplay.every((name) => sounds.has(name)))
     if (porch) {
       room.pose(0, doorstep.x, doorstep.z)
       await until(() => !indoors(seat.p))

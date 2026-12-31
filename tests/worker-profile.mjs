@@ -155,7 +155,17 @@ try {
       window.results(),
     )
     assert.equal(count, ticks)
-    assert.equal(changed, Math.ceil(ticks / 45))
+    // worker-load changes a wood patch every 45 ticks and rotates one
+    // body every 240. Harvestable wildlife also changes the shared
+    // document. Count a tick with both kinds of edit only once.
+    let expected = Math.ceil(ticks / 45)
+    if (!world.drill && world.corpses.length) {
+      for (let i = 240; i < ticks; i += 240) {
+        const body = world.corpses[(i / 240) % world.corpses.length]
+        if (i % 45 && body.kind !== 'minion') expected++
+      }
+    }
+    assert.equal(changed, expected)
     assert(Math.abs(last - world.now - (ticks * 1000) / tune.hz) < ticks * 0.001)
     const result = (report.scenes[name] = {
       jsonBytes: Buffer.byteLength(JSON.stringify(world)),
