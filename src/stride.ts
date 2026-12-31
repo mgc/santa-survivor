@@ -51,6 +51,24 @@ export function slipPose(p: Partial<Elf>, now: number) {
   return { down, kick, push, brace, tilt }
 }
 
+// The hips move over the planted foot before the opposite boot lifts.
+// A full loop has two steps, one dip per landing and a counter-turn.
+const planted = { sway: 0, twist: 0, bounce: 0, left: 0, right: 0 }
+export const dancePeriod = 960
+
+export function wandDance(age: number, strength: number) {
+  if (strength < 0.001) return planted
+  const beat = ((age % dancePeriod) / dancePeriod) * 2 * Math.PI
+  const weight = Math.sin(beat)
+  return {
+    sway: strength * weight,
+    twist: strength * Math.cos(beat),
+    bounce: strength * (0.092 * weight * weight - 0.082),
+    left: strength * MathUtils.smoothstep(weight, 0.15, 1),
+    right: strength * MathUtils.smoothstep(-weight, 0.15, 1),
+  }
+}
+
 export function bootPose(stride: number, advance: number, length: number, run: number) {
   const cycle = 2 * Math.PI
   const f = (stride / cycle) % 1

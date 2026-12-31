@@ -5,6 +5,7 @@ import { canCast, casting, cycle, hurry, queue } from '../src/game/machine.ts'
 import { tune } from '../src/game/rules.ts'
 import { recipes } from '../src/game/recipes.ts'
 import { mill } from '../src/game/yard.ts'
+import { dancePeriod, wandDance } from '../src/stride.ts'
 import { Trial } from './simulation.ts'
 
 function castingTrial(kind: Product) {
@@ -18,8 +19,8 @@ function castingTrial(kind: Product) {
   b.hand = { kind: 'wand', id: ++s.serial }
   assert.equal(queue(s, kind, 1, a), undefined)
   const job = s.mill.running!
-  const wave = (who = 'a') => t.ok(who, 'click', { id: job.id }, t.s.players[who].yaw, 0)
-  return { t, a, b, s, job, wave }
+  const cast = (who = 'a') => t.ok(who, 'click', { id: job.id }, t.s.players[who].yaw, 0)
+  return { t, a, b, s, job, cast }
 }
 
 function close(actual: number, expected: number) {
@@ -28,14 +29,14 @@ function close(actual: number, expected: number) {
 
 for (const kind of productIds) {
   test('the wand makes a ' + kind + ' at 1.3× speed with no stacking or repeated payment', () => {
-    const { t, s, job, wave } = castingTrial(kind)
+    const { t, s, job, cast } = castingTrial(kind)
     const start = s.now
     const finish = start + cycle(s, kind) / 1.3
-    wave()
+    cast()
     while (s.now < finish - 300) {
       t.advance(260)
-      wave('b')
-      wave()
+      cast('b')
+      cast()
       close(job.finish, finish)
     }
     t.game.advance(finish - 1)
@@ -47,29 +48,61 @@ for (const kind of productIds) {
   })
 }
 
-test('tapping grants one short wave even across a large clock jump', () => {
-  const { t, s, a, job, wave } = castingTrial('robot')
+test('a held wand loops across input refreshes, then a fresh tap starts at the first step', () => {
+  const { t, a, s, cast } = castingTrial('robot')
+  const start = s.now
+  cast()
+  for (let i = 0; i < 12; i++) {
+    t.advance(260)
+    cast()
+    assert(a.activity?.kind === 'wand')
+    assert.equal(a.activity.started, start)
+    assert.equal(a.activity.at, s.now)
+  }
+  t.advance(tune.wandCastMs + 1)
+  assert(!casting(a, s))
+  cast()
+  assert(a.activity?.kind === 'wand')
+  assert.equal(a.activity.started, s.now)
+})
+
+test('the wand dance alternates boots, keeps one planted and repeats without a jump', () => {
+  const quarter = dancePeriod / 4
+  assert.equal(wandDance(quarter, 1).left, 1)
+  assert.equal(wandDance(3 * quarter, 1).right, 1)
+  const rest = wandDance(0, 0)
+  for (let age = 0; age < dancePeriod; age += 5) {
+    const step = wandDance(age, 1)
+    assert.equal(step.left * step.right, 0)
+    if (step.left || step.right) assert((step.left - step.right) * step.sway > 0)
+    assert.deepEqual(step, wandDance(age + 3 * dancePeriod, 1))
+    assert.deepEqual(rest, wandDance(age, 0))
+  }
+})
+
+test('tapping grants one short cast even across a large clock jump', () => {
+  const { t, s, a, job, cast } = castingTrial('robot')
   const finish = job.finish
   t.advance(3000)
   const progress = () => 1 - (job.finish - s.now) / job.duration
   const before = progress()
-  wave()
+  cast()
   close(before, progress())
   assert(casting(a, s))
   t.advance(13)
-  wave()
+  cast()
   t.advance(12_000 / 1.3)
   assert(!job.wandUntil)
   assert(!casting(a, s))
-  close(job.finish, finish - tune.wandWave * 0.3)
+  close(job.finish, finish - tune.wandCastMs * 0.3)
   assert.equal(s.made, 0)
 })
 
-test('leaving the mill, disconnecting or losing the wand ends the wave', () => {
+test('leaving the mill, disconnecting or losing the wand ends the cast', () => {
   for (const reason of ['range', 'disconnect', 'drop', 'knockout']) {
-    const { t, s, a, job, wave } = castingTrial('car')
+    const { t, s, a, job, cast } = castingTrial('car')
     const finish = job.finish
-    wave()
+    cast()
     t.advance(120)
     if (reason === 'range') t.by('a', mill, 0, 3)
     else if (reason === 'disconnect') t.game.disconnect('a', s.now)
@@ -83,14 +116,14 @@ test('leaving the mill, disconnecting or losing the wand ends the wave', () => {
 })
 
 test('ice cream, Swift mill and wand rates compose without losing progress at the bell', () => {
-  const { t, s, a, job, wave } = castingTrial('car')
+  const { t, s, a, job, cast } = castingTrial('car')
   s.owned.push('swiftMill')
   s.mill.running = null
   s.stock.wood = 2
   queue(s, 'car', 1, a)
   const car = s.mill.running!
   assert(car.id !== job.id)
-  wave() // a late click from the old job
+  cast() // a late click from the old job
   assert(!car.wandUntil)
   hurry(s, a)
   const base = 11_000 * 0.75

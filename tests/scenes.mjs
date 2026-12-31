@@ -475,7 +475,7 @@ async function hit(a, n = 1) {
   }
 }
 
-// Recreate the reference as a playable moment. Green actually waves a wand
+// Recreate the reference as a playable moment. Green actually casts with a wand
 // a console and Blue actually unloads, with both actions replicated.
 export async function tableau(d, report, t) {
   await inviteOthers(d, 4)

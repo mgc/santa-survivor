@@ -239,38 +239,21 @@ for name in ['Axe','Pick','Saw','Snips','Wand','Cane','Sword','Bow','Gun','Grena
             g.tube([(.056*s,.046,0,.017),(0,.168,0,.019),(-.097*s,.435,0,.004)],0,silver,7)
         g.ball((0,.171,0),.031,brass)
     if name=='Wand':
-        # A lacquered spindle, striped like a peppermint stick. The ridged
-        # five-point tin star is faced on both sides for the chase camera.
-        g.tube([(0,-.206,0,.035),(0,-.151,0,.051),(0,.132,0,.039),
-                (0,.17,0,.036),(0,.524,0,.022)],0,blueblack,12)
-        g.ball((0,-.192,0),(.064,.067,.064),ruby)
-        for y,r in [(-.164,.059),(.127,.052),(.157,.046),(.44,.039),(.48,.047)]:
-            pipe(g,(0,y,0),(0,y+.025,0),r,brass,12)
-        for k in range(2):
-            stripe=[]
-            for j in range(49):
-                a=tau*j/15+pi*k
-                r=.03-.009*j/48
-                stripe.append((r*cos(a),.188+.248*j/48,r*sin(a)))
-            g.tube(stripe,.018,ruby if k else linen,7)
-        points=[]
-        for j in range(10):
-            a=tau*j/10
-            r=.21 if j%2==0 else .101
-            points.append((-r*sin(a),.658+r*cos(a)))
-        for d in (-1,1):
-            center=g.pt((0,.658,d*.079),honey)
-            rim=[g.pt((x,y,d*.015),honey if i%2==0 else brass)
-                 for i,(x,y) in enumerate(points)]
-            for i in range(10):
-                f=(center,rim[i-1],rim[i])
-                g.face(f if d==1 else f[::-1],False)
-            if d==1:
-                g.join(back,rim,smooth=False)
-            else:
-                back=rim
-            g.torus((0,.658,d*.062),.057,.011,honey,16)
-            g.ball((0,.658,d*.071),(.049,.049,.034),teal,10,5)
+        # Straight, turned walnut with the grip centred on the mitten.
+        # Paint narrow runs of grain along the taper, never around it.
+        def grain(t,a):
+            curl=a+.047*sin(t*11+a)
+            return shade('a76132',.93+.15*cos(4*curl)+.13*sin(9*curl))
+        g.tube([(0,-.197,0,.019),(0,-.19,0,.045),(0,-.161,0,.055),
+                (0,-.115,0,.046),(0,.098,0,.043),(0,.128,0,.054),
+                (0,.154,0,.048),(0,.164,0,.039)],0,'64351f',14)
+        g.tube([(0,.153,0,.037),(0,.208,0,.034),(0,.383,0,.028),
+                (0,.51,0,.021),(0,.621,0,.015)],0,grain,16)
+        for y,r in [(-.157,.055),(.128,.055),(.159,.045)]:
+            pipe(g,(0,y,0),(0,y+.011,0),r,brass,14)
+        # The light in wand.ts sits over the last few millimetres.
+        g.ball((0,.621,0),(.019,.028,.019),'fff2c7',10,5)
+
     if name=='Sword':
         g.tube([(0,-.259,0,.046),(0,.14,0,.042)],0,bark)
         g.ball((0,-.251,0),.065,brass)

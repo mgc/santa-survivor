@@ -232,19 +232,19 @@ function stopFreeLook(source?: Source) {
 let drawingWith: Source | undefined
 const nextCarol = shuffleCarols()
 let playingWith: { source: Source; id: number; carol: Carol } | undefined
-let waving: { source: Source; item: number; next: number } | undefined
-function stopWaving(source: Source) {
-  if (waving?.source === source) waving = undefined
+let castingWith: { source: Source; item: number; next: number } | undefined
+function stopCasting(source: Source) {
+  if (castingWith?.source === source) castingWith = undefined
 }
-function repeatWave(s: World, p: Elf) {
-  if (!waving) return
-  if (hud.modal || openDialog() || !canCast(p, s) || p.hand?.id !== waving.item) {
-    waving = undefined
+function repeatCast(s: World, p: Elf) {
+  if (!castingWith) return
+  if (hud.modal || openDialog() || !canCast(p, s) || p.hand?.id !== castingWith.item) {
+    castingWith = undefined
     return
   }
-  if (s.now < waving.next || s.now < p.boostAt + tune.clickDelay) return
+  if (s.now < castingWith.next || s.now < p.boostAt + tune.clickDelay) return
   press({ key: 'click', id: s.mill.running!.id })
-  waving.next = s.now + tune.clickDelay
+  castingWith.next = s.now + tune.clickDelay
 }
 let chopping:
   { source: Source; item: number; site: string; next: number; pending: boolean } | undefined
@@ -315,7 +315,7 @@ function clear() {
   voice.release()
   coast = false
   stopFreeLook()
-  chopping = waving = undefined
+  chopping = castingWith = undefined
   stopRecorder()
   lower()
   drag = false
@@ -416,9 +416,9 @@ function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
   if (p.hand?.kind === 'wand') {
-    if (!waving && canCast(p, state)) {
-      waving = { source, item: p.hand.id, next: 0 }
-      repeatWave(state, p)
+    if (!castingWith && canCast(p, state)) {
+      castingWith = { source, item: p.hand.id, next: 0 }
+      repeatCast(state, p)
     }
     return
   }
@@ -829,7 +829,7 @@ addEventListener('keyup', (e) => {
   sawKeys.delete(code)
   if (code === 'KeyC' && drawingWith === 'key') loose()
   if (code === 'KeyC') {
-    stopWaving('key')
+    stopCasting('key')
     stopRecorder('key')
     stopChopping('key')
   }
@@ -952,9 +952,9 @@ function look(yaw: number, pitch: number) {
 canvas.onpointerup = (e) => {
   if (e.button === 2) stopFreeLook('mouse')
   if (!e.isPrimary || e.button !== 0) return
-  if (drawingWith === 'mouse' || playingWith?.source === 'mouse' || waving?.source === 'mouse') {
+  if (drawingWith === 'mouse' || playingWith?.source === 'mouse' || castingWith?.source === 'mouse') {
     if (drawingWith === 'mouse') loose()
-    stopWaving('mouse')
+    stopCasting('mouse')
     stopRecorder('mouse')
     if (drag && aiming()) {
       mouseLook = true
@@ -985,7 +985,7 @@ canvas.onpointercancel = clear
 addEventListener('mouseup', (e) => {
   if (e.button === 2) stopFreeLook('mouse')
   if (e.button === 0) {
-    stopWaving('mouse')
+    stopCasting('mouse')
     stopRecorder('mouse')
     stopChopping('mouse')
   }
@@ -999,7 +999,7 @@ function pollController(s: World, dt: number, time: number) {
     if (drawingWith === 'pad') lower()
     stopFreeLook('pad')
     stopChopping('pad')
-    stopWaving('pad')
+    stopCasting('pad')
     stopRecorder('pad')
     send()
     if (!pad) toast('Controller disconnected · Press the H key for controls')
@@ -1092,7 +1092,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
   }
   if (pad.released.includes('RT') && drawingWith === 'pad') loose()
   if (pad.released.includes('RT')) {
-    stopWaving('pad')
+    stopCasting('pad')
     stopRecorder('pad')
     stopChopping('pad')
   }
@@ -1124,7 +1124,7 @@ function snapshot(s: World) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = !newMap && prev?.phase === 'waiting' && s.phase === 'waiting'
     if (editor.dialog.open && !joiningLobby) editor.dialog.close()
-    chopping = waving = undefined
+    chopping = castingWith = undefined
     const startingShift =
       !newMap && prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
     const keepPlaying = startingShift && prediction.local.roaming
@@ -1180,7 +1180,7 @@ function snapshot(s: World) {
   } else turnToLoad = 0
   prediction.reconcile(me, s)
   repeatChop(s, me)
-  repeatWave(s, me)
+  repeatCast(s, me)
 }
 
 function frame(time: number) {

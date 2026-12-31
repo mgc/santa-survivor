@@ -162,9 +162,18 @@ try {
   await blue.page.mouse.move(640, 360)
   await blue.page.mouse.down()
   await both((a) => a.s.mill.running?.wandUntil > a.s.now, 'wand active')
+  const danceStart = blue.p.activity.started
+  assert(Number.isFinite(danceStart))
   const enchanted = (v, i) => audible(v) && Math.abs(v.pitch / near[i].pitch - 1.3) < 0.02
   await Promise.all([measure(red, 'wand', enchanted), measure(blue, 'casting', enchanted)])
   await sleep(980)
+  // The other screen sees refreshed input but the same step of the loop.
+  for (const client of crew) {
+    const cast = client.s.players[blue.p.id].activity
+    assert.equal(cast.kind, 'wand')
+    assert.equal(cast.started, danceStart)
+    assert(cast.at > danceStart)
+  }
   await blue.page.mouse.up()
   await both((a) => !!a.s.mill.running && !a.s.mill.running.wandUntil, 'wand released')
   const saved = due - red.s.mill.running.finish

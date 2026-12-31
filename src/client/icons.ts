@@ -183,12 +183,12 @@ const designs: Record<Design, string> = {
     disc(24, 24, 2.4, blue) +
     disc(16, 15, 2.8, wood),
   wand:
-    ink('M5 28L20 13', dark, 5.6) +
-    ink('M5 28L20 13', red, 3.4) +
-    ink('M8 23V27M12 19V23M16 15V19', ivory, 1.85) +
-    path('M22 1L25 7L31 8L26 13L27 19L21 16L15 19L16 12L12 7L19 7Z', gold) +
-    disc(21.5, 10.5, 2.6, blue) +
-    ink('M6 7V14M3 10.5H9M23 23V28M20.5 25.5H25.5', gold, 1.9),
+    disc(24, 7, 7.2, '#69e6ff55', 'none') +
+    path('M3 26L23.5 5.5L26 8L7 30Q2 31 3 26Z', wood) +
+    ink('M7 26L23 9', '#ffc585', 1.15) +
+    path('M2 26L9 19L13 23L6 30Q2 31 2 26Z', '#81462b') +
+    ink('M9 20L12 23M6 23L9 26', gold, 1.5) +
+    disc(24, 7, 4.3, ivory, '#77ecfd', 1.8),
   cane:
     path('M3 28L17 6C24 -4 37 6 28 15L23 12Q27 7 22 9L8 31Z', ivory) +
     ink('M7 22L11 25M12 15L16 18M16 8L21 11M23 4L24 7M29 7L26 10', red, 3),

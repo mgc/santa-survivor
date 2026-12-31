@@ -202,7 +202,7 @@ async function spend(a, record, prefix, count) {
   console.log('Red chose', prefix, record.spent)
 }
 
-async function waveWand(a, record, prefix, count) {
+async function castWand(a, record, prefix, count) {
   await face(a, mill)
   for (let i = 0; i < count; i++) {
     const work = {}
@@ -230,7 +230,7 @@ async function waveWand(a, record, prefix, count) {
       if (a.p.boostAt === last) continue
       if (++n === 4 && i === count - 1) await shot(a, prefix + '-wand')
     }
-    assert(n > 0, 'no accepted wand waves')
+    assert(n > 0, 'no accepted wand casts')
     assert(a.s.mill.output.some((o) => o.id === job.id))
     work.strokes = n
     work.workMs = a.s.now - work.start
@@ -334,7 +334,7 @@ export async function decision(crew, record, prefix, count = 1) {
   await Promise.all([
     spend(red, record, prefix, count),
     wisp(blue, record, prefix, count),
-    waveWand(green, record, prefix, count),
+    castWand(green, record, prefix, count),
     guard(gold, record, prefix),
   ])
   await lastParcel(crew, record, prefix)

@@ -279,7 +279,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec, turrets?: TurretEffe
     o.rotation.set(0, yaw, 0)
     return o
   }
-  function inHand(item: Item, parent: T.Group, wavingAt = 0) {
+  function inHand(item: Item, parent: T.Group, castAt = 0) {
     if (item.kind === 'barrel') {
       show(item, parent, 0, -0.448, 0, 0.88)
       return
@@ -301,10 +301,10 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec, turrets?: TurretEffe
       0,
       size,
     )
-    if (wavingAt && item.kind === 'wand') {
+    if (item.kind === 'wand') {
       const light = (o.userData.wand ??= wandLight(o))
       light.visible = true
-      light.animate(wavingAt)
+      light.animate(castAt)
     }
     if (item.kind === 'hotdog' || item.kind === 'bearMeat' || item.kind === 'bearrito')
       o.rotation.y = Math.PI

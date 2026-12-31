@@ -52,7 +52,7 @@ export type Elf = Vec & {
     | { at: number; kind: 'deliver' | 'work' | 'blocked' }
     | { at: number; kind: 'angel'; x: number; z: number; face: number }
     | { at: number; kind: 'slap'; victim: string }
-    | { at: number; kind: 'wand'; item: number; job: number }
+    | { at: number; kind: 'wand'; item: number; job: number; started: number }
     | { at: number; kind: 'saw'; site: string; direction: SawDirection }
   useAt: number
   useCue: 'handle' | 'wisp' | 'wrap' | 'door' | 'bite' | 'freeze' | 'cook' | null

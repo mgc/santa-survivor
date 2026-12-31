@@ -547,13 +547,13 @@ export function canCast(p: Elf, s: World) {
 }
 
 export function casting(p: Elf, s: World, now = s.now) {
-  const wave = p.activity
+  const cast = p.activity
   return (
-    wave?.kind === 'wand' &&
-    wave.job === s.mill.running?.id &&
-    wave.item === p.hand?.id &&
-    wave.at <= now + 100 &&
-    now < wave.at + tune.wandWave &&
+    cast?.kind === 'wand' &&
+    cast.job === s.mill.running?.id &&
+    cast.item === p.hand?.id &&
+    cast.at <= now + 100 &&
+    now < cast.at + tune.wandCastMs &&
     canCast(p, s)
   )
 }
@@ -563,7 +563,7 @@ function stopWand(job: Running, now: number) {
   delete job.wandUntil
 }
 
-// Only the coordinator changes the mill clock. Overlapping waves renew the
+// Only the coordinator changes the mill clock. Overlapping casts renew the
 // same rate, even when two players click on the same frame. The cutoff lets
 // a delayed tick settle only the part of the cycle that was actually boosted.
 export function updateWand(s: World) {
@@ -574,7 +574,7 @@ export function updateWand(s: World) {
   let until = 0
   for (const id in s.players) {
     const p = s.players[id]
-    if (p.activity && casting(p, s, now)) until = Math.max(until, p.activity.at + tune.wandWave)
+    if (p.activity && casting(p, s, now)) until = Math.max(until, p.activity.at + tune.wandCastMs)
   }
   if (until && job.finish > now) {
     if (!job.wandUntil) retime(job, now, job.fastUntil ?? 0, 1 / tune.wandSpeed)
@@ -584,7 +584,7 @@ export function updateWand(s: World) {
 
 export function assist(p: Elf, s: World) {
   if (s.phase !== 'working' || !p.hp || p.sled || p.horse || p.on) return
-  if (canCast(p, s)) return 'Wave wand'
+  if (canCast(p, s)) return 'Dance with wand'
   const j = s.mill.running
   if (
     j &&
@@ -612,7 +612,10 @@ export function boost(s: World, p: Elf, id?: number, coordinator = true) {
   if (!assist(p, s) || (p.boostAt && s.now - p.boostAt < tune.clickDelay)) return
   if (p.hand?.kind === 'wand') {
     if (!id || s.mill.running?.id !== id) return
-    p.activity = { kind: 'wand', item: p.hand.id, job: id, at: s.now }
+    // A refresh extends the cast without restarting the dance on any screen.
+    const prior = p.activity
+    const started = prior?.kind === 'wand' && casting(p, s) ? (prior.started ?? prior.at) : s.now
+    p.activity = { kind: 'wand', item: p.hand.id, job: id, at: s.now, started }
     if (coordinator) updateWand(s)
   } else if (p.hand?.kind === 'scissors') {
     if (

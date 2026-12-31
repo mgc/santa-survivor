@@ -33,7 +33,7 @@ import { isHandheldGear, isPlaceable, isToy, type Item } from './game/items.ts'
 import { lastBite, playingRecorder, type Elf } from './game/player.ts'
 import { snowAngel } from './game/snow-angel.ts'
 import { defaults } from './game/profile.ts'
-import { angelPose, bootPose, slipPose, stepLength } from './stride.ts'
+import { angelPose, bootPose, slipPose, stepLength, wandDance } from './stride.ts'
 const V = T.Vector3
 const leaps = [0, 0.457, 0.731, 0.27, 0.68, 1.09, 0.16, 0.85, 0.35, 0.58]
 const down = new V(0, -1, 0)
@@ -181,7 +181,7 @@ export function elf(
   let lastPlant = -Infinity
   let run = 0,
     playing = 0,
-    waving = 0,
+    wandLift = 0,
     glide = 0,
     phase = 0,
     yaw = 0,
@@ -205,7 +205,7 @@ export function elf(
     pivotAge = 0
     lastPlant = -Infinity
     root.visible = false
-    run = playing = waving = glide = phase = turn = lag = raising = lastRelease = 0
+    run = playing = wandLift = glide = phase = turn = lag = raising = lastRelease = 0
   }
   return {
     root,
@@ -495,9 +495,15 @@ export function elf(
       const archery = item?.kind === 'bow' && !downed && !cheering
       const playingNow = playingRecorder(p) && !cheering && !downed
       playing = item?.kind === 'recorder' ? mix(playing, playingNow ? 1 : 0, ease(dt, 21)) : 0
-      waving = item?.kind === 'wand' ? mix(waving, casting ? 1 : 0, ease(dt, 17)) : 0
+      wandLift = item?.kind === 'wand' ? mix(wandLift, casting ? 1 : 0, ease(dt, 17)) : 0
+      const dance = wandDance(
+        p.activity?.kind === 'wand' ? now - (p.activity.started ?? p.activity.at) : 0,
+        mobile && !roll && !sliding
+          ? wandLift * (1 - smooth(run, 0, 0.35)) * (reducedMotion?.matches ? 0.32 : 1)
+          : 0,
+      )
       const target =
-        waving > 0.1
+        wandLift > 0.1
           ? bearing(p, mill)
           : helping ||
               guard ||
@@ -590,6 +596,7 @@ export function elf(
       const stance = grip?.saw?.stance ?? 0
       const rock = grip?.saw ? 0.07 + 0.14 * stance + 0.105 * draw : 0
       const bob =
+        dance.bounce +
         (grip ? -0.054 - grip.effort * 0.085 + 0.013 * Math.sin(time * 8.2 + index) : 0) +
         0.055 * Math.min(0, draw) +
         (cheering ? 0.026 * Math.sin(5.83 * time + index) : 0) +
@@ -641,7 +648,8 @@ export function elf(
         'YXZ',
       )
       if (archery) torso.rotation.y -= 0.54
-      torso.rotation.z += wade * 0.072 * Math.cos(phase)
+      torso.rotation.y += 0.236 * dance.twist
+      torso.rotation.z += wade * 0.072 * Math.cos(phase) - 0.145 * dance.sway
       if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
       // The neck animation still has its own pivot for gaze and expression.
@@ -649,7 +657,7 @@ export function elf(
       collar.rotation.set(
         (cargoRoll ? -0.57 : -0.96) * fold - 0.22 * impact + 0.1 * guard,
         -0.27 * guard + 0.38 * deflect,
-        0.13 * guard,
+        0.13 * guard + 0.06 * dance.sway,
       )
       collar.position.set(0, -chin, 0).applyQuaternion(collar.quaternion)
       collar.position.y += chin
@@ -682,7 +690,7 @@ export function elf(
           : 0.72 - 0.17 * crouch - 0.092 * glide - 0.44 * seated + 0.06 * kick - 0.084 * push
       torso.position
         .set(
-          0.036 * guard + 0.043 * impact,
+          0.036 * guard + 0.043 * impact + 0.108 * dance.sway,
           mix(
             hips + bob - 0.095 * lunge - 0.084 * weight,
             0.468 + 0.069 * tuck - 0.051 * plant,
@@ -841,16 +849,12 @@ export function elf(
         // Carry the sharpened end forward. As the swing takes over,
         // follow its normal arc so the point leads through contact.
         if (item.kind === 'cane') load.rotation.x -= 0.88 * (1 - attack)
-        if (waving > 0.001) {
-          // The wrist rolls around a figure eight. The mitten follows the
-          // handle, with the elbow leading the wrist on each return.
-          const beat = 7.4 * time + index
-          load.position.lerp(
-            new V(0.44 + 0.174 * Math.sin(beat), 1.22 + bob + 0.09 * Math.cos(beat * 2), -0.443),
-            waving,
-          )
-          load.rotation.x = mix(load.rotation.x, -0.43 + 0.21 * Math.sin(beat * 2), waving)
-          load.rotation.z = mix(load.rotation.z, -0.13 - 0.48 * Math.sin(beat - 0.38), waving)
+        if (wandLift > 0.001) {
+          // The shoulder carries the raised mitten. Keep the light upright
+          // while the elf dances underneath it.
+          load.position.lerp(body(0.178, 1.072, 0).add(new V(0.25, 0.418, -0.167)), wandLift)
+          load.rotation.x = mix(load.rotation.x, -0.11, wandLift)
+          load.rotation.z = mix(load.rotation.z, -0.12, wandLift)
         }
         if (playing > 0.001) {
           // Anchor the beak to the mouth through the whole walking stride.
@@ -1004,6 +1008,10 @@ export function elf(
           (shoes ? 0.135 : 0.112) + air * 0.279,
           sole + 0.073 * air + d * 0.14 * glide,
         )
+        const kickStep = (d < 0 ? dance.left : dance.right) * (skiing ? 0 : shoes ? 0.64 : 1)
+        ankle.x += d * 0.12 * kickStep
+        ankle.y += 0.2 * kickStep
+        ankle.z -= 0.22 * kickStep
         if (pivot) {
           const lift = Math.sin(Math.PI * clamp(2 * pivot - Number(d > 0), 0, 1))
           ankle.y += 0.083 * lift
@@ -1102,7 +1110,7 @@ export function elf(
               z - 0.055 * Math.cos(yaw),
               skiing ? 0.19 : shoes ? 0.336 : 0.291,
               skiing ? 1.07 : shoes ? 0.611 : 0.476,
-              0.91 * (1 - air) ** 2,
+              0.91 * (1 - air) ** 2 * (1 - kickStep),
               skiing ? yaw : yaw + d * 0.087,
             )
           if (skiing && !logLift) stamp?.(x, z, yaw, p, true, d)
@@ -1149,6 +1157,8 @@ export function elf(
             0.01,
             'XYZ',
           )
+        boot.rotation.x += 0.2 * kickStep
+        boot.rotation.y -= d * 0.32 * kickStep
         if (roll) boot.rotation.x = mix(boot.rotation.x, (shoes ? -0.44 : -0.67) * tuck, fold)
         if (block) boot.rotation.y -= d * (0.24 * guard + 0.14 * snap)
         if (falling) {
@@ -1236,6 +1246,19 @@ export function elf(
             if (d === 1) hand.copy(nock)
             else hand.set(0, -0.103, 0).applyQuaternion(load.quaternion).add(load.position)
           } else if (d === 1) hand.copy(load.position)
+          else if (wandLift > 0.001)
+            hand.lerp(
+              shoulder
+                .clone()
+                .add(
+                  new V(
+                    -0.275 + 0.095 * dance.sway,
+                    0.14 + 0.19 * dance.twist,
+                    -0.28 + 0.1 * dance.sway,
+                  ),
+                ),
+              wandLift,
+            )
           else if (item?.kind === 'shotgun')
             hand
               .set(-0.046, 0.03, mix(-0.48 + 0.23 * pump, -0.24, fold))

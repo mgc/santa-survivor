@@ -169,7 +169,7 @@ The mill works unattended. The aurora swirls above the chute even when the mill 
 
 **Wooden toys.** Bring the [two-handled saw](#two-handled-saw) to the chute. Each matched stroke takes 0.64 seconds off the current toy.
 
-**Magic wand.** Learn the wand after Pickaxe, then craft one from a stick and a piece of ore. Tap the left mouse button or **C** to wave it beside the mill. Hold to keep casting. Any toy runs 30% faster while the wand glows. Multiple wands share the same bonus.
+**Magic wand.** Learn the wand after Pickaxe, then craft one from a stick and a piece of ore. Tap the left mouse button or **C** beside the mill to raise the wand and dance. Hold to keep dancing. While the tip sparkles, the mill makes any toy 30% faster. Multiple wands share the same bonus.
 
 **Scissors.** Each click takes 0.51 seconds off a fold. Allow 0.22 seconds between clicks.
 

@@ -119,7 +119,7 @@ export function workshopPace() {
     assert.equal(together.attempts, 5 * steady.attempts)
     assert(Object.values(rotate.byPlayer).every((n) => n > 0))
     assert.equal(rotate.strokes, steady.strokes)
-    // Several wands wave together, but they still grant just one speed bonus.
+    // Several elves cast together, but they still grant just one speed bonus.
     assert(together.strokes > steady.strokes)
     for (const combined of [rotate, together]) {
       assert.equal(combined.lastDelivery, steady.lastDelivery)
