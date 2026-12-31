@@ -170,6 +170,12 @@ function stackSize(s: World, p: Elf) {
   for (let q = above(s, p); q && count < spawn.length; q = above(s, q)) ++count
   return count
 }
+export function soloConeTip(need: number) {
+  return need === 2
+    ? 'Chop the pine or jump with a crow hat or hotdog.'
+    : 'Chop the pine or stack three elves to reach the cone.'
+}
+
 function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, item: Ingredient) {
   const cones = item === 'cone'
   const what = ingredients[item].plural
@@ -179,10 +185,7 @@ function clusterTip(s: World, p: Elf, size: number, need: number, crew: number, 
     return 'Shoot the ' + what + ' at close range. Pick them up with E.'
   const jumping = cones && size === 1 && need === 2 && hasHighJump(p, s)
   if (!cones && crew < need) return 'Shoot down icicles or press I to invite a friend for a lift.'
-  if (!jumping && crew < need)
-    return need === 2
-      ? 'Chop the pine or jump with a crow hat or hotdog.'
-      : 'Chop the pine or stack three elves to reach the cone.'
+  if (!jumping && crew < need) return soloConeTip(need)
   if (size > need)
     return 'Q to climb down · This ' + (cones ? 'cone' : 'cluster') + ' takes ' + need + ' elves.'
   if (p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand))

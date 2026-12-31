@@ -79,7 +79,7 @@ import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { maxHealth, wornHat, type Sled, type World } from '../game/world.ts'
 import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
-import { departure, fenLead, places, type Guide } from './guide.ts'
+import { departure, fenLead, places, soloConeTip, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { guardView } from './guard.ts'
 import { icon, itemIcon } from './icons.ts'
@@ -749,14 +749,14 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
         return `<kbd>${keyName('Space')}</kbd><span>Jump for pinecones<small>Press ${keyName('E')} at the top of your jump</small></span>`
     } else {
       const enough = Object.values(s.players).filter((q) => q.connected).length >= n
-      const hint =
-        n === 2
-          ? enough
-            ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
-            : (icy ? 'Shoot one down' : 'Jump with a crow hat or hotdog') +
-              ` · ${keyName('I')} to invite a friend`
-          : enough
-            ? `${keyName('Q')} · Stack ` + n + ` elves · Top elf picks with ${keyName('E')}`
+      const hint = enough
+        ? n === 2
+          ? `${keyName('Q')} · Lift a friend · Rider picks with ${keyName('E')}`
+          : `${keyName('Q')} · Stack ${n} elves · Top elf picks with ${keyName('E')}`
+        : !icy
+          ? soloConeTip(n)
+          : n === 2
+            ? `Shoot one down · ${keyName('I')} to invite a friend`
             : keyName('I') + ' · Invite more friends'
       const name = icy ? 'Icicle' : 'Pinecone'
       return `<span>${name} · ${n} elves<small>${hint}</small></span>`

@@ -80,7 +80,7 @@ export function huntingTip(s: World, material: BenchMaterial) {
 export const foodEffect = {
   popsicle: `${popsicleBonus} speed · ${tune.popsicleMs / 1000} seconds`,
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
-  hotdog: `Jump to reach low pinecones · ${tune.hotdogMs / 1000} seconds`,
+  hotdog: `Jump for mid-height pinecones · ${tune.hotdogMs / 1000} seconds`,
   bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
   cocktail: `${cocktailBonus} weapon damage · ${tune.cocktailMs / 1000} seconds`,
   handJam: `Restore ${tune.handJamHeal * 100}% health to yourself or a friend you face`,
