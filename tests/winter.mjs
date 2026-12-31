@@ -19,8 +19,9 @@ import {
   until,
 } from './driver.mjs'
 import { maxDepth, snowCover, squall, support } from '../src/game/snowpack.ts'
+import { mapCenter } from '../src/game/terrain.ts'
 
-function inspectAtlas(low) {
+function inspectAtlas({ low, center }) {
   if (low) localStorage.setItem('santa-survivor:low-graphics', 'yes')
   let seen = 0
   window.addEventListener(
@@ -51,10 +52,12 @@ function inspectAtlas(low) {
     )
       return
     window.section = (lane, z = -49.5) => {
-      const left = Math.floor(((lane + 71) * size) / 144)
+      // Match snowUV and snowWorld in src/snow-frame.ts. The origin
+      // moves with the valley, even for the same world-space lane.
+      const left = Math.floor(((lane - center.x + 71) * size) / 144)
       const width = Math.ceil((2 * size) / 144)
       const rows = Math.ceil((3 * size) / 144)
-      const bottom = Math.floor(((108 + z) * size) / 144)
+      const bottom = Math.floor(((z - center.z + 72) * size) / 144)
       const pixels = new Uint8Array(width * rows * 4)
       const previous = this.getParameter(this.READ_FRAMEBUFFER_BINDING)
       this.bindFramebuffer(this.READ_FRAMEBUFFER, field)
@@ -70,7 +73,7 @@ function inspectAtlas(low) {
           const a = pixels[index + 3]
           peak = Math.max(peak, a)
           lip = Math.max(lip, pixels[index + 1])
-          const offset = Math.abs(((left + i + 0.5) * 144) / size - 72 - lane)
+          const offset = Math.abs(((left + i + 0.5) * 144) / size + center.x - 72 - lane)
           if (offset < 0.23) cuts[j] = Math.max(cuts[j], a)
           if (offset > 0.91 && a === 0) untouched++
         }
@@ -81,7 +84,7 @@ function inspectAtlas(low) {
         if (j < 1) return null
         // Interpolate across texels as the terrain does, especially on Low.
         const t = (threshold - cuts[j - 1]) / (cuts[j] - cuts[j - 1])
-        return z + 1.5 - (((bottom + j - 0.5 + t) * 144) / size - 108)
+        return z + 1.5 - (((bottom + j - 0.5 + t) * 144) / size + center.z - 72)
       }
       return {
         size,
@@ -151,10 +154,15 @@ async function followTrail(runner, witness, room, report) {
   await look(witness, 1.28)
 }
 
-const game = await browserGame({ staged: true })
+// Valley 355 has two clear lanes of deep powder at x=13.5 and 15.5.
+// The default fixture puts a fence across both lanes at z=-49.66.
+const game = await browserGame({ staged: true, mapSeed: 355 })
 const d = await driver(game, {
   prepareContext: (ctx, i) =>
-    ctx.addInitScript(inspectAtlas, !!i || process.env.GRAPHICS_LOW === '1'),
+    ctx.addInitScript(inspectAtlas, {
+      low: !!i || process.env.GRAPHICS_LOW === '1',
+      center: mapCenter,
+    }),
 })
 const { crew, room } = d
 try {
@@ -249,9 +257,10 @@ try {
 // A real browser worker joins the coordinator's invite. Keep accepting
 // motion with the graphics context lost, then recover the cut and walk it.
 async function restoredTrail() {
-  const game = await browserGame()
+  const game = await browserGame({ mapSeed: 1 })
   const d = await driver(game, {
-    prepareContext: (ctx) => ctx.addInitScript(inspectAtlas, process.env.GRAPHICS_LOW === '1'),
+    prepareContext: (ctx) =>
+      ctx.addInitScript(inspectAtlas, { low: process.env.GRAPHICS_LOW === '1', center: mapCenter }),
   })
   const { room } = d
   let input

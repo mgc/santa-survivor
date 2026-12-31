@@ -36,6 +36,8 @@ The six shorter shadow index lists refer to the same vertex streams as the paint
 
 I compared 42 paired captures including eight moments from the moving fight. In the four fixed siege views the mean absolute channel difference was 0.077–0.093 on a 0–255 scale. Between 0.134% and 0.203% of pixels differed by at least eight levels in any channel. That share was 0.767% at the mill and peaked at 1.236% in moving fight frame 308. These tests include differences in pose and particles. Checking only the last five shader removals against the preceding build gave a maximum mean difference of 0.0022.
 
+Two follow-up captures used a clear 10.9 m path through deep snow. The earlier route crossed a fence after the map change. On the new route, 0.0003% of pixels differed by at least eight levels with boots and 0.0090% with snowshoes.
+
 Cheaper diffuse lighting changed the bow's appearance. A separate 16-view trial with just the bow isolated changed 79.6% of its pixels by at least eight levels. The bow and ice keep their existing highlights.
 
 ## Rendering cost

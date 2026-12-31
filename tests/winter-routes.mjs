@@ -54,8 +54,10 @@ export function winterRoutes(route) {
     'winter-yard': walk(2.51, 16.46, 3),
     'winter-forest': walk(-10.44, -26.4, 1.2, -1.24, 'storm'),
     'winter-storm': walk(2.51, 16.46, 3, 0, 'storm'),
-    'winter-drift': walk(13.5, -44, 10.9, 0, 'boots'),
-    'winter-shoes': walk(13.5, -44, 10.9, 0, 'shoes'),
+    // A clear 10.9 m stretch of deep powder in the benchmark's valley.
+    // The old camera path now crossed a fence on bare ground.
+    'winter-drift': walk(6.5, -22, 10.9, 0, 'boots'),
+    'winter-shoes': walk(6.5, -22, 10.9, 0, 'shoes'),
     'winter-sled': walk(-6.5, 1, 63, 0, 'sled'),
     'winter-fen': walk(55.5, -38.7, 3.9),
     'winter-wolf': wolf,

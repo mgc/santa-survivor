@@ -20,7 +20,9 @@ import {
 import { spawnEnemy } from '../src/game/combat.ts'
 import { icePatches, onIce } from '../src/game/ice.ts'
 
-const game = await browserGame({ staged: true })
+// Both pools must span a full crossing, including the second fall in
+// the west and more than nine metres of free coasting in the east.
+const game = await browserGame({ staged: true, mapSeed: 6958 })
 const d = await driver(game, {
   audio: true,
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
@@ -111,7 +113,14 @@ try {
   await key(blue, 'v')
   await agree(crew, (a) => a.s.sleds[0].riders[0] === blue.id)
   await keys(blue, 'w')
-  await until(() => blue.s.sleds[0].x > 7.8)
+  await until(
+    () => {
+      const { x, z } = blue.s.sleds[0]
+      return onIce(x, z)
+    },
+    5000,
+    'sled reached the ice',
+  )
   await keys(blue)
   const start = blue.s.sleds[0].x
   const entrySpeed = blue.s.sleds[0].vx

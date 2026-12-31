@@ -1,6 +1,6 @@
 import { drawTime } from '../src/game/bow.ts'
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, dist, driver, fit, freeMouse, key, keys, look, shot, until } from './driver.mjs'
+import { agree, assert, dist, driver, fit, key, keys, look, shot, until } from './driver.mjs'
 import { practiceKits, melee } from '../src/game/duel.ts'
 import { craftedWeapons } from '../src/game/items.ts'
 import { shotgun } from '../src/game/shotgun.ts'
@@ -216,10 +216,19 @@ try {
     // release, with no access to flight coordinates or future positions.
     if (shooter === red) {
       const before = await page.evaluate(() => window.readCues().length)
-      await freeMouse(red)
+      // The browser clears pointerLockElement before the game receives
+      // pointerlockchange. Wait for that event before starting a drag.
+      await page.waitForFunction(() => document.pointerLockElement)
+      await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            document.addEventListener('pointerlockchange', () => resolve(), { once: true })
+            document.exitPointerLock()
+          }),
+      )
       await page.mouse.move(640, 410)
       await page.mouse.down()
-      await page.waitForSelector('#dot.archery')
+      await page.waitForSelector('#dot.archery:not(.full)')
       await page.mouse.move(520, 181, { steps: 18 })
       await page.waitForSelector('#dot.archery.full.tracking')
       await page.mouse.up()
@@ -249,7 +258,16 @@ try {
       for (const remaining of [1, 0]) {
         const before = await page.evaluate(() => window.readCues().length)
         await page.keyboard.down('c')
-        await page.waitForSelector('#dot.archery.full.tracking', { timeout: 11000 })
+        // A bird already in the ring at full draw can be leaving it.
+        // Watch each frame for a fresh crossing so we catch the leading edge.
+        await page.waitForFunction(() =>
+          document.querySelector('#dot.archery.full:not(.tracking)')?.checkVisibility(),
+        )
+        await page.waitForFunction(
+          () => document.querySelector('#dot.archery.full.tracking')?.checkVisibility(),
+          undefined,
+          { timeout: 11000 },
+        )
         await page.keyboard.up('c')
         await checkArrow(before)
         await agree(d.crew, (a) => a.s.crows.length === remaining)
