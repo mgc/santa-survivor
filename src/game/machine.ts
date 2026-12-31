@@ -584,7 +584,7 @@ export function updateWand(s: World) {
 
 export function assist(p: Elf, s: World) {
   if (s.phase !== 'working' || !p.hp || p.sled || p.horse || p.on) return
-  if (canCast(p, s)) return 'Dance with wand'
+  if (canCast(p, s)) return 'Click or C to use wand'
   const j = s.mill.running
   if (
     j &&

@@ -967,8 +967,10 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
         : r.wandUntil && now < r.wandUntil
           ? '<small class="punch">Magic wand · +30% speed</small>'
           : boost && p.hand?.kind !== 'scissors'
-            ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
-              boost +
+            ? '<small class="punch">' +
+              (p.hand?.kind === 'wand'
+                ? keyHint(boost)
+                : `${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ${boost}`) +
               '</small>'
             : faster && s.owned.includes(faster)
               ? '<small>Faster with ' + gearNames[faster] + '</small>'

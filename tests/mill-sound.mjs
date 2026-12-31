@@ -158,6 +158,10 @@ try {
     b.hand = { kind: 'wand', id: ++s.serial }
   })
   await until(() => blue.p.hand?.kind === 'wand')
+  await blue.page
+    .locator('#mill .punch')
+    .filter({ hasText: /^Click or C to use wand$/ })
+    .waitFor({ timeout: 3000 })
   const due = red.s.mill.running.finish
   await blue.page.mouse.move(640, 360)
   await blue.page.mouse.down()
