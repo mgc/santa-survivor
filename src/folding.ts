@@ -95,6 +95,8 @@ function strips(parent: T.Group, count: number, wide: number, long: number) {
   const geo = new T.BufferGeometry()
   geo.setIndex(idx)
   geo.setAttribute('position', pos.setUsage(T.DynamicDrawUsage))
+  // Compile with the normals that computeVertexNormals updates on first use.
+  geo.setAttribute('normal', pos.clone())
   geo.setAttribute('uv', uv)
   const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ side: T.DoubleSide }))
   mesh.frustumCulled = false

@@ -32,6 +32,8 @@ function rope(models: Models) {
     }
   }
   geo.setAttribute('position', pos.setUsage(T.DynamicDrawUsage))
+  // Compile with the normals that computeVertexNormals updates on first use.
+  geo.setAttribute('normal', pos.clone())
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setIndex(index)
   const mesh = new T.Mesh(geo, models.painted)

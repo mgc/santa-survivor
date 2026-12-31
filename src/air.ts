@@ -2,6 +2,13 @@ import * as T from 'three'
 import type { ValleyShadows } from './valley-shadows.ts'
 import { valley } from './game/terrain.ts'
 
+// For meshes that never receive shadows, omit the varyings, light-space
+// transforms and filters even when other objects use the shadow map.
+export function omitShadows(s: T.WebGLProgramParametersWithUniforms) {
+  s.vertexShader = '#undef USE_SHADOWMAP\n' + s.vertexShader
+  s.fragmentShader = '#undef USE_SHADOWMAP\n' + s.fragmentShader
+}
+
 export function winterWind() {
   return new T.Vector2(1, valley.snow.wind).normalize()
 }

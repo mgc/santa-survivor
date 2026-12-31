@@ -12,6 +12,7 @@ import { fell, timberById, timberLead } from '../src/game/timber.ts'
 import { studies, auditGraphics, pairedRuns } from './graphics-lab.mjs'
 import { winterCrew, winterRoutes } from './winter-routes.mjs'
 import { routes } from '../src/game/terrain.ts'
+import { birchTrees } from '../src/game/yard.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
 export function replay() {
@@ -277,7 +278,8 @@ function timberViews() {
   const views = {}
   let round = 315
   for (const [name, id, yaw] of [
-    ['birch', 'forest281', -0.17],
+    // Forest IDs change with the valley. An old fixed ID selected a spruce.
+    ['birch', birchTrees[0].id, -0.17],
     ['pine', 'wood0', 0.13],
     ['spruce', 'forest39', 0.4],
   ]) {
@@ -325,7 +327,8 @@ const views =
   capture || process.env.GRAPHICS_ROUTES || selected?.length
     ? studies(route, visibility || !!selected?.length)
     : {}
-if (visibility) Object.assign(views, timberViews())
+if (visibility || selected?.some((key) => /^(birch|pine|spruce)-/.test(key)))
+  Object.assign(views, timberViews())
 if (travel) assert.equal(capture, 'all')
 const allCases =
   capture && !travel

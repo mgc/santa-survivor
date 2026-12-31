@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Model } from '../src/models.ts'
 import { traces } from '../src/traces.ts'
+import { winterWool } from '../src/cloth.ts'
 import { snowLayer } from '../src/snow-layer.ts'
 import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
@@ -537,6 +538,11 @@ test('ski bindings stay under the boots through a kick and poles stow when carry
   const poles = rig.root.getObjectsByProperty('name', 'SkiPole')
   assert.equal(skis.length, 2)
   assert.equal(poles.length, 2)
+  for (const name of ['Ski', 'SkiPole']) {
+    const color = m.geometry(name).getAttribute('color')
+    assert.equal(color.itemSize, m.geometry('Boot').getAttribute('color').itemSize)
+    for (let i = 0; i < color.count; i++) assert.equal(color.getW(i), 1)
+  }
   p.footwear = { kind: 'skis', id: 1 }
   Object.assign(p, { x: 0, z: 17, vz: -6, face: 0 })
   let maxHeel = 0
@@ -1259,6 +1265,8 @@ test('hidden tow ropes wait for the first camera that needs their latest shape',
     (o): o is T.Mesh => o instanceof T.Mesh && o.geometry.type === 'BufferGeometry',
   )
   assert.equal(ropes.length, 2)
+  const normals = ropes.map((rope) => rope.geometry.getAttribute('normal'))
+  assert(normals.every(Boolean), 'compile the same lit ropes even before the first bend')
   const eye = new T.PerspectiveCamera(60, 1.6, 0.1, 30)
   eye.position.set(0, 2, 8)
   eye.lookAt(0, 0, 0)
@@ -1281,6 +1289,7 @@ test('hidden tow ropes wait for the first camera that needs their latest shape',
       assert.equal(rope.intersectsFrustum(view), visible)
       assert.equal(rope.intersectsFrustum(view), visible)
       assert.equal(pos.version, version)
+      assert.equal(rope.geometry.getAttribute('normal'), normals[ropes.indexOf(rope)])
       if (!visible) continue
       const bounds = rope.geometry.boundingSphere!
       for (let i = 0; i < pos.count; i++)
@@ -1822,6 +1831,21 @@ test('A toy flashes once on completion, including direct handoff and the next qu
   s.round++
   s.made = 0
   assert.equal(frame(), 0)
+})
+
+test('plain portrait coats reuse the limb shader while outdoor frosted coats stay separate', () => {
+  const plain = new Models()
+  assert.equal(
+    winterWool(plain).wool.customProgramCacheKey(),
+    plain.painted.customProgramCacheKey(),
+  )
+  const yard = plain.forValley()
+  yard.paint = new T.DataTexture(new Uint8Array(4), 1, 1)
+  const a = winterWool(yard)
+  const b = winterWool(yard)
+  assert.notEqual(a.wool.customProgramCacheKey(), yard.wool.customProgramCacheKey())
+  assert.equal(a.wool.customProgramCacheKey(), b.wool.customProgramCacheKey())
+  assert.notEqual(a.frost, b.frost)
 })
 
 test('Elf heads keep smooth shading and shadows through the local frost pass', () => {

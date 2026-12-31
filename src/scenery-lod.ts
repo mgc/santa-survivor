@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { omitShadows } from './air.ts'
 import type { Models } from './models.ts'
 import { bendGrove, bendTree, windPadding } from './tree-wind.ts'
 import { treeSurface, woodMaterial } from './tree-surface.ts'
@@ -184,11 +185,7 @@ export function treeMaterial(
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
     // Every incoming batch is outside its shadow-receiving band.
-    // Drop the bias transforms, shadow varyings and both PCF samplers.
-    if (enter) {
-      s.vertexShader = '#undef USE_SHADOWMAP\n' + s.vertexShader
-      s.fragmentShader = '#undef USE_SHADOWMAP\n' + s.fragmentShader
-    }
+    if (enter) omitShadows(s)
     const msaa = multisampled(renderer)
     // The distant impostor has a different silhouette. Hand off at the
     // centre of its band with both the card and the crown fully covered.

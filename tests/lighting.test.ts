@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { finishWarmup } from '../src/canvas.ts'
 import { workshopOffset } from '../src/game/outpost.ts'
-import { winterShadows } from '../src/air.ts'
+import { omitShadows, winterShadows } from '../src/air.ts'
 import {
   branchDepth,
   groveDepth,
@@ -562,7 +562,11 @@ test('loading covers the first fracture and instanced spray without opening the 
     assert(sample && sample !== mesh)
     assert.equal(sample.geometry, mesh.geometry)
     assert.equal(sample instanceof T.InstancedMesh, mesh instanceof T.InstancedMesh)
-    if (sample instanceof T.InstancedMesh) assert.equal(sample.count, 1)
+    if (sample instanceof T.InstancedMesh) {
+      assert.equal(sample.count, 1)
+      assert(!mesh.receiveShadow)
+      assert.equal(sample.material.onBeforeCompile, omitShadows)
+    }
   }
 })
 

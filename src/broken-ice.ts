@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { omitShadows } from './air.ts'
 import { holeRadius, ice, type IceHole } from './game/ice.ts'
 
 const radius = ice.holeRadius
@@ -73,6 +74,7 @@ export function brokenIce(
     new T.MeshStandardMaterial({ color: 0xc3efff, flatShading: true, roughness: 0.27 }),
     38 + 24,
   )
+  chunks.material.onBeforeCompile = omitShadows
   // One opening covers every sheet. The spray needs the instanced
   // program even on Low, where the scene skips compileAsync.
   warmup?.add(rim.clone(), new T.InstancedMesh(chunks.geometry, chunks.material, 1))

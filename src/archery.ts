@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { omitShadows } from './air.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   bowAim,
@@ -23,6 +24,7 @@ import { elevation } from './game/terrain.ts'
 const up = new T.Vector3(0, 1, 0)
 const back = new T.Vector3(0, 0, 1)
 const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 })
+paint.onBeforeCompile = omitShadows
 function painted(g: T.BufferGeometry, color: number) {
   const c = new T.Color(color)
   const rgb = new Float32Array(g.attributes.position.count * 3)
@@ -157,6 +159,7 @@ export function arrows(scene: T.Scene, shadows?: Models['shadows']) {
   // limiting the number of arrows. Keep the bow's non-instanced paint separate.
   const capacity = 96
   const material = paint.clone()
+  material.onBeforeCompile = omitShadows
   function batch() {
     const mesh = new T.InstancedMesh(shaft, material, capacity)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)

@@ -5,13 +5,16 @@ import type { Model, Models } from './models.ts'
 // draws. Local rest coordinates keep the caught powder attached to each
 // embroidered fold until it shakes off. No extra overlay meshes.
 export function winterWool(m: Models) {
-  const wool = m.wool.clone()
   const frost = new T.Vector2()
+  // The portrait studio has no snow or paint map. Its plain coat and
+  // limbs can share a program, including the first result portrait.
+  if (!m.paint.image) return { wool: m.wool, frost }
+  const wool = m.wool.clone()
   wool.customProgramCacheKey = () => m.wool.customProgramCacheKey() + '-winter'
   wool.onBeforeCompile = (s, renderer) => {
     m.wool.onBeforeCompile(s, renderer)
     // Keep the same live value when switching to a cached High program.
-    // The portrait studio and Low omit the rest-position varying.
+    // Low omits the rest-position varying.
     s.uniforms.frostLine = { value: frost }
     if (m.low || !s.uniforms.paint) return
     s.fragmentShader =

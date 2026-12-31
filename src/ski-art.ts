@@ -11,12 +11,15 @@ const red = 0xc32030,
 // One mesh per runner and pole, shared by loose pairs and the whole crew.
 function finish(g: T.BufferGeometry, tint: number) {
   const c = new T.Color(tint)
-  const color = new T.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)
-  const surface = new T.BufferAttribute(new Float32Array(color.count * 3), 3)
+  // Match the RGBA layout of boots. Otherwise the loose and instanced
+  // skis each require their own copy of the entire lighting program.
+  const color = new T.BufferAttribute(new Uint16Array(g.attributes.position.count * 4), 4, true)
+  const surface = color.clone()
   for (let i = 0; i < color.count; i++) {
-    color.setXYZ(i, c.r, c.g, c.b)
+    color.setXYZW(i, c.r, c.g, c.b, 1)
     surface.setXYZ(i, 1, tint === brass ? 0.32 : 0.56, tint === brass ? 0.78 : 0)
   }
+  g.deleteAttribute('uv')
   return g.setAttribute('color', color).setAttribute('_surface', surface)
 }
 
