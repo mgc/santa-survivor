@@ -22,7 +22,7 @@ import {
 } from './game/items.ts'
 import { emergenceMs } from './game/machine.ts'
 import { wandLight } from './wand.ts'
-import { toyMeshes } from './mill-preview.ts'
+import { slotScale, toyMeshes } from './mill-preview.ts'
 import { doorSwingMs } from './mill-tank.ts'
 import { addBow, folding } from './folding.ts'
 import { live, type Drop, type World, type Sled } from './game/world.ts'
@@ -321,9 +321,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec, turrets?: TurretEffe
       const end = s.mill.output.length ? -0.15 : 0.373
       const z = elapsed < 0 ? mix(-0.98, -0.72, 1 + elapsed / doorSwingMs) : mix(-0.72, end, f)
       const y = mix(0.735, 0.484, clamp((z + 0.5) / 0.873, 0, 1))
-      // The radio antenna needs a little more headroom inside the cabinet.
-      const size = job.kind === 'walkieTalkie' ? 0.78 : 0.93
-      const scale = mix(size, 0.986, T.MathUtils.smoothstep(z, -0.27, 0.373))
+      const scale = mix(slotScale(job.kind), 0.986, T.MathUtils.smoothstep(z, -0.27, 0.373))
       show(job, scene, mill.x, y, mill.z + z, scale)
     }
     for (const [i, t] of s.mill.output.entries()) {

@@ -1319,6 +1319,12 @@ test('The tank reuses each toy, fades it in and drops it inside the brass rim be
   const pivot = toy.parent!
   const tank = base.getObjectByName('AuroraTank')!
   assert.equal(pivot.parent, tank)
+  const behind = base.getObjectByName('AuroraBackdrop')
+  assert(tank instanceof T.Mesh && behind instanceof T.Mesh)
+  assert.equal(behind.geometry, tank.geometry)
+  assert.equal(behind.material.uniforms, uniforms)
+  assert.equal(behind.material.side, T.BackSide)
+  assert(!behind.material.transparent)
   const door = base.getObjectByName('MillDoor')!
   const advance = (ms: number) => {
     s.now += ms
@@ -1326,7 +1332,7 @@ test('The tank reuses each toy, fades it in and drops it inside the brass rim be
     base.updateMatrixWorld()
   }
   frame()
-  assert(!pivot.visible)
+  assert(!pivot.visible && !behind.visible)
   for (const [kind, model] of Object.entries({
     car: 'Roadster',
     train: 'Train',
@@ -1345,6 +1351,7 @@ test('The tank reuses each toy, fades it in and drops it inside the brass rim be
     const angle = pivot.rotation.y
     advance(600)
     assert.equal(uniforms.preview.value, 1)
+    assert(behind.visible)
     assert(pivot.visible && pivot.rotation.y > angle && pivot.rotation.y - angle < 1)
     // Check the widest possible turn, including the car's wheels.
     const size = toy.geometry.boundingBox!.getSize(new V())
@@ -1356,7 +1363,7 @@ test('The tank reuses each toy, fades it in and drops it inside the brass rim be
     assert(pivot.visible && pivot.position.y < -0.3)
     assert.equal(Math.abs(door.rotation.y), 0)
     advance(150)
-    assert(!pivot.visible)
+    assert(!pivot.visible && !behind.visible)
     assert.equal(uniforms.preview.value, 0)
     advance(50)
     assert(Math.abs(door.rotation.y) > 0 && !pivot.visible)
@@ -1417,12 +1424,18 @@ test('Both doors clear every toy and close after pickup or automatic delivery', 
     assert.equal(queue(s, kind), undefined)
     const { finish } = s.mill.running!
     const start = finish - emergenceMs
+    at(start - doorSwingMs - 900)
+    const image = base.getObjectByName('AuroraToy')!
+    const forming = image.getWorldScale(new V())
+    assert(Math.abs(forming.x - (kind === 'walkieTalkie' ? 0.78 : 0.93)) < 1e-6, kind)
     assert.equal(at(start - doorSwingMs), 0)
     const halfway = at(start - doorSwingMs / 2)
     assert(halfway > 0 && halfway < Math.PI / 2)
     for (const f of [0, 0.25, 0.5, 0.75, 0.99]) {
       assert.equal(at(start + f * emergenceMs), Math.PI / 2)
-      const toy = new T.Box3().setFromObject(scene.getObjectByName(kind)!, true)
+      const emerging = scene.getObjectByName(kind)!
+      if (f === 0) assert(emerging.getWorldScale(new V()).distanceTo(forming) < 1e-6, kind)
+      const toy = new T.Box3().setFromObject(emerging, true)
       for (const door of doors)
         assert(!toy.intersectsBox(new T.Box3().setFromObject(door, true)), kind)
       if (toy.min.z < mill.z - 0.485) assert(toy.max.y < deck.h + 1.293, kind)
@@ -1512,10 +1525,11 @@ test('Swift mill speeds up both wheels and the tank without replacing the recipe
   const angles = wheels.map((w) => w.rotation.z)
   assert(angles[0] > 0 && angles[1] < 0)
   const time = uniforms.t.value
-  assert(!uniforms.swift.value && !base.getObjectByName('Booster')!.visible)
+  assert(!base.getObjectByName('Booster')!.visible)
   s.owned.push('swiftMill')
   frame()
-  assert(uniforms.swift.value && base.getObjectByName('Booster')!.visible)
+  assert(base.getObjectByName('Booster')!.visible)
+  assert(!('swift' in uniforms), 'Swift mill changes the clock, without a shader overlay')
   assert.equal(uniforms.recipe.value, 2)
   assert(uniforms.t.value - time > time)
   for (const [i, w] of wheels.entries())

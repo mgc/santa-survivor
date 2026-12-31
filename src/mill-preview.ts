@@ -13,13 +13,12 @@ export const toyMeshes: Record<Product, string> = {
   train: 'Train',
 }
 
+// The antenna needs a little more clearance than the other toys.
+export function slotScale(kind: Product) {
+  return kind === 'walkieTalkie' ? 0.78 : 0.93
+}
+
 export function millPreview(glass: T.Mesh, m: Models) {
-  // Keep the workshop out of the image when the near wall clears. The
-  // cylinder and toy both reuse existing buffers, with no render target.
-  const backing = new T.Mesh(
-    glass.geometry,
-    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x07152f }),
-  )
   const pivot = new T.Group()
   const time = { value: 0 }
   const light = new T.ShaderMaterial({
@@ -60,15 +59,14 @@ export function millPreview(glass: T.Mesh, m: Models) {
   const toy = new T.Mesh(m.geometry(toyMeshes.car), light)
   toy.name = 'AuroraToy'
   pivot.add(toy)
-  glass.add(backing, pivot)
-  pivot.visible = backing.visible = false
-  const size = new T.Vector3()
+  glass.add(pivot)
+  pivot.visible = false
   let current: Running['id'] | undefined
   const dropMs = 340
   let drop = 0
   return (job: Running | null, untilOpen: number, dt: number) => {
     if (!job) {
-      pivot.visible = backing.visible = false
+      pivot.visible = false
       current = undefined
       return 0
     }
@@ -82,16 +80,13 @@ export function millPreview(glass: T.Mesh, m: Models) {
       if (!geometry.boundingBox) geometry.computeBoundingBox()
       const bounds = geometry.boundingBox!
       bounds.getCenter(toy.position).negate()
-      bounds.getSize(size)
-      // Fit the full diagonal even when the train turns broadside. Leave
-      // room above and below for the radio antenna and a gentle hover.
-      pivot.scale.setScalar(Math.min(1.08 / size.y, 1.4 / Math.hypot(size.x, size.z)))
+      pivot.scale.setScalar(slotScale(job.kind))
     } else time.value += dt
     // Once released, keep falling even if a wand expires mid-drop and
     // extends the deadline. Never reappear as the doors swing open.
     if (drop > 0) drop += (1000 * dt) / dropMs
     drop = Math.min(1, Math.max(drop, 1 - untilOpen / dropMs))
-    pivot.visible = backing.visible = drop < 1
+    pivot.visible = drop < 1
     if (drop === 1) return 0
     pivot.rotation.y = -0.59 + time.value * 0.54
     pivot.position.y = 0.036 * Math.sin(time.value * 2.2) - 1.28 * drop * drop

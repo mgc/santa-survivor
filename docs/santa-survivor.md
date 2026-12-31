@@ -163,9 +163,9 @@ Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast wit
 
 ### Helping the mill
 
-The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green sparks swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for electronic toys. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
+The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green ribbons swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for electronic toys. A glowing image of the toy turns inside the aurora at the size that fits the slot. It drops out of sight just before the doors open. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
 
-**Swift mill** shortens new cycles by 25%. The wheels turn faster, the aurora spins three times as fast and a gold star orbits inside the tank.
+**Swift mill** shortens new cycles by 25%. The wheels turn faster and the aurora spins three times as fast.
 
 **Wooden toys.** Bring the [two-handled saw](#two-handled-saw) to the chute. Each matched stroke takes 0.64 seconds off the current toy.
 

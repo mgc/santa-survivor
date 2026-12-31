@@ -11,9 +11,10 @@ import type { World } from './game/world.ts'
 const mode = { idle: 0, wooden: 1, mechanical: 2, electronic: 3 } as const
 const colors = [0x69baff, 0x4bffac, 0x9676ff, 0x00eaff]
 export const doorSwingMs = 250
+const tankHeight = 1.56
 
-// One curved surface for all recipes. Angle wraps at the front of a Three
-// cylinder, so the currents and particle grids must tile in that direction.
+// The same continuous aurora runs on both walls of the cylinder. Only
+// pixels where the forming toy hides the far wall need to change colour.
 const fragment = `
   #include <fog_pars_fragment>
   ${workshopProbe}
@@ -21,7 +22,6 @@ const fragment = `
   uniform float daylight;
   uniform float t, spin, progress, flash, power, preview;
   uniform int recipe;
-  uniform bool swift;
   varying vec2 uvTank;
   varying float facing;
   varying float across, azimuth;
@@ -31,34 +31,8 @@ const fragment = `
   const int mechanical = ${mode.mechanical};
   const int electronic = ${mode.electronic};
 
-  float grain(vec2 cell) {
-    vec3 p=fract(cell.xyx*vec3(.1031,.1030,.0973));
-    p+=dot(p,p.yzx+33.33);
-    return fract((p.x+p.y)*p.z);
-  }
-
-  // Drift whole layers at different speeds. Jitter and twinkle belong to
-  // the flake's cell, so nothing pops as it crosses the glass seam.
-  float flakes(vec2 uv, float columns, float size) {
-    vec2 p=uv*vec2(columns,columns*.28);
-    vec2 cell=floor(p);
-    cell.x=mod(cell.x,columns);
-    float h=grain(cell);
-    vec2 q=fract(p)-.5+.52*(fract(h*vec2(27.,71.))-.5);
-    float r=length(q);
-    float light=.72+.28*cos(3.*t+50.*h);
-    if (recipe==idle && h>.86) {
-      // A few larger flakes catch the light along six slowly turning arms.
-      float angle=atan(q.y,q.x)+t*.44+h*64.;
-      float arms=pow(abs(cos(3.*angle)),7.);
-      r*=.84-.39*arms;
-    }
-    return step(.57,h)*light*(1.-smoothstep(.012,size,r)+.21*exp(-9.*r));
-  }
-
   vec3 curtains(float a,float y) {
-    // Only the broad ribbons turn at rotor speed. The thin streaks and
-    // snow drift locally so they don't strobe as the current speeds up.
+    // Only the broad ribbons turn at rotor speed. Thin streaks drift locally.
     float glass=uvTank.x*tau;
     float curl=glass+.27*y+.075*sin(4.*glass-t);
     float fibres=.68+.20*sin(39.*curl-t)+.12*cos(91.*curl+1.2*t);
@@ -67,20 +41,11 @@ const fragment = `
     float veil=exp(-abs(fold)*mix(25.,5.,step(0.,fold)));
     float ridge=exp(-abs(fold)*89.);
     float lower=exp(-abs(wave)*19.);
-    vec3 c;
-    if (recipe==idle) {
-      c=vec3(.003,.017,.066)+vec3(.015,.66,.42)*veil*fibres
+    if (recipe==idle)
+      return vec3(.003,.017,.066)+vec3(.015,.66,.42)*veil*fibres
         +vec3(.12,.11,.51)*lower+vec3(.12,.58,.42)*ridge;
-      float drift=.015*sin(1.2*t+5.*y);
-      float snow=flakes(vec2(uvTank.x+drift,y+t*.12),34.,.193)
-                +.64*flakes(vec2(uvTank.x-.5*drift,y+t*.071),53.,.136);
-      return c+vec3(.95,1.23,1.6)*snow;
-    }
-    c=vec3(.002,.065,.042)+vec3(.012,.78,.37)*(veil*fibres+.54*lower)
+    return vec3(.002,.065,.042)+vec3(.012,.78,.37)*(veil*fibres+.54*lower)
       +vec3(.54,1.,.73)*(ridge+.45*exp(-abs(wave)*73.));
-    float sparks=flakes(uvTank-vec2(.10,.16)*t,49.,.17)
-                +.66*flakes(uvTank+vec2(.06,.12)*t,68.,.14);
-    return c+vec3(.87,1.4,.73)*sparks*(.28+veil+lower);
   }
 
   vec3 spiral(float x,float phase,vec3 dye) {
@@ -107,41 +72,19 @@ const fragment = `
       +vec3(.72,1.,1.)*exp(-84.*arc);
   }
 
-  // A five-pointed gold star on a tilted orbit inside the glass. Project
-  // it and its fading trail together so the star never clips the brass rim.
-  vec3 orbit(vec3 c,vec2 p) {
-    float angle=spin-azimuth;
-    vec2 axis=vec2(.60,.38);
-    vec2 q=p-axis*vec2(sin(angle),cos(angle));
-    float depth=.5+.5*sin(angle+.8);
-    vec2 v=p/axis;
-    float behind=mod(angle-atan(v.x,v.y),tau);
-    float trail=exp(-19.*abs(length(v)-1.)-1.05*behind);
-    vec3 gold=vec3(1.,.46,.032);
-    c+=gold*(.83*trail+.82*exp(-8.*length(q)));
-    float a=atan(q.x,q.y)+.18*sin(angle);
-    float ray=mod(a+tau*.1,tau*.2)-tau*.1;
-    float d=length(q)*cos(abs(ray)-1.18);
-    float r=.064+.026*depth;
-    vec3 facet=mix(vec3(1.,.32,.008),vec3(1.,.93,.35),.5+.5*cos(5.*a+.96));
-    return mix(c,facet+gold*.26,1.-smoothstep(r-.007,r+.007,d));
-  }
-
   void main() {
     float a=uvTank.x*tau-spin;
     float y=uvTank.y;
-    vec2 p=vec2(across,(y-.5)*1.78);
     vec3 c;
     if (recipe==mechanical) {
       float phase=7.8*y+spin-azimuth+.23*sin(5.*y+t);
-      c=vec3(.018,.005,.10)+spiral(p.x,phase,vec3(.016,.24,1.))
-        +spiral(p.x,phase+tau*.5,vec3(.45,.026,1.));
+      c=vec3(.018,.005,.10)+spiral(across,phase,vec3(.016,.24,1.))
+        +spiral(across,phase+tau*.5,vec3(.45,.026,1.));
     } else if (recipe==electronic) {
       c=pulses(a,y);
     } else {
       c=curtains(a,y);
     }
-    if (recipe==mechanical || recipe==electronic) c+=vec3(.42,.86,1.)*flakes(uvTank-vec2(.058,.24)*t,54.,.16);
     float fill=1.-smoothstep(progress-.057,progress+.057,y+.02*sin(a));
     c*=1.+.44*fill;
     if (flash>0.) {
@@ -150,7 +93,6 @@ const fragment = `
         +vec3(1.,.68,.23)*exp(-5.*abs(y-.24-.46*flash));
       c=mix(c,amber,flash);
     }
-    if (swift) c=orbit(c,p);
     float edge=clamp(facing,0.,1.);
     c*=.36+.64*edge;
     float glint=exp(-38.*abs(across+.66))+.52*exp(-63.*abs(across-.73));
@@ -159,10 +101,14 @@ const fragment = `
     // room is clearest where the cylinder curves away from the eye.
     vec3 env=interior(normalize(reflection),.26,daylight,1.);
     c+=env*vec3(.69,.94,.82)*(.019+.26*pow(1.-edge,3.));
-    // Let the image show through the centre without losing reflections,
-    // the rotating ribbons or the bright rolled edges of the glass.
-    float windowLight=smoothstep(.15,.59,edge)*(1.-smoothstep(.53,.81,abs(p.y)));
-    gl_FragColor=vec4(c*power,1.-.78*preview*windowLight);
+    // A thin film of light stays in front of the toy. Everywhere else
+    // the matching ribbon on the far wall keeps the aurora at full strength.
+    float alpha=1.;
+    #ifndef FLIP_SIDED
+      float windowLight=smoothstep(.15,.59,edge)*(1.-smoothstep(.53,.81,abs(y-.5)*1.78));
+      alpha-=.87*preview*windowLight;
+    #endif
+    gl_FragColor=vec4(c*power,alpha);
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`
@@ -188,7 +134,6 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     recipe: { value: 0 },
     progress: { value: 0 },
     preview: { value: 0 },
-    swift: { value: false },
     flash: { value: 0 },
     power: { value: 1 },
   }
@@ -203,27 +148,53 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
       varying float facing;
       varying float across, azimuth;
       void main(){
-        uvTank=uv;
         vec4 q=modelViewMatrix*vec4(position,1.);
+        vec3 eye=cameraPosition-modelMatrix[3].xyz;
+        vec3 surface=position;
+        vec2 front=normalize(eye.xz);
+        vec2 right=vec2(front.y,-front.x);
+        azimuth=atan(eye.x,eye.z);
+        uvTank=uv;
+        #ifdef FLIP_SIDED
+          // Trace a ray from the far wall to the near wall of the same
+          // cylinder. Sample the same ribbon at both ends, even on a slant.
+          vec3 ray=eye-position;
+          surface-=ray*(2.*dot(position.xz,ray.xz)/max(.0001,dot(ray.xz,ray.xz)));
+          float angle=atan(dot(surface.xz,right),dot(surface.xz,front));
+          uvTank=vec2((azimuth+angle)/6.2831853,.5+surface.y/${tankHeight});
+        #endif
+        vec3 n=normalize(normalMatrix*vec3(surface.x,0.,surface.z));
+        facing=dot(n,normalize(-q.xyz));
+        reflection=transpose(mat3(viewMatrix))*reflect(normalize(q.xyz),n);
+        across=dot(normalize(surface.xz),right);
         #ifdef USE_FOG
           vFogDepth=-q.z;
         #endif
-        vec3 n=normalize(normalMatrix*normal);
-        facing=dot(n,normalize(-q.xyz));
-        reflection=transpose(mat3(viewMatrix))*reflect(normalize(q.xyz),n);
-        vec2 eye=cameraPosition.xz-modelMatrix[3].xz;
-        azimuth=atan(eye.x,eye.y);
-        across=dot(normal.xz,normalize(vec2(eye.y,-eye.x)));
         gl_Position=projectionMatrix*q;
       }`,
     fragmentShader: fragment,
   })
-  const glass = new T.Mesh(new T.CylinderGeometry(0.878, 0.878, 1.56, 64, 1, true), material)
+  const glass = new T.Mesh(new T.CylinderGeometry(0.878, 0.878, tankHeight, 64, 1, true), material)
   glass.name = 'AuroraTank'
   glass.position.set(0, 2.268, -1.95)
-  // Draw the front after solids and before the halo and drifting snow.
+  // Draw the front after solids and before the halo.
   glass.renderOrder = -1
   base.add(glass)
+  // Opaque solids (including the toy) occlude the back. No new geometry,
+  // screen texture or extra draw while idle.
+  const behind = new T.Mesh(
+    glass.geometry,
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      fog: true,
+      uniforms: material.uniforms,
+      vertexShader: material.vertexShader,
+      fragmentShader: fragment,
+    }),
+  )
+  behind.name = 'AuroraBackdrop'
+  behind.visible = false
+  glass.add(behind)
   const preview = millPreview(glass, m)
   const halo = glow(base, 0, 2.268, -0.53, 3.36)
   const light = new T.PointLight(0xffffff, 0, 4.8, 1.6)
@@ -261,6 +232,7 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     // the glass closes the doors even when an elf takes the toy early.
     const untilSlide = job ? job.finish - emergenceMs - now : Infinity
     uniforms.preview.value = preview(job, untilSlide - doorSwingMs, dt)
+    behind.visible = uniforms.preview.value > 0
     const open = 1 - T.MathUtils.smoothstep(Math.min(untilSlide, now - lastFlash), 0, doorSwingMs)
     left.rotation.y = -open * Math.PI * 0.5
     right.rotation.y = -left.rotation.y
@@ -274,13 +246,12 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
       : 0
     const flash = Math.max(charge, 1 - T.MathUtils.smoothstep(now - lastFlash, 55, 780))
     // Keep the current turning between jobs. Integrate the angle so changing
-    // gears never jumps a ribbon or the star to another side of the glass.
+    // gears never jumps a ribbon to another side of the glass.
     const turnsPerSecond = (job ? 1.15 : 0.8) * (swift ? 3 : 1) * rate
     const tau = Math.PI * 2
     uniforms.spin.value = (uniforms.spin.value + dt * turnsPerSecond * tau) % tau
     uniforms.t.value += step
     uniforms.recipe.value = recipe
-    uniforms.swift.value = swift
     uniforms.progress.value = job
       ? T.MathUtils.clamp(1 - (job.finish - now) / job.duration, 0, 1)
       : 0
