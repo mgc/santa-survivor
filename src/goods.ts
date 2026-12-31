@@ -127,8 +127,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   // Picking up a wisp just before a slip switches from the pond's
   // lights to a separate program shared by hands and dropped items.
   m.warmup.add(wisps.make(0))
-  let cocoa: ReturnType<typeof fountainArt> | undefined
-  const fountain = () => (cocoa ??= fountainArt(m))
+  const fountain = fountainArt(m)
   const pile = snowballPile(scene)
   const tags = new Map<string, T.MeshBasicMaterial>()
   const labelGeo = new T.PlaneGeometry(0.138, 0.088)
@@ -199,7 +198,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       item.kind === 'crowHat'
     )
       trophy(m, g, item.kind)
-    else if (item.kind === 'fountain') fountain().kit(g)
+    else if (item.kind === 'fountain') fountain.kit(g)
     else if (item.kind === 'barrel') m.make('Powder', g)
     else if (item.kind === 'popsicle') m.make('BerryPop', g)
     else if (item.kind === 'iceCream') m.make('IceCream', g)
@@ -620,6 +619,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     opacity: 0.54,
     depthWrite: false,
   })
+  fountain.warm(ghost)
   const arrow = new T.ArrowHelper(
     new T.Vector3(0, 0, -1),
     new T.Vector3(0, 0.47, 0),
@@ -649,7 +649,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     if (preview.name !== item.kind) {
       preview.name = item.kind
       preview.clear()
-      if (item.kind === 'fountain') fountain().kit(preview, ghost)
+      if (item.kind === 'fountain') fountain.kit(preview, ghost)
       else {
         const model =
           item.kind === 'barrel'
@@ -685,7 +685,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     for (const d of s.defenses) {
       const o = get(d.id, d.hp ? 'placed-' + d.kind : 'broken', scene, (g) => {
         if (!d.hp) m.make('Broken', g, 0, 0, 0, d.kind === 'barricade' ? 1 : 0.52)
-        else if (d.kind === 'fountain') g.userData.flow = fountain().place(g)
+        else if (d.kind === 'fountain') g.userData.flow = fountain.place(g)
         else part(d, g)
       })
       o.position.set(d.x, elevation(d.x, d.z) + snowDepth(d.x, d.z, m.powder.value), d.z)
