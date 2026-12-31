@@ -186,6 +186,7 @@ export class Shift {
     const s = this.s
     if (!id || Object.hasOwn(Object.prototype, id) || this.pads.has(id))
       throw new Error('Invalid seat')
+    if (s.phase === 'waiting' && !online(s).length) s.started = s.now
     let p = s.players[id]
     if (!p) {
       const i = spawn.findIndex((_, j) => !Object.values(s.players).some((q) => q.i === j))
@@ -197,7 +198,7 @@ export class Shift {
     p.ack = 0
     this.attach(id)
     if (canRestart(s)) register(s, p)
-    if (s.phase === 'snowflake') this.checkReady()
+    if (s.phase === 'snowflake' || s.phase === 'waiting' || ended(s)) this.checkReady()
     return p
   }
   disconnect(id: string, now: number) {
@@ -256,6 +257,7 @@ export class Shift {
     if (name !== 'tally') s.bedtime = false
     s.started = s.now
     s.deadline = deadline
+    s.readyDeadline = 0
     s.round++
     delete s.restartRound
     for (const p of Object.values(s.players)) {
@@ -275,38 +277,43 @@ export class Shift {
       if (p.connected) this.pads.set(p.id, pad(s.round, p.yaw))
     }
   }
+  private readyToProceed(crew: Elf[]) {
+    const s = this.s
+    const lobby = s.phase === 'waiting'
+    const dream = s.phase === 'snowflake'
+    const timer = dream ? 'deadline' : 'readyDeadline'
+    const waiting = crew.filter((p) => !p.ready).length
+    // A solo start still needs confirmation. A solo replay or purchase takes one vote.
+    if (!waiting && crew.length >= (lobby ? 2 : 1)) return true
+    if (waiting !== 1 || crew.length < (lobby ? 5 : 2)) {
+      s[timer] = 0
+      return false
+    }
+    // Only one elf is still deciding. Share a deadline so settings edits,
+    // design changes and coordinator handoffs cannot extend the countdown.
+    const start = lobby
+      ? Math.max(s.started + tune.lobbyWait, s.now)
+      : s.now + (dream ? 0 : tune.replayWait)
+    s[timer] ||= start + tune.dawnCountdown
+    return s.now >= s[timer]
+  }
   private checkReady() {
     if (!this.coordinator) return
     const s = this.s,
       crew = online(s)
-    // A confirmed restart needs one player. Play again after the result
-    // still needs every connected vote. Both keep the room and its seats.
-    if (
-      (s.restartRound === s.round && canRestart(s)) ||
-      (ended(s) && crew.length && crew.every((p) => p.ready))
-    ) {
+    if ((s.restartRound === s.round && canRestart(s)) || (ended(s) && this.readyToProceed(crew))) {
       this.resetCampaign(crew.length, randomMapSeed(s.mapSeed))
       this.phase('waiting')
       return
     }
     if (s.phase === 'snowflake') {
       refundInvalidChoices(s)
-      const waiting = crew.filter((p) => !p.ready).length
-      // The room owns one deadline. Editing a design cannot extend it.
-      // A solo player still has as much time as they need to shop.
-      if (crew.length > 1 && waiting === 1) {
-        if (!s.deadline) s.deadline = s.now + tune.dawnCountdown
-        if (s.now < s.deadline) return
-      } else if (waiting || !crew.length) {
-        s.deadline = 0
-        return
-      }
+      if (!this.readyToProceed(crew)) return
       commit(s)
       this.morning()
       return
     }
-    if (s.phase === 'waiting' && crew.length >= 2 && crew.every((p) => p.ready))
-      this.startGame(crew.length)
+    if (s.phase === 'waiting' && this.readyToProceed(crew)) this.startGame(crew.length)
   }
   private resetCampaign(
     crewSize: number,
@@ -516,11 +523,13 @@ export class Shift {
       this.afterTally()
       return
     }
-    if (s.phase === 'snowflake') {
+    if (s.phase === 'snowflake' || ended(s)) {
       this.checkReady()
       return
     }
     if (s.phase === 'waiting') {
+      this.checkReady()
+      if (this.s !== s) return
       // Each attacker checks contact. Only the coordinator applies damage,
       // once per hit even when the same pose is broadcast again.
       for (const [id, u] of this.pads) {
@@ -967,7 +976,7 @@ export class Shift {
   step(now: number) {
     if (!Number.isFinite(now) || now < this.s.now) return
     this.advance(now)
-    if (this.localSeat && this.s.phase !== 'snowflake') this.checkReady()
+    if (this.localSeat && this.s.restartRound === this.s.round) this.checkReady()
     const s = this.s
     const waiting = s.phase === 'waiting'
     if (!live(s) && !waiting) return

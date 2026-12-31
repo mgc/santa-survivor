@@ -52,7 +52,7 @@ import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
-import { el, wearBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
+import { el, wearBonus, html, huntingTip, readyCountdown, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { results } from './results.ts'
 import type { Profile } from '../game/profile.ts'
@@ -206,7 +206,10 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
       hint = 'Giving elves time to reconnect…'
     }
     txt(status, title)
-    txt(el('#join-hint'), hint)
+    const countdown = !preview && readyCountdown(s)
+    const message = el('#join-hint')
+    message.classList.toggle('ready-clock', !!countdown)
+    txt(message, countdown || hint)
     const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
     txt(
       decision,

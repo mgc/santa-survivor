@@ -46,7 +46,7 @@ Open **Your elf** from the pencil in your **You** tile in the lobby or from **Wo
 
 Once your elf appears, you can play in the snow before or after choosing Ready. Use **WASD** to walk, **Space** to jump and **F** to slap. You can click the yard to focus the game. The view stays on the lineup and Santa’s note remains visible. Mouse look and the right stick unlock when the shift starts. You can slap every **0.3 seconds** in the lobby. A slightly early tap queues one follow-up. Each hit takes **5 HP** from the other elf. At zero you can crawl, tap **E** on snow to make a snow angel and still choose Ready. Reviving teammates is only available during play. Everyone starts the first shift at full health, right where they ended up.
 
-Any elf can choose the shared difficulty and calendar in the lobby. Everyone keeps their ready mark when either changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts when everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
+Any elf can choose the shared difficulty and calendar in the lobby. Everyone keeps their ready mark when either changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts immediately when everyone connected is ready. With five or more elves, a five-second countdown begins when just one elf is still deciding and the lobby is at least 30 seconds old. The countdown stops if two elves are undecided or the crew drops below five. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
@@ -431,7 +431,7 @@ Santa retreats at about 16% health. A pair needs 78 close shotgun hits on Easy, 
 
 During a campaign, any elf can open **Controls** with **H**, choose **Restart Game** and confirm **Yes** to end the run for everyone. Everyone keeps their seat and invite. **No** or **Esc** cancels the restart.
 
-After an ending, all connected elves must choose **Play again** to return to the same room’s lobby. A lone elf can return with one click. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
+After an ending, choose **Play again** to return to the same room’s lobby. If everyone votes, including a solo player, you return immediately. When just one elf is still deciding, a five-second countdown begins after a three-second pause. It stops if two or more elves are undecided. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
 
 ### Crew stats
 

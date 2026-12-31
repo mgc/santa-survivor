@@ -179,14 +179,24 @@ export function preview(s: World, t: Toy): string {
   const quality = qualityBonus(t)
   return matchType + credit + gift + (quality ? ' · Fancy +' + quality : '') + left
 }
+
+export function readyCountdown(s: World) {
+  const left = s.readyDeadline - s.now
+  if (!s.readyDeadline || left > tune.dawnCountdown) return ''
+  const seconds = Math.max(0, Math.ceil(left / 1000))
+  return (s.phase === 'waiting' ? 'Starting in ' : 'Lobby in ') + seconds + 's'
+}
+
 export function votes(s: World) {
   const crew = online(s)
+  const countdown = readyCountdown(s)
   return (
     '<span>' +
     crew.filter((q) => q.ready).length +
     ' / ' +
     crew.length +
     ' ready</span> ' +
+    (countdown ? '<span class="ready-clock" role="timer">' + countdown + '</span>' : '') +
     crew
       .sort((a, b) => a.i - b.i)
       .map(

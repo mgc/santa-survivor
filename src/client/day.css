@@ -255,6 +255,23 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   color: var(--soft);
   text-wrap: balance;
 }
+#join-hint.ready-clock,
+#votes .ready-clock {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#votes .ready-clock {
+  margin-inline: 0.45em;
+}
+#join-hint.ready-clock {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #12343a;
+  border-radius: 0.28rem;
+}
 #roster {
   width: 100%;
   display: grid;

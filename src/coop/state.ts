@@ -902,6 +902,7 @@ export class Projection {
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
+      readyDeadline: w.readyDeadline ?? 0,
       corpses: [
         ...bodies,
         ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),

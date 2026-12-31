@@ -84,11 +84,19 @@ async function win(score, siege = false) {
   }
 }
 
+// The new valley still needs to render after the worker has reset the room.
+async function lobbyLoaded() {
+  await Promise.all(
+    d.crew.map((a) => a.page.waitForSelector('#ready:visible', { timeout: 15_000 })),
+  )
+}
+
 async function replay(others = []) {
   for (const guest of others) guest.send('ready')
   await Promise.all(d.crew.map((a) => a.page.click('#again')))
   await phase([...d.crew, ...others], 'waiting')
   await agree(d.crew, (a) => !Object.keys(a.s.stats).length)
+  await lobbyLoaded()
   for (const guest of others) guest.send('ready')
   await agree(others, (g) => g.p.ready)
   await ready(d.crew)
@@ -229,7 +237,7 @@ try {
   await shot(red, 'four-elves')
   await shot(blue, 'compact')
   await replay(extras)
-  for (let i = 4; i < 10; i++) await t.join()
+  for (let i = 4; i < 10; i++) extras.push(await t.join())
   await agree(d.crew, (a) => Object.keys(a.s.stats).length === 10)
   await win(311)
   await sleep(1600)
@@ -266,6 +274,37 @@ try {
   await shot(blue, 'small')
   assert.equal(await read(red), '311')
   assert.equal(await read(blue), '311')
+
+  // Eight of ten is not enough. The ninth vote starts a shared grace
+  // period, then the last undecided elf sees the clock on both screens.
+  await phase(extras, 'vacation')
+  for (const guest of extras) guest.send('ready')
+  await agree(d.crew, (a) => Object.values(a.s.players).filter((p) => p.ready).length === 8)
+  assert.equal(t.s.readyDeadline, 0)
+  await red.page.click('#again')
+  await agree(d.crew, (a) => a.s.readyDeadline > 0)
+  assert.equal(await red.page.locator('#votes .ready-clock').count(), 0)
+  t.advance(t.s.readyDeadline - t.s.now - 4800)
+  for (const a of d.crew) {
+    await a.page.waitForSelector('#votes .ready-clock')
+    await fit(a, ['#votes .ready-clock', '#again'])
+  }
+  await phase(d.crew, 'waiting', 7000)
+  assert(t.crew.every((p) => p.connected && !p.ready))
+  await phase(extras, 'waiting')
+  await lobbyLoaded()
+  for (const guest of extras) guest.send('ready')
+  await red.page.click('#ready')
+  await agree(d.crew, (a) => a.s.readyDeadline > 0)
+  assert.equal(t.s.readyDeadline, t.s.started + 35_000)
+  t.advance(t.s.started + 30_100 - t.s.now)
+  for (const a of d.crew) {
+    await a.page.waitForSelector('#join-hint.ready-clock')
+    await a.page.locator('#ready').scrollIntoViewIfNeeded()
+    await fit(a, ['#join-hint', '#ready'])
+  }
+  await phase(d.crew, 'working', 7000)
+  assert.equal(t.s.dayCrew, 10)
   assert.deepEqual(d.errors, [])
   console.log('Victory records, ties, nine rows, custom portraits, replay and ten seats agreed.')
 } finally {

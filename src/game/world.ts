@@ -287,6 +287,8 @@ export type World = {
   now: number
   started: number
   deadline: number
+  // A defeat keeps its shift deadline for the final weather and scores.
+  readyDeadline: number
   day: number
   dayCrew: number
   weather: Weather
@@ -369,6 +371,7 @@ export function newWorld(
     now: 0,
     started: 0,
     deadline: 0,
+    readyDeadline: 0,
     day: 1,
     dayCrew: 0,
     weather: 'sun',

@@ -48,7 +48,7 @@ Phones and tablets show the [trailer](../public/santa-survivor-trailer.mp4) with
 1. Open [santa.horse](https://santa.horse/) to create a room or return to your last campaign on this site. If a friend sent you an invite, open that link to join their room.
 2. Click **Invite** or press **I** and send friends the entire link, including the `#` and room ID. If the browser blocks clipboard access, copy the selected address manually.
 3. Choose the team difficulty, then adjust the campaign if you like. Easy selects Quick Game. Medium and Hard select 12 Days. Everyone sees both settings and keeps their ready mark when either changes. New games start on Easy.
-4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start**.
+4. If you’re on your own, click **Start** and then **Continue**. Friends can join later. With two to ten elves, click **Ready up**. The last player clicks **Ready & start** to begin immediately. With five or more elves, a five-second countdown begins when just one elf is still deciding and the lobby has been open for 30 seconds.
 
 To customize your elf, click the pencil beside **You** in the lobby. During a shift, press **Tab** at the Workbench and choose **Character** to open the same editor. Pick a look and a display name, then choose **Save elf**. This browser remembers your elf and shares it each time you connect.
 
@@ -294,7 +294,7 @@ On **Vacation** or **Freedom**, this browser remembers your highest winning run 
 
 The WebSocket adapter retries automatically. After roughly five seconds without presence updates, the coordinator releases the absent elf’s carried load and holds their belt and seat for 30 seconds. A same-tab reload can reclaim that seat. If the coordinator leaves, the lowest remaining active seat takes over. If everyone drops, a new visitor with a free seat can take over after five seconds of silence. The original host returns as a player. A handoff keeps the remaining reconnect time and the game clock keeps running. Live positions come from the last received updates. In-flight attacks and AI choices can change during handoff.
 
-Click **Play again** to return to the lobby. If friends are connected, everyone votes first. You keep the same room link and seats. Choose a difficulty again, then ready up together or select **Start** to play solo.
+Click **Play again** to return to the lobby. If everyone votes, you return immediately. If just one elf is still deciding, a five-second countdown begins after a three-second pause. It stops if two or more elves are undecided. You keep the same room link and seats. Choose a difficulty again, then ready up together or select **Start** to play solo.
 
 The design favors immediate local actions. Simultaneous hits and stock changes add up, contested tools have one winning owner, and parcels are counted by serial. Multi-step actions such as consuming shared stock while starting two jobs are best effort. Concurrent spending can overdraw supplies. There is no rollback or consensus protocol for network partitions.
 

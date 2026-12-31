@@ -34,6 +34,8 @@ export const tune = {
   tally: 5_000, // The scoring chime starts at 1.95s and rings for about 3s.
   lastTally: 6_500,
   dawnCountdown: 5_000,
+  lobbyWait: 30_000,
+  replayWait: 3_000,
   capacity: 4,
   sledCapacity: 16,
   sledTrim: 0.5, // lateral input relative to forward when steering with A/D

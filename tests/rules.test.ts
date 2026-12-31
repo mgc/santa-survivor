@@ -62,6 +62,48 @@ test('Restart Game returns a solo campaign to a fresh lobby and rejects stale re
   assert(t.s.orders.length)
 })
 
+test('Play again gives the last elf three seconds plus a five-second countdown', () => {
+  const t = new Trial(6)
+  for (const p of Object.values(t.s.players)) p.hp = 0
+  t.step()
+  assert.equal(t.s.phase, 'defeat')
+  const deadline = t.s.deadline
+  for (const id of 'abcd') t.ok(id, 'ready')
+  t.advance(60_000)
+  assert.equal(t.s.readyDeadline, 0)
+  t.ok('e', 'ready')
+  const end = t.s.now + 8000
+  assert.equal(t.s.readyDeadline, end)
+  t.advance(4000)
+  assert.equal(t.s.readyDeadline, end)
+  assert.equal(t.s.deadline, deadline)
+  t.advance(end - t.s.now - 1)
+  assert.equal(t.s.phase, 'defeat')
+  t.advance(1)
+  assert.equal(t.s.phase, 'waiting')
+  assert.equal(t.s.readyDeadline, 0)
+  assert.equal(t.s.started, end)
+  assert(Object.values(t.s.players).every((p) => !p.ready && p.connected))
+})
+
+test('A pair can cancel the replay clock and still return immediately on unanimity', () => {
+  const t = new Trial(2)
+  t.a.hp = t.b.hp = 0
+  t.step()
+  t.ok('b', 'ready')
+  assert.equal(t.s.readyDeadline, t.s.now + 8000)
+  t.advance(5000)
+  t.ok('b', 'ready')
+  t.advance(5000)
+  assert.equal(t.s.readyDeadline, 0)
+  assert.equal(t.s.phase, 'defeat')
+  t.ok('a', 'ready')
+  assert.equal(t.s.readyDeadline, t.s.now + 8000)
+  t.ok('b', 'ready')
+  assert.equal(t.s.phase, 'waiting')
+  assert.equal(t.s.readyDeadline, 0)
+})
+
 test('Play again after a solo defeat returns to the lobby and waits for an explicit start', () => {
   const t = new Trial(1, 142, 'hard')
   t.ok('a', 'solo')
