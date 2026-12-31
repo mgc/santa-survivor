@@ -7,15 +7,7 @@ import { cycle, foldTime, kitchenSupplies } from '../src/game/machine.ts'
 import { Trial } from './simulation.ts'
 import { replica } from './replica.ts'
 import { bearing, dist, forward } from '../src/game/geometry.ts'
-import {
-  indoors,
-  bed,
-  sideDoor,
-  exitMat,
-  doorstep,
-  porchDoor,
-  entry,
-} from '../src/game/interior.ts'
+import { indoors, bedStep, exitMat, doorstep, porchDoor, entry } from '../src/game/interior.ts'
 import { clear, free, speed, walk } from '../src/game/movement.ts'
 import { target, stationAt, placement } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
@@ -33,6 +25,14 @@ function approach(t: Trial, p: Elf) {
 function move(t: Trial, p: Elf, x: number, z: number, steps = 40) {
   for (let i = 0; i < steps; i++) walk(p, { x, z, yaw: 0 }, 1 / tune.hz, [], t.s)
 }
+function walkOut(t: Trial, p: Elf) {
+  assert(indoors(p))
+  for (let i = 0; indoors(p) && i < 4 * tune.hz; i++) {
+    t.game.input(p.id, { x: 0, z: 1, yaw: 0, round: t.s.round, seq: ++t.sequence }, t.s.now)
+    t.step()
+  }
+  assert(!indoors(p))
+}
 test('the wreath door leads to a bounded, shared room and the rug leads back outside', () => {
   const t = new Trial(6)
   const players = Object.values(t.s.players)
@@ -44,9 +44,9 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
     for (const q of players) if (q !== p) assert(dist(p, q) > 0.7)
   }
   const { a, s } = t
-  move(t, a, 0, -1)
+  move(t, a, 0, -1, 80)
   assert.equal(stationAt(a, s), undefined)
-  assert.equal(target(a, s), undefined)
+  assert.equal(target(a, s)?.kind, 'recorder')
   assert.match(t.send('a', 'craft', { choice: 'popsicle' })!, /Move closer/)
   for (const side of [-1, 1]) {
     move(t, a, side, 0)
@@ -54,10 +54,7 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
     assert(indoors(a))
     assert.equal(target(a, s)?.kind, side < 0 ? 'bed' : undefined)
   }
-  move(t, a, 0, 1)
-  assert.equal(target(a, s)?.kind, 'door')
-  t.ok('a', 'e')
-  assert(!indoors(a))
+  walkOut(t, a)
   assert(free(a, tune.radius, s))
   assert.equal(target(a, s), undefined)
   assert(indoors(t.b))
@@ -119,8 +116,7 @@ test('gathered ingredients turn into one transferable serial, from counter to be
   assert.equal(target(a, s)?.kind, 'drop')
   t.ok('a', 'e')
   assert.equal(a.hand, pop)
-  t.ok('a', 'e')
-  assert(!indoors(a))
+  walkOut(t, a)
   t.by('a', chest)
   assert.equal(target(a, s)?.kind, 'chest')
   t.ok('a', 'e')
@@ -322,8 +318,7 @@ test('predicted walking and the worker agree on both sides of the door and at bo
   assert.equal(prediction.local.z, entry.z)
   a.hand = { kind: 'popsicle', id: ++s.serial }
   t.ok('a', 'e')
-  Object.assign(a, { ...exitMat, z: 5 })
-  t.ok('a', 'e')
+  walkOut(t, a)
   prediction.reconcile(a, s)
   assert(!indoors(prediction.local))
   t.advance(29500)
@@ -365,10 +360,10 @@ test('the whole rug leads out with a snack, facing a clear run toward the worksh
   for (const side of [-1, 0, 1]) {
     const t = new Trial()
     const { a, s } = t
-    Object.assign(a, { x: exitMat.x + side * 3.1, z: 5.08 })
+    Object.assign(a, { x: entry.x + side * 1.76, z: entry.z })
     a.hand = { kind: 'popsicle', id: ++s.serial }
-    assert.equal(target(a, s)?.label, 'Return to yard')
-    t.ok('a', 'e')
+    assert.equal(target(a, s)?.kind, 'eat')
+    walkOut(t, a)
     assert.equal(a.hand.kind, 'popsicle')
     assert.equal(target(a, s)?.kind, 'eat')
     t.ok('a', 'e')
@@ -658,9 +653,8 @@ test('hotdogs also use meat brought straight to the Snack bar, with each extra p
   assert.equal(b.pack[0], spare)
   assert.equal(s.dropped[0].item.kind, 'hotdog')
   assert.notEqual(s.dropped[0].item.id, s.players.a.hand?.id)
-  Object.assign(a, sideDoor)
-  assert.equal(target(a, s)?.kind, 'door')
-  t.ok('a', 'e')
+  Object.assign(a, entry)
+  walkOut(t, a)
   assert.equal(indoors(a), false)
   t.by('a', chest)
   t.ok('a', 'e')
@@ -820,7 +814,7 @@ test('eating during a job accelerates its remaining work and refreshing cannot q
   assert.equal(a.quickUntil, s.now + 30_000)
 })
 
-test('the blue bed settles the day once, pauses paid jobs, and wakes the crew without buffs', () => {
+test('the last sleeper settles the day once, pauses paid jobs, and wakes the crew without buffs', () => {
   const t = new Trial()
   const { s, a, b } = t
   a.hand = { kind: 'iceCream', id: ++s.serial }
@@ -831,7 +825,10 @@ test('the blue bed settles the day once, pauses paid jobs, and wakes the crew wi
   const start = s.now
   t.advance(1000)
   const supper = (b.hand = { kind: 'hotdog', id: ++s.serial })
-  t.by('b', bed, 0, 0.66)
+  t.by('a', bedStep(0), 0, 0)
+  t.ok('a', 'e')
+  assert(!s.bedtime)
+  t.by('b', bedStep(1), 0, 0)
   assert.equal(target(b, s)?.kind, 'bed')
   const before = s.round
   t.ok('b', 'e')
@@ -863,7 +860,7 @@ test('the Snack bar stays open on day five but the bed cannot skip Christmas Eve
   t.by('a', snackbar)
   assert.equal(target(a, s)?.menu, 'kitchen')
   approach(t, a)
-  t.by('a', bed, 0, 0.66)
+  t.by('a', bedStep(0), 0, 0)
   const deadline = s.deadline
   assert.notEqual(target(a, s)?.kind, 'bed')
   t.ok('a', 'e')
@@ -910,7 +907,6 @@ test('the cabin entrance closes for the whole crew during Santa’s siege', () =
   }
   // Leave a way out for an elf still indoors during a phase change.
   t.by('b', exitMat, 0, 0)
-  assert.equal(target(t.b, t.s)?.label, 'Return to yard')
-  t.ok('b', 'e')
-  assert(!indoors(t.b))
+  assert.notEqual(target(t.b, t.s)?.kind, 'door')
+  walkOut(t, t.b)
 })

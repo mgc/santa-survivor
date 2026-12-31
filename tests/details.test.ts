@@ -38,7 +38,9 @@ import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.t
 import { requestSaw, sawDelay } from '../src/game/saw.ts'
 import { fireCannon } from '../src/game/cannon-fire.ts'
 import { stepLength } from '../src/stride.ts'
-import { entry, doorstep } from '../src/game/interior.ts'
+import { entry, doorstep, gableZ } from '../src/game/interior.ts'
+import { defaults } from '../src/game/profile.ts'
+import { duskDuration } from '../src/game/campaign.ts'
 import { ice, icePatches } from '../src/game/ice.ts'
 
 // Inspect geometry from the packaged models, so changes to the art or
@@ -667,18 +669,138 @@ test('picking up another trophy in midair cancels the first flight', () => {
   assert(cap.visible && !wolf.visible)
 })
 
+test('the same ten beds follow seat colours, occupancy, the valley clock and the dream', () => {
+  const loft = cabin(m)
+  const s = newWorld()
+  const a = newElf(0, 'a'),
+    b = newElf(1, 'b'),
+    c = newElf(8, 'c')
+  Object.assign(s, { players: { c, a, b }, phase: 'working', round: 1, deadline: 360000 })
+  a.profile = { ...defaults[0], color: 1, face: 2 }
+  b.profile = defaults[1]
+  b.sleepRound = 1
+  const parts = (name: string) =>
+    loft.scene.getObjectsByProperty('geometry', m.geometry(name)) as T.Mesh<
+      T.BufferGeometry,
+      T.ShaderMaterial
+    >[]
+  const camera = new T.PerspectiveCamera()
+  loft.enter(1, camera, s, 1000)
+  const pegs = parts('Stocking').map((p) => p.material.uniforms)
+  assert.equal(pegs.length, 10)
+  assert.equal(pegs[0].cloth.value.getHex(), pegs[1].cloth.value.getHex())
+  assert.notEqual(pegs[0].cloth.value.getHex(), pegs[2].cloth.value.getHex())
+  assert.equal(pegs[2].cloth.value.getHex(), pegs[7].cloth.value.getHex())
+  assert.equal(pegs[8].assigned.value, 1)
+  assert.equal(pegs[9].assigned.value, 0)
+  assert.equal(parts('DayQuilt').length, 9)
+  assert.equal(parts('DreamQuilt')[0].material.uniforms.cloth, pegs[1].cloth)
+  assert.equal(pegs[0].night.value, 0)
+  loft.enter(2, camera, s, s.deadline - duskDuration(s.days, s))
+  assert(pegs[0].night.value > 0 && pegs[0].night.value < 1)
+  s.weather = 'snow'
+  loft.enter(3, camera, s, s.deadline - 100)
+  assert.equal(pegs[0].night.value, 1)
+  assert.equal(pegs[0].snow.value, 1)
+  c.connected = false
+  loft.update(4, s, 16 / 9)
+  assert.equal(pegs[8].assigned.value, 0)
+  assert.equal(parts('DreamQuilt').length, 2)
+  assert.equal(parts('DayQuilt').length, 8)
+  // Neither a custom head nor a baked head inherits the mattress stretch.
+  for (const cap of parts('DreamCap')) {
+    const scale = cap.getWorldScale(new V())
+    assert(Math.abs(Math.abs(scale.x) - scale.y) < 1e-6)
+    assert(Math.abs(scale.y - scale.z) < 1e-6)
+  }
+})
+
+test('the shelf sits over the chest and stays below the tall dream planning panel', () => {
+  const loft = cabin(m)
+  const s = newWorld()
+  const view = new T.PerspectiveCamera()
+  loft.enter(0, view, s, 0)
+  const shelf = loft.scene.getObjectByProperty('geometry', m.geometry('DreamShelf'))!
+  const trunk = new T.Box3().setFromObject(loft.scene.getObjectByName('TeamChest')!)
+  const ledge = new T.Box3().setFromObject(shelf)
+  assert(ledge.min.x > trunk.min.x && ledge.max.x < trunk.max.x)
+  assert(ledge.min.y > trunk.max.y)
+  for (const aspect of [4 / 3, 16 / 9, 21 / 9, 32 / 9]) {
+    loft.update(1, s, aspect)
+    let visible = false
+    loft.scene.traverseVisible((obj) => {
+      if (obj === shelf) visible = true
+    })
+    assert(visible)
+    assert(new T.Box3().setFromObject(shelf).equals(ledge))
+    // With two recipe recommendations #planning fills the top half.
+    const screen = ledge
+      .clone()
+      .applyMatrix4(
+        new T.Matrix4().multiplyMatrices(
+          loft.camera.projectionMatrix,
+          loft.camera.matrixWorldInverse,
+        ),
+      )
+    assert(screen.max.y < 0 && screen.max.x > -1)
+  }
+})
+
+test('all six dream branches and their outer ribs land inside the leaded glass', () => {
+  const loft = cabin(m)
+  const s = newWorld()
+  const gable = loft.scene.getObjectByProperty('geometry', m.geometry('DreamGable'))!.parent!
+  const glass = new T.Plane(new V(0, 0, 1), -gableZ)
+  const ray = new T.Raycaster()
+  for (const [w, h] of [
+    [1920, 810],
+    [1280, 720],
+    [1024, 768],
+    [820, 1050],
+    [640, 360],
+    [390, 844],
+  ]) {
+    const small = w <= 690
+    loft.update(1.5, s, w / h, small)
+    // #branches in night.css and the outer vertices of the 800px filigree SVG.
+    const span = small
+      ? Math.min(w * 0.89, h * 0.62)
+      : w / h <= 1.4
+        ? w * 0.55
+        : Math.min(w * 0.495, h * 0.87)
+    for (let arm = 0; arm < 6; arm++) {
+      for (const [x, y] of [
+        [0, 324],
+        [-118, 287],
+        [118, 287],
+      ]) {
+        const tip = new T.Vector2(x, y).rotateAround(new T.Vector2(), (arm * Math.PI) / 3)
+        tip.multiplyScalar(span / 400)
+        tip.set(tip.x / w, tip.y / h + (small ? 0.26 : -0.038))
+        ray.setFromCamera(tip, loft.camera)
+        const p = gable.worldToLocal(ray.ray.intersectPlane(glass, new V())!)
+        assert(
+          Math.abs(p.x) < 2.11 && p.y > 0.43 && p.y < 4.63 - 0.617 * Math.abs(p.x),
+          `${w}×${h} arm ${arm} outside the pane at ${p.x}, ${p.y}`,
+        )
+      }
+    }
+  }
+})
+
 test('each sleeper wears either the nightcap or their own crown, including after a replay', () => {
   const loft = cabin(m)
   const world = newWorld()
   // Reverse insertion order to check that the beds still follow seat order.
   world.players = { blue: newElf(1, 'blue'), red: newElf(0, 'red') }
   const caps = loft.scene.getObjectsByProperty('geometry', m.geometry('DreamCap'))
-  assert.equal(caps.length, 2)
+  assert.equal(caps.length, 10)
   for (const owners of [[], ['red'], ['blue'], ['red', 'blue'], []]) {
     world.crowns = {}
     for (const by of owners)
       world.crowns[world.players[by].i] = { by, at: 1200, x: 1, z: 2, yaw: 0 }
     loft.update(1.5, world, 16 / 9)
+    assert.deepEqual(caps.map((cap) => cap.parent!.parent!.visible), caps.map((_, i) => i < 2))
     for (const [side, id] of ['red', 'blue'].entries()) {
       const cap = caps[side]
       const crown = cap.parent!.getObjectByName('ElfCrown')
@@ -1908,6 +2030,21 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
     }
     assert.equal(models.needles.anisotropy, 2)
     assert(models.geometry('Eaves').index!.count < indices.get('Eaves')!.count / 5)
+    // The dream close-up exposes any gaps above the window. Both flames
+    // are drawn separately and need solid wax directly underneath them.
+    const material = new T.MeshBasicMaterial({ side: T.DoubleSide })
+    const solid = (name: string, x: number, y: number, z: number) => {
+      const mesh = new T.Mesh(models.geometry(name), material)
+      const ray = new T.Raycaster(new V(x, y, z + 0.2), new V(0, 0, -1), 0, 0.21)
+      assert(ray.intersectObject(mesh).length, `${name} gap at ${x}, ${y}`)
+    }
+    for (let i = -20; i <= 20; i++) {
+      const x = i / 10
+      solid('DreamGable', x, 5 - 0.617 * Math.abs(x), gableZ)
+    }
+    solid('DreamGable', 0, 3.75, gableZ + 0.091)
+    solid('DreamShelf', 0.55, 0.27, 0.358)
+    solid('DreamLoft', 1.701, 0.98, gableZ + 0.727)
     const reduced = suit.geometry.index!
     assert(reduced.count > 0 && reduced.count < original.count / 3)
     const joints = new Set<number>()

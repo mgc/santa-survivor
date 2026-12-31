@@ -9,7 +9,7 @@ import {
   weatherAtDawn,
   type CampaignDays,
 } from './campaign.ts'
-import { indoors } from './interior.ts'
+import { indoors, onExitMat } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
 import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
 import { hidePresent } from './big-present.ts'
@@ -37,7 +37,15 @@ import { ice, occupiedHole } from './ice.ts'
 import { throughDay } from './snowpack.ts'
 import { SnowPaths } from './snow-paths.ts'
 import { angle, clamp, diff, type Vec } from './geometry.ts'
-import { facingBows, settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
+import {
+  crossThreshold,
+  facingBows,
+  settleDrink,
+  stationAt,
+  target,
+  updateRevive,
+  use,
+} from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
 import { horseSlots, unnamedHorse, type HorseSlot } from './mounts.ts'
 import { secondPasture } from './pasture.ts'
@@ -210,6 +218,7 @@ export class Shift {
     p.playingRecorder = null
     p.drawing = null
     p.connected = p.ready = false
+    p.sleepRound = null
     p.drink = null
     p.tryOn = null
     p.bowRequest = null
@@ -224,6 +233,7 @@ export class Shift {
     }
     this.checkReady()
     this.outcome()
+    if (this.coordinator && this.everyoneAsleep()) this.closeWorkshop()
   }
   leave(id: string, now: number) {
     this.disconnect(id, now)
@@ -262,6 +272,7 @@ export class Shift {
     delete s.restartRound
     for (const p of Object.values(s.players)) {
       p.ready = false
+      p.sleepRound = null
       p.drawing = null
       p.playingRecorder = null
       delete p.activity
@@ -422,16 +433,23 @@ export class Shift {
     for (const { p } of wisps.slice(0, n)) s.patches[p.id] = 1
     wildlife(s, this.random, this.gateRoll)
   }
+  private everyoneAsleep(crew = online(this.s)) {
+    const s = this.s
+    return (
+      s.phase === 'working' &&
+      s.day < s.days &&
+      crew.length > 0 &&
+      crew.every((p) => p.hp > 0 && p.sleepRound === s.round)
+    )
+  }
   private closeWorkshop() {
     const s = this.s
     if (s.phase !== 'working') return
-    // A guest's bed request can race an enemy crossing a gate. Recheck
-    // on the coordinator before ending the day for the whole crew.
+    // Per-seat votes can arrive in any order, including while an enemy
+    // crosses the gate. Only the coordinator commits an early settlement.
     const blocked = squareThreats(s).length > 0
-    if (blocked) {
-      s.bedtime = false
-      if (s.now < s.deadline) return
-    }
+    s.bedtime = s.now < s.deadline && !blocked && this.everyoneAsleep()
+    if (s.now < s.deadline && !s.bedtime) return
     for (const patch of patches) if (patch.starter || patch.item === 'wisp') s.patches[patch.id] = 0
     pauseJobs(s, Math.min(s.now, s.deadline))
     if (blocked) {
@@ -439,6 +457,7 @@ export class Shift {
       parkPresents(s)
       // Keep the same round, active attacks, player poses and projectiles.
       // The bell still cuts off work, even if the fight takes a long time.
+      for (const p of Object.values(s.players)) p.sleepRound = null
       s.phase = 'clearing'
       return
     }
@@ -589,7 +608,7 @@ export class Shift {
         return
       }
       finishJobs(s, now)
-      if (now >= s.deadline || s.bedtime) {
+      if (now >= s.deadline || s.bedtime || this.everyoneAsleep(players)) {
         this.closeWorkshop()
         if (s.phase !== 'working') return
       }
@@ -802,14 +821,13 @@ export class Shift {
     const blocked = this.action(p, u, m)
     if (!playingRecorder(p)) p.playingRecorder = null
     limitBundle(s, p)
-    // A guest publishes the request. Only the coordinator closes the
-    // working day, using the same settlement and clock as the bell.
     this.outcome()
-    if (this.coordinator && s.bedtime) this.closeWorkshop()
+    if (this.coordinator && m.key === 'e' && this.everyoneAsleep()) this.closeWorkshop()
     return blocked
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
+    if (p.sleepRound && m.key !== 'e') return
     if (horseSlots.some((slot) => s[slot]?.requests[p.id]?.action === 'tame')) return
     if (m.key === 'e' && m.horseUse) {
       const q = target(p, s)
@@ -997,6 +1015,16 @@ export class Shift {
       const wasUp = !p.slip
       const { x, z } = p
       const rebound = walk(p, u, 1 / tune.hz, players, s, now, this.paths)
+      // Only deliberate movement toward the camera crosses the sill. Do
+      // this on the owning worker, never in a prediction replay or a push.
+      if (u.z > 0.08 && onExitMat(p) && p.hp && !p.y && !p.vy && !trapped(p, now)) {
+        if (!crossThreshold(p, s)) {
+          this.startHunt(p)
+          u.x = u.z = 0
+          u.yaw = p.yaw
+          continue
+        }
+      }
       const rammed =
         !waiting &&
         p.footwear?.kind === 'skis' &&

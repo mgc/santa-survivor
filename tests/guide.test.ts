@@ -123,7 +123,7 @@ test('the Snack bar and cabin waypoints describe separate places and opening hou
   assert.equal(food().label, 'Snack bar')
   assert.equal(food().x, snackbar.x)
   assert.equal(food().z, snackbar.z)
-  assert.match(cabin().tip, /Rest in the blue bed/)
+  assert.match(cabin().tip, /bed that matches your color/)
   s.day = 5
   assert.match(food().tip, /Make treats/)
   assert.match(cabin().tip, /Christmas Eve/)

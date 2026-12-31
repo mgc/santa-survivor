@@ -17,6 +17,7 @@ const tick = 1 / tune.hz
 function changedSupport(p: Elf, q: Elf) {
   return (
     p.on !== q.on ||
+    p.sleepRound !== q.sleepRound ||
     p.sled !== q.sled ||
     p.horse !== q.horse ||
     p.pushing !== q.pushing ||

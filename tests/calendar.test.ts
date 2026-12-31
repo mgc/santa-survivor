@@ -6,7 +6,7 @@ import { december, duskDuration, shiftDuration } from '../src/game/campaign.ts'
 import { newSaw } from '../src/game/cannon-body.ts'
 import { difficulties } from '../src/game/difficulty.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed } from '../src/game/interior.ts'
+import { bedStep } from '../src/game/interior.ts'
 import { demand, progress, stage, starLit } from '../src/game/orders.ts'
 import { budget, offer, openingSize, orderGoal, workForToday } from '../src/game/planner.ts'
 import { queue } from '../src/game/machine.ts'
@@ -170,15 +170,18 @@ test('the bed works on day five, but the last bell counts all debt and starts a 
   const t = new Trial(2, 43, 'medium', 12)
   const { s } = t
   for (let i = 1; i < 5; i++) t.next()
-  t.by('a', bed, 0, 0.66)
+  t.by('a', bedStep(0), 0, 0)
   assert.equal(target(t.a, s)?.kind, 'bed')
   t.ok('a', 'e')
+  assert(!s.bedtime)
+  t.by('b', bedStep(1), 0, 0)
+  t.ok('b', 'e')
   assert(s.bedtime)
   t.advance(1)
   t.reveal()
   t.unanimous()
   while (s.day < 12) t.next()
-  t.by('a', bed, 0, 0.66)
+  t.by('a', bedStep(0), 0, 0)
   assert.notEqual(target(t.a, s)?.kind, 'bed')
   for (const o of s.orders) if (o.day === 12) o.done = o.qty
   assert(!starLit(s))

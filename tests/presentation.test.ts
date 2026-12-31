@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { treeScale } from '../src/tree-wire.ts'
 import { Follow } from '../src/camera.ts'
+import { beds, bedStep, entry, loftScale, loftX } from '../src/game/interior.ts'
 import { center as faceCenter } from '../src/faces/geometry.ts'
 import { newElf } from '../src/game/player.ts'
 import { newWorld } from '../src/game/world.ts'
@@ -13,6 +14,28 @@ import { elfSupport, snowDepth } from '../src/game/snowpack.ts'
 import { snowHeight } from '../src/snow.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
 import { snowWake } from '../src/snow-wake.ts'
+
+test('each bed can be found from the runner and its sleeper stays in frame on tall screens', () => {
+  const rig = new Follow()
+  for (const [w, h] of [[1280, 720], [1024, 768], [390, 844]]) {
+    rig.resize(w, h)
+    for (const [i, bed] of beds.entries()) {
+      const p = Object.assign(newElf(i), entry)
+      rig.update(p, 1 / 60)
+      const foot = new T.Vector3(bed.x, 1.95, bed.z).project(rig.camera)
+      assert(Math.abs(foot.x) < 1 && Math.abs(foot.y) < 1)
+      Object.assign(p, bedStep(i), { sleepRound: 1 })
+      rig.update(p, 1 / 60)
+      for (const edge of [-0.4, 0.4]) {
+        const x = loftX + (bed.pillowX + edge) / loftScale
+        const hat = new T.Vector3(x, 2.3, bed.pillowZ / loftScale).project(rig.camera)
+        assert(Math.abs(hat.x) < 1 && Math.abs(hat.y) < 1, `${w}×${h}, bed ${i}`)
+      }
+    }
+    rig.update(newElf(0), 1 / 60)
+    assert.equal(rig.camera.filmOffset, 0)
+  }
+})
 
 // Camera framing is checked in projection, including both ends of the orbit.
 test('All ten hats and the base elf fit when the carrier tilts the view up', () => {

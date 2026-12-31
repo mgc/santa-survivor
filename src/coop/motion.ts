@@ -410,6 +410,7 @@ export class MotionStream {
     }
     if (
       m.pose &&
+      !p.sleepRound &&
       m.pose.support === rig?.revision &&
       m.pose.present === boxId &&
       m.pose.saw === sawId &&

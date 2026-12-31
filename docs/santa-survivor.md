@@ -92,7 +92,13 @@ The guide follows the actual toy, carrier or recoverable drop. If another elf ta
 
 The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill, wrapping table and Snack bar**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
 
-Press **E** on the rug or at the side door to leave the cabin. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. The cabin closes during Santa’s siege.
+### Sleeping cabin
+
+![The elf’s own bed marked beside the window, with a teammate already asleep across the runner.](design/cabin.webp)
+
+You arrive at the foot of the runner. Each elf has a bed with a matching quilt and stocking. Look for **Your bed** if another elf wears the same color. Unclaimed beds are grey. Press **E** at your bed to climb in. Press **E** again to get up while you wait. Walk toward the camera past the end of the runner to leave.
+
+Before Christmas Eve, the day ends early once everyone is in bed and the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. The cabin closes during Santa’s siege.
 
 ### Snack bar
 
@@ -120,7 +126,7 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 
 The Snack bar charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
-Pick up the **recorder** beside the blue bed with **E**. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
+Walk up the middle of the cabin to the window and press **E** to take the **recorder** from the left nightstand. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
 
 ### Three-station workshop
 

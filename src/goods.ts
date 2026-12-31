@@ -374,12 +374,12 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec, turrets?: TurretEffe
     if (s.bedsideRecorder && indoors(me)) {
       const id = s.bedsideRecorder
       const { x, z } = bedside
-      const instrument = show({ kind: 'recorder', id }, parent, x, 0.74, z, cabinElfScale)
-      instrument.rotation.set(-0.32, 0, 0.26)
+      const instrument = show({ kind: 'recorder', id }, parent, x, 1.11, z, cabinElfScale)
+      instrument.rotation.set(-1.52, 0, 0.05)
       if (!shadows.has(id)) shadows.set(id, contact(parent, 0.9, 0.55, 0.76))
       const shade = shadows.get(id)!
       shade.visible = true
-      shade.position.set(x + 0.19, 0.036, z + 0.21)
+      shade.position.set(x, 1.064, z)
     }
     const ore: { pos: Vec; y: number }[] = []
     for (const drop of s.dropped) {

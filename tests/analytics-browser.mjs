@@ -103,7 +103,7 @@ try {
   await waitFor(() => handle.doc().world.phase === 'working')
   assert(!JSON.stringify(handle.doc()).includes(player))
   await handle.change((doc) => {
-    doc.world.bedtime = true
+    doc.world.players[doc.coordinator].sleepRound = doc.world.round
   })
   await waitFor(async () => (await read()).games[0].night === 1)
   await handle.change((doc) => {

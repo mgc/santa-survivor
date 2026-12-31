@@ -231,7 +231,6 @@ export async function build(
   if (!startLow) {
     renderer.compile(scene, camera)
     renderer.compile(loft.scene, loft.camera)
-    renderer.compile(loft.roomScene, loft.camera)
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene)
     m.shadows.compile(renderer)
     m.mirror.compile(renderer)
@@ -264,7 +263,6 @@ export async function build(
         animals,
         casters,
         loft.scene,
-        loft.roomScene,
         vacation.scene,
         portraits.scene,
         trail.pass,
@@ -352,7 +350,7 @@ export async function build(
         if (inside) pose(false)
       }
       if (inside) {
-        const lens = loft.enter(reducedMotion.matches ? 2 : age, camera)
+        const lens = loft.enter(reducedMotion.matches ? 2 : age, camera, s, now)
         m.eyeTarget.value.set(0, 0.85, 0).applyMatrix4(lens.matrixWorldInverse)
         props.begin()
         avatars.forEach((a) => (a.root.visible = false))
@@ -363,6 +361,7 @@ export async function build(
         flock(s, now, guests[0], false, parent)
         fx.update(s, guests, now, dt, ears)
         for (const p of guests) {
+          if (p.sleepRound || (s.phase === 'tally' && s.bedtime)) continue
           const rig = avatars[p.i]
           rig.update(p, now, dt, guests, p.hand, null, live(s) ? fx.floorStep : undefined)
           rig.face?.apply(perform[p.i](s, p, guests, now))
@@ -371,7 +370,7 @@ export async function build(
         }
         props.floorItems(s, now, people[0], parent)
         props.finish()
-        render(loft.roomScene, lens)
+        render(loft.scene, lens)
         return null
       }
       const waiting = s.phase === 'waiting'
@@ -384,7 +383,7 @@ export async function build(
       // Render the loft through its own lens. Leave the chase camera and
       // the valley's snow and shadow buffers untouched until dawn.
       if (s.phase === 'snowflake') {
-        loft.update(reducedMotion.matches ? 2 : age, s, camera.aspect)
+        loft.update(reducedMotion.matches ? 2 : age, s, camera.aspect, innerWidth <= 690)
         render(loft.scene, loft.camera)
         return null
       }

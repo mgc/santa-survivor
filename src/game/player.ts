@@ -24,6 +24,8 @@ export type Elf = Vec & {
   roaming?: boolean
   connected: boolean
   ready: boolean
+  // A reliable, per-seat choice. A late vote cannot count on a later day.
+  sleepRound: number | null
   ack: number
   vx: number
   vz: number
@@ -118,6 +120,7 @@ export function trapped(p: Elf, now: number) {
 function canPlayRecorder(p: Elf, item: number) {
   return (
     p.connected &&
+    !p.sleepRound &&
     p.hp > 0 &&
     !p.slip &&
     !p.pushing &&
@@ -269,6 +272,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     name: names[i],
     connected: true,
     ready: false,
+    sleepRound: null,
     ack: 0,
     vx: 0,
     vz: 0,

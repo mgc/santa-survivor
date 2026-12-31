@@ -82,6 +82,7 @@
     "test:crew": "bash scripts/browser.sh crew",
     "test:details": "bash scripts/browser.sh details",
     "test:workshop": "bash scripts/browser.sh workshop",
+    "test:cabin": "bash scripts/browser.sh cabin",
     "test:kitchen": "bash scripts/browser.sh kitchen",
     "test:carcasses": "bash scripts/browser.sh carcasses",
     "test:footwear": "bash scripts/browser.sh footwear",

@@ -13,6 +13,7 @@ import {
 } from '../game/cannon-body.ts'
 import { ingredientIds, isPriorityDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
+import { bedStep } from '../game/interior.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
 import type { Corpse, Enemy, Sled, World } from '../game/world.ts'
 import { awardCrown } from '../game/wearables.ts'
@@ -36,6 +37,7 @@ function member({
   i,
   connected,
   ready,
+  sleepRound,
   hand,
   pack,
   footwear,
@@ -64,6 +66,7 @@ function member({
     i,
     connected,
     ready,
+    sleepRound,
     hand,
     pack,
     footwear,
@@ -728,6 +731,8 @@ export class Projection {
       q.footwear ??= null
       q.bowRequest ??= null
       q.underIcicle ??= null
+      if (w.phase !== 'working' || q.sleepRound !== w.round || !q.connected || !q.hp)
+        q.sleepRound = null
       const prev = s.players[q.id],
         p = (!freshCrew && prev) || newElf(q.i, q.id, w.day)
       if (startingShift) continueFromLobby(p, prev)
@@ -770,6 +775,9 @@ export class Projection {
           }
       }
       const spot = icePose(w, q)
+      // Joining mid-shift need not wait for a walking pose to place a
+      // sleeper in the cabin. The bed is fixed by the durable seat number.
+      if (q.sleepRound && q.sleepRound !== p.sleepRound) stopAt(p, bedStep(q.i))
       if (spot && (first || spot.at !== icePose(s, p)?.at)) stopAt(p, spot)
       if (q.knock && p.knock?.id !== q.knock.id)
         Object.assign(p, q.knock.to, { vx: 0, vy: 0, vz: 0, y: 0, skiGlide: false })

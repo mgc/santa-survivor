@@ -1,4 +1,4 @@
-import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
+import { beds, indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
 import { isSaw, carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
 import { horseSlots, riderSlot } from './game/mounts.ts'
@@ -129,6 +129,7 @@ export class Follow {
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h
+    this.camera.filmOffset = 0
     this.camera.fov = MathUtils.radToDeg(
       2 * Math.atan(0.506 * Math.max(1, 1.68 / this.camera.aspect)),
     )
@@ -153,18 +154,28 @@ export class Follow {
     }
     yaw += view.yaw
     if (indoors(p)) {
-      // Frame the whole room in landscape. For a tall screen, follow the
-      // elf along the counter instead of looking above and below the set.
-      const half = clamp(0.294 / c.aspect, 0.165, 0.216)
-      const travel = Math.max(0, 4.58 - 17.3 * half * c.aspect) / loftScale
-      a.x += (p.x - a.x) * (1 - Math.exp(-dt * 12))
-      const x = clamp(a.x, loftX - travel, loftX + travel)
-      c.position.set(x, 6.45 / loftScale, 18.7 / loftScale)
-      c.lookAt(x, 1.213 / loftScale, 0.33 / loftScale)
+      // Look straight up the runner. On phones, slide the crop as the
+      // player steps off the rug, without changing the movement axes.
+      const half = Math.max(0.382, 0.414 / c.aspect)
+      const across =
+        p.sleepRound && p.i !== undefined ? beds[p.i].pillowX : (p.x - loftX) * loftScale
+      const crop = Math.max(0, 0.676 - half * c.aspect)
+      c.filmOffset =
+        c.getFilmWidth() *
+        crop *
+        1.19 *
+        Math.sign(across) *
+        clamp((Math.abs(across) - 1.02) / 4.5, 0, 1)
+      c.position.set(loftX, 5.36 / loftScale, 14.1 / loftScale)
+      c.rotation.set(-0.287, 0, 0)
       c.fov = MathUtils.radToDeg(2 * Math.atan(half))
       c.updateProjectionMatrix()
       c.updateMatrixWorld()
       return
+    }
+    if (c.filmOffset) {
+      c.filmOffset = 0
+      c.updateProjectionMatrix()
     }
     const k = 1 - Math.exp(-dt * 19)
     // Looking down the runners should line up with W. Anchor the boom

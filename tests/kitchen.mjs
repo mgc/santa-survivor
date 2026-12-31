@@ -15,7 +15,7 @@ import {
 } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { tune } from '../src/game/rules.ts'
-import { indoors, doorstep, bed } from '../src/game/interior.ts'
+import { indoors, doorstep, beds, entry, loftX } from '../src/game/interior.ts'
 import { chest, berry, patches, mill, wrap, wood, snowPile, snackbar } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
@@ -92,10 +92,12 @@ try {
   await key(a, 'e')
   await agree(d.crew, (q) => indoors(q.s.players[a.id]), 4000, 'enter cabin with snack')
   assert(!indoors(b.p))
+  assert(Math.abs(a.p.z - entry.z) < 0.01)
+  await a.page.locator('#labels .bunk').filter({ hasText: 'Your bed' }).waitFor()
   // Holding W through the door transition still resumes movement on reveal.
   await sleep(280)
   await keys(a, 'w')
-  await until(() => a.p.z < 1.06, 3400, 'approach the former kitchen wall')
+  await until(() => a.p.z < 1.06, 3400, 'walk up the runner')
   await keys(a)
   await sleep(400)
   assert.equal(target(a.p, a.s)?.kind, 'eat')
@@ -114,7 +116,7 @@ try {
   await agree(d.crew, (q) => indoors(q.s.players[b.id]), 4000, 'second arrival')
   await sleep(1800)
   await keys(b, 'a')
-  await until(() => b.p.x < bed.x + 2.6, 2800, 'clear the aisle')
+  await until(() => b.p.x < loftX - 1.2, 2800, 'clear the aisle')
   await keys(b)
   await keys(a, 's')
   await until(() => a.p.z > 2.15, 3000, 'carry')
@@ -134,12 +136,13 @@ try {
     await shot(a, 'carry-' + width)
   }
   await keys(a, 's')
-  await until(() => a.p.z > 4.3, 3000, 'go to mat')
+  await until(() => a.p.z > 4.3, 3000, 'near the end of the runner')
   await keys(a)
   await sleep(260)
   await shot(a, 'mat')
-  await key(a, 'e')
+  await keys(a, 's')
   await agree(d.crew, (q) => !indoors(q.s.players[a.id]), 4000, 'return')
+  await keys(a)
   await sleep(1900)
   await shot(a, 'yard')
   t.pose(0, chest.x, chest.z + 1.8)
@@ -268,11 +271,8 @@ try {
   // Blue returns to the Snack bar. A single click spends the meat on
   // the shared shelf. Red keeps the normal four-piece limit.
   await keys(b, 's')
-  await until(() => b.p.z > 4.21, 4000, 'leave the cabin')
-  await keys(b)
-  await prompt(b, 'Return to yard')
-  await key(b, 'e')
   await together((q) => !indoors(q.s.players[b.id]), 'guest exits')
+  await keys(b)
   await sleep(1810)
   await near(b, snackbar)
   t.change((s, [, blue]) => {
@@ -397,19 +397,41 @@ try {
     'Bear crown, both meats, high jump, solo pinecone, eight-piece stack and double-speed crafting passed.',
   )
 
-  // The guest can send everyone to the ordinary scorecard before the bell.
-  await near(b, doorstep, 0)
-  await prompt(b, 'Enter cabin')
-  await key(b, 'e')
-  await together((q) => indoors(q.s.players[b.id]), 'bedtime')
-  await keys(b, 'a')
-  await until(() => b.p.x < bed.x + 0.35, 3400, 'cross to blue bed')
-  await keys(b, 'w')
-  await until(() => b.p.z < 1.1, 2900, 'approach blue bed')
-  await keys(b)
-  await prompt(b, 'Go to bed')
+  // Both workers must see the guest get in, get back out and climb in
+  // again. Only the last player in bed can trigger the early scorecard.
+  async function toBed(player) {
+    await near(player, doorstep, 0)
+    await prompt(player, 'Enter cabin')
+    await key(player, 'e')
+    await together((q) => indoors(q.s.players[player.id]), 'bedtime')
+    await sleep(1650)
+    await keys(player, 'w')
+    await until(() => player.p.z <= beds[player.i].z + 0.6, 5200, 'walk to the window')
+    await keys(player, player.i ? 'd' : 'a')
+    await until(() => target(player.p, player.s)?.kind === 'bed', 2500, 'approach own bed')
+    await keys(player)
+    await prompt(player, 'Go to bed')
+  }
+  await toBed(b)
   await shot(b, 'bed')
   assert(b.s.deadline - b.s.now > 10_000)
+  await key(b, 'e')
+  await together(
+    (q) => q.s.phase === 'working' && q.s.players[b.id].sleepRound === q.s.round,
+    'guest sleeps',
+  )
+  await prompt(b, 'Get out of bed')
+  await prompt(b, '1 of 2 in bed')
+  assert.doesNotMatch(await b.page.innerText('#held'), /Drop/)
+  await shot(b, 'asleep')
+  await key(b, 'e')
+  await together((q) => q.s.phase === 'working' && !q.s.players[b.id].sleepRound, 'guest wakes')
+  await prompt(b, 'Go to bed')
+  await toBed(a)
+  await key(a, 'e')
+  await together((q) => q.s.players[a.id].sleepRound === q.s.round, 'host waits in bed')
+  await prompt(b, '1 of 2 in bed')
+  await shot(b, 'last-awake')
   await key(b, 'e')
   await phase(d.crew, 'tally')
   await together((q) => q.s.bedtime && q.s.tally?.made === 1, 'same early score')

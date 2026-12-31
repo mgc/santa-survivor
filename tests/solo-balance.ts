@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { buyBlock, type Design } from '../src/game/designs.ts'
 import type { Difficulty } from '../src/game/difficulty.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed, doorstep, indoors, porchDoor } from '../src/game/interior.ts'
+import { bedStep, doorstep, indoors, porchDoor } from '../src/game/interior.ts'
 import { isToy } from '../src/game/items.ts'
 import { demand, unmade } from '../src/game/orders.ts'
 import { budget } from '../src/game/planner.ts'
@@ -102,7 +102,7 @@ export function soloRun(seed: number, difficulty: Difficulty, earlyBed: boolean)
       e.run(e.go('a', doorstep, porchDoor))
       e.run(e.press('a', 'e', {}, porchDoor))
       assert(indoors(t.a))
-      e.run(e.go('a', { x: bed.x, z: bed.z + 0.7 }, bed))
+      e.run(e.go('a', bedStep(0)))
       assert.equal(target(t.a, s)?.kind, 'bed')
       t.ok('a', 'e')
       assert(s.bedtime)

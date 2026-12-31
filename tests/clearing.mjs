@@ -3,7 +3,7 @@ import { agree, assert, driver, fit, key, look, phase, ready, shot, tune, until 
 import { spawnEnemy } from '../src/game/combat.ts'
 import { shotTargets } from '../src/game/damage.ts'
 import { mill, tree } from '../src/game/yard.ts'
-import { bed } from '../src/game/interior.ts'
+import { bedStep } from '../src/game/interior.ts'
 
 // The private room supplies the enemies and moves the clock. Both clients
 // still use the built HUD and send normal inputs to their own peers.
@@ -30,7 +30,8 @@ try {
   await key(red, 'Tab')
   await text(red, '#modal', '+1 on delivery')
   await text(red, '#modal', '+2 on delivery')
-  t.pose(1, bed.x, bed.z + 0.66)
+  const spot = bedStep(1)
+  t.pose(1, spot.x, spot.z)
   t.change((s) => {
     s.dusk = true
     const wolf = spawnEnemy(s, 'wolf', { x: 0, z: 4 })
