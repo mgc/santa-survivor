@@ -214,7 +214,8 @@ export async function landmarks(d, report, t) {
   t.change((s) => {
     upgrade(s)
     s.weather = 'sun'
-    runner(s, 10.8, -69.2, Math.PI)
+    const trunk = patches.find((p) => p.id === 'wood3')
+    runner(s, trunk.x + 4, trunk.z - 2.9, Math.PI)
   })
   await (await import('./landmarks.mjs')).harvest(d, report, t)
 }

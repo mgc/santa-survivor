@@ -76,11 +76,15 @@ export async function harvest(d, report, t) {
   t.change((s, [p]) => {
     p.hand = { kind: 'axe', id: ++s.serial }
   })
+  // Anchor each camera to the actual resource in this valley, so
+  // a change to the forest cannot leave the actors at the old trail.
+  const trunk = patch('wood3')
+  const sled = t.s.sleds[0]
   await Promise.all([
-    place(red, 12.16, -64.7, patch('wood3'), 0.05),
-    place(blue, 10.8, -70.65, Math.PI),
+    place(red, trunk.x, trunk.z + 1.86, trunk, 0.05),
+    place(blue, sled.x, sled.z - 1.45, Math.PI),
     // Green needs to stay clear of the falling trunk for the shoulder lift.
-    place(green, 7.9, -66.6, patch('wood3')),
+    place(green, trunk.x - 3.6, trunk.z + 0.3, trunk),
   ])
   await key(blue, 'g')
   await until(() => blue.p.pushing)
@@ -101,9 +105,10 @@ export async function harvest(d, report, t) {
   t.change((s, [p]) => {
     p.hand = { kind: 'pickaxe', id: ++s.serial }
   })
+  const ore = patch('ore5')
   await Promise.all([
-    place(red, -45.35, -79.73, patch('ore5'), 1.052),
-    place(blue, -42.31, -79.42, patch('ore5'), -1.056),
+    place(red, ore.x - 1.5, ore.z + 0.95, ore),
+    place(blue, ore.x + 1.65, ore.z + 1.1, ore),
   ])
   await sleep(676)
   await shot(red, 'quarry')
@@ -111,9 +116,10 @@ export async function harvest(d, report, t) {
   await sleep(1250)
   await shot(red, 'ore')
   await drop(red)
+  const berry = patch('berry4')
   const cone = pineSpot(1)
   await Promise.all([
-    place(red, -47.8, -19.72, patch('berry4'), -0.069),
+    place(red, berry.x, berry.z + 1.62, berry),
     place(blue, cone.x, cone.z + 1.7, 0),
     place(green, cone.x, cone.z + 0.65, 0),
   ])
@@ -127,16 +133,17 @@ export async function harvest(d, report, t) {
   await key(blue, 'q')
   await agree(crew, (a) => !a.s.players[green.p.id].on)
   await drop(red)
+  const wisp = patch('wisp0')
   await Promise.all([
-    place(red, 55, -45.27, patch('wisp0'), -0.069),
-    place(blue, 60, -39, patch('wisp0'), -0.71),
+    place(red, wisp.x, wisp.z + 0.23, wisp),
+    place(blue, wisp.x + 3.8, wisp.z + 5.2, wisp),
   ])
   t.advance(t.s.deadline - t.s.now - tune.duskStart + 16500)
 
   t.change((s) => {
     s.enemies = []
     s.patches.wisp0 = 1
-    spawnEnemy(s, 'wolf', { x: 46.6, z: -45.55 }, 1250)
+    spawnEnemy(s, 'wolf', { x: wisp.x - 8.4, z: wisp.z + 0.46 }, 1250)
   })
   await agree(crew, (a) => a.s.dusk && a.s.patches.wisp0)
   await sleep(692)

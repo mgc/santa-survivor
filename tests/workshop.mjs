@@ -20,7 +20,7 @@ import {
   tune,
 } from './driver.mjs'
 import { timberTarget } from '../src/game/timber.ts'
-import { bench, forest, smallTrees, mill, patches, wrap } from '../src/game/yard.ts'
+import { bench, smallTrees, mill, patches, wrap } from '../src/game/yard.ts'
 import { free } from '../src/game/movement.ts'
 import { emergenceMs } from '../src/game/machine.ts'
 
@@ -235,7 +235,9 @@ try {
   note(
     'An axe pops from the day-one bench with hands full. Picking it up drops the sword when every slot is taken.',
   )
-  const pine = forest.find((q) => {
+  const cone = patches.find((site) => {
+    if (site.item !== 'cone') return false
+    const q = site.trunk
     const pos = { ...red.p, x: q.x, z: q.z + 1.7, yaw: 0, face: 0 }
     return (
       smallTrees.has(q.id) &&
@@ -245,7 +247,8 @@ try {
       target(pos, red.s)?.patch?.id === q.id
     )
   })
-  assert(pine)
+  assert(cone)
+  const pine = cone.trunk
   await Promise.all([near(red, pine, 0, 1.7), near(blue, pine, -3, 2)])
   await look(red, Math.PI)
   const beforeMiss = await actionSounds()
@@ -277,12 +280,25 @@ try {
     }
     if (i === 1) await red.page.mouse.click(640, 360)
     else {
+      // The butt can slide beyond axe reach on a downhill landing.
+      const log = timberTarget(red.s, pine, red.p)
+      if (dist(red.p, log) > tune.reach.patch) await near(red, log, 1.51, 0)
       await face(red, timberTarget(red.s, pine, red.p))
       await key(red, 'c')
     }
     await both((a) => a.s.patches[pine.id] === 4 - i, 'small tree cut ' + i)
     assert.equal(red.p.hand.id, drop.item.id)
   }
+  await both((a) => {
+    const cones = a.s.dropped.filter((q) => q.source === cone.id)
+    return (
+      a.s.patches[cone.id] === 0 &&
+      cones.length === 1 &&
+      cones[0].item.items.length === 1 &&
+      cones[0].item.items[0] === 'cone' &&
+      a.s.dropped.filter((q) => q.source === pine.id).length === 4
+    )
+  }, 'one pinecone and four sticks on both screens')
   await red.page.locator('#prompt').filter({ hasText: 'Pick up stick' }).waitFor()
   await sleep(400)
   await shot(red, 'small-stump')
@@ -291,7 +307,9 @@ try {
   await key(red, 'e')
   await both((a) => a.s.players[red.p.id].hand?.items?.[0] === 'stick', 'picked up a stick')
   await checkSounds(beforePickup, ['wings'])
-  note('Both players see a notch, a falling spruce, four sticks and a loose stick pickup.')
+  note(
+    'Both players see a notch, a falling spruce, one pinecone, four sticks and a loose stick pickup.',
+  )
   await key(red, 'x')
   await key(red, '3')
   await until(() => red.p.hand?.kind === 'pickaxe')
