@@ -6,7 +6,7 @@ import type { BigPresent, Cannon, Saw } from './cannon-body.ts'
 import type { Spread } from './shotgun.ts'
 import type { AxeStroke, Timber } from './timber.ts'
 import type { Vec } from './geometry.ts'
-import type { IceHoles, Velocity } from './ice.ts'
+import type { Footing, IceHoles, Velocity } from './ice.ts'
 import {
   emptyStock,
   type DefenseKind,
@@ -107,7 +107,7 @@ export type Sled = Vec & {
   hitched?: true | 'secondHorse'
 }
 export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
-export type Enemy = Vec & {
+export type Enemy = Vec & Footing & {
   id: number
   kind: EnemyKind
   raider?: boolean

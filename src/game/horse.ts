@@ -1,7 +1,7 @@
 import { carried, offset, outsideLoads, type Mount } from './cannon-body.ts'
 import { clearLanding, spillRider } from './drops.ts'
 import { angle, bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
-import { accelerate, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
+import { accelerate, holeRadius, ice, nearbyHole, onIce, type Velocity } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
 import type { Impacts } from './impacts.ts'
 import { markUse, stopAt, trapped, type Control, type Elf, type HorseUse } from './player.ts'
@@ -410,7 +410,7 @@ function move(s: World, h: Horse, slot: HorseSlot, impacts?: Impacts) {
       }
     }
     const hole = nearbyHole(s, at)
-    if (hole) repel(hole, radius + ice.holeRadius)
+    if (hole) repel(hole, radius + holeRadius(hole))
     const dx = at.x - q.x
     const dz = at.z - q.z
     const depth = Math.hypot(dx, dz)

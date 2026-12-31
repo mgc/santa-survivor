@@ -5,6 +5,8 @@ import { indoors } from './game/interior.ts'
 import { type Enemy, type EnemyKind, type Corpse, type World } from './game/world.ts'
 import { clamp, diff, dist, type Vec } from './game/geometry.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
+import { animalHole, type IceHole } from './game/ice.ts'
+import { coldBreath } from './frost.ts'
 import { tune } from './game/rules.ts'
 import { snowHeight } from './snow.ts'
 import { enemySupport, snowDepth, support } from './game/snowpack.ts'
@@ -232,6 +234,8 @@ function wolf(m: Models, parent: T.Group) {
     { back, brace }: ReturnType<typeof wolfStance>,
     down = 0,
     sideways = 1,
+    submerged = false,
+    frozen = false,
   ) => {
     const collapse = smooth(down, 64, 381)
     const settle = smooth(down, 374, 583)
@@ -286,7 +290,7 @@ function wolf(m: Models, parent: T.Group) {
       -0.113 - 0.056 * breath - 0.153 * run - 0.119 * stagger - 0.627 * bite + 0.081 * lunge
     jaw.rotation.x -= 0.164 * collapse
     tail.rotation.y += sideways * 0.283 * collapse
-    eyes.visible = down < 91
+    eyes.visible = down < 91 && !frozen
     for (const { ear, light, side } of ears) {
       ear.rotation.set(
         0.117 +
@@ -326,7 +330,7 @@ function wolf(m: Models, parent: T.Group) {
       const grade = clamp(ground - parent.position.y, -0.32, 0.32)
       const height =
         0.071 + grade * (1 - collapse) + air + (end < 0 ? 0.09 * lunge : 0) + 0.163 * collapse
-      if (!collapse)
+      if (!collapse && !submerged)
         m.shadows.cast(
           px - 0.068 * s,
           pz - 0.068 * c,
@@ -445,7 +449,53 @@ export function visitor(
       setback = 0,
       lastStrike = 0
 
+    let breath: ReturnType<typeof coldBreath> | undefined
+    // Pitch the whole rig about its hips so only the muzzle and ears
+    // surface. The last shiver gives way to a still head against the ice.
+    function plunge(hole: IceHole, now: number, dead?: Corpse) {
+      const age = Math.max(0, now - hole.at)
+      const elapsed = dead ? clamp(now - dead.at, 0, 650) : 0
+      const t = (dead ? dead.at + elapsed : now) * 0.001
+      const dip = smooth(age, 0, 356)
+      const slump = smooth(elapsed, 0, 570)
+      const shiver = dip * (1 - slump) * (0.63 + 0.37 * Math.sin(t * 5))
+      const yaw = hole.animal!.yaw
+      id = dead ? -hole.animal!.id : hole.animal!.id
+      settled = false
+      shade.visible = false
+      if (model !== root) {
+        model.rotation.set(0, 0, 0)
+        model.position.set(0, 0, 0)
+      }
+      if (crown) crown.visible = !dead?.by
+      const depth = (animal ? 1.14 : 1.54) + 0.27 * (1 - smooth(age, 356, 720))
+      root.position.set(
+        hole.x,
+        elevation(hole.x, hole.z) -
+          dip * (depth + 0.146 * slump + 0.044 * Math.sin(t * 5.8) * (1 - slump)),
+        hole.z,
+      )
+      root.rotation.set(
+        dip * 0.62 - 0.12 * slump,
+        -yaw,
+        shiver * Math.sin(t * 44) * 0.063 + slump * 0.58,
+        'YXZ',
+      )
+      if (!breath) {
+        const nose = new T.Group()
+        nose.position.set(0, animal ? -0.24 : 0.24, animal ? -1 : -1.32)
+        root.add(nose)
+        breath = coldBreath(nose)
+      }
+      breath(dead ? 0 : age)
+      animal?.(t, phase, 0, 0, 0, 0, 0.46 * shiver, { back: 0, brace: 0 }, 0, 1, true, !!dead)
+      update?.(t, phase, 0, 0, 0, 0)
+    }
+
     function animate(e: Enemy, now: number, dt: number, cinema: boolean, s: World) {
+      const hole = animalHole(s, e.id)
+      if (hole) return plunge(hole, now)
+      breath?.(0)
       const cfg = attackSpec(e)
       const move = dist(root.position, e)
       const snap = id !== e.id || move > 2.74 || now < lastSeen || now - lastSeen > 315
@@ -556,6 +606,7 @@ export function visitor(
       update?.(now * 0.001, phase, run, lift * (1 - lunge), lunge, hit)
     }
     function fall(v: Corpse, age: number, x: number, z: number) {
+      breath?.(0)
       if (id === -v.id && settled) return
       if (id !== v.id && id !== -v.id) run = phase = setback = 0
       id = -v.id
@@ -614,6 +665,7 @@ export function visitor(
         root.getObjectByName('BearMask') ?? root.getObjectByName('WolfMask'),
       ),
       target: marker?.target,
+      plunge,
       animate,
       fall,
       kind,
@@ -732,6 +784,11 @@ export function visitor(
       for (const v of s.corpses) {
         if (v.kind === 'crow') continue
         if (dist(v, me) > 62 || (m.hidden(v) && !clear(me, v, undefined, s))) continue
+        const hole = animalHole(s, v.id)
+        if (hole) {
+          show(v).plunge(hole, now, v)
+          continue
+        }
         const age = clamp(now - v.at, 0, fallTime)
         const slide = 1 - smooth(age, 0, v.kind === 'bear' ? 478 : 340)
         const x = v.x - v.dx * slide,

@@ -49,7 +49,20 @@ export const onIce = (x: number, z: number) =>
   (Math.abs(x - creek.x) < 10 && Math.abs(z - bridge.z) > creek.d && valley.river.bank(x, z) <= 0)
 
 // The rim only breaks once. Each plunge has its own time and occupant.
-export type IceHole = Vec & { openedAt: number; at: number; victim: string }
+export type IceHole = Vec & {
+  openedAt: number
+  at: number
+  victim: string
+  radius?: number
+  animal?: { id: number; yaw: number; chills: number }
+}
+export const holeRadius = (hole: IceHole) => hole.radius ?? ice.holeRadius
+export function animalHole(s: Pick<World, 'iceHoles'>, id: number) {
+  for (const sheet of sheets) {
+    const hole = s.iceHoles[sheet]
+    if (hole?.animal?.id === id) return hole
+  }
+}
 export const sheets = ['fen', 'hollowNorth', 'hollowSouth'] as const
 export type Sheet = (typeof sheets)[number]
 export type IceHoles = Partial<Record<Sheet, IceHole>>
@@ -90,6 +103,8 @@ export const ice = {
   carefulSpeed: 2, // m/s at footfall
   holeRadius: 0.77,
   fractureTime: 120,
+  chillTime: 1000,
+  lethalChills: 4,
   plungeTime: 790,
   landing: 230,
   fallTime: 520,
@@ -137,10 +152,20 @@ export function stepOnIce(
   feet.iceSteps = before + strides
   const risk = pace <= ice.carefulSpeed ? ice.carefulChance : ice.breakChance
   const chance = shoes ? risk / 2 : risk
-  for (let n = Math.floor(before) + 1; n <= feet.iceSteps; n++) {
-    const seed = feet.iceSeed ?? (start ^ Math.imul(elf.i + 1, 0x9e3779b9))
+  if (breaksThrough(feet, before, chance, start, elf.i)) return 'break'
+}
+
+export function breaksThrough(
+  feet: Footing,
+  before: number,
+  chance: number,
+  start: number,
+  id: number,
+) {
+  for (let n = Math.floor(before) + 1; n <= (feet.iceSteps ?? 0); n++) {
+    const seed = feet.iceSeed ?? start ^ Math.imul(id + 1, 0x9e3779b9)
     feet.iceSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    if (feet.iceSeed / 4294967296 < chance) return 'break'
+    if (feet.iceSeed / 4294967296 < chance) return true
   }
 }
 
@@ -151,7 +176,8 @@ export function inOpening(p: Elf, hole: IceHole) {
     !p.sled &&
     !p.y &&
     !p.vy &&
-    (p.x - hole.x) ** 2 + (p.z - hole.z) ** 2 <= ice.holeRadius ** 2
+    !hole.animal &&
+    (p.x - hole.x) ** 2 + (p.z - hole.z) ** 2 <= holeRadius(hole) ** 2
   )
 }
 

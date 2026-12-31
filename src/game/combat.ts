@@ -31,7 +31,8 @@ import {
 import { dismount } from './hauling.ts'
 import { barrierGap, clear, crossesBarrier, free, isBarrier, resolve } from './movement.ts'
 import { Pursuit } from './navigation.ts'
-import { accelerate, ice, onIce, type Velocity } from './ice.ts'
+import { animalStep } from './ice-rescue.ts'
+import { accelerate, animalHole, ice, onIce, type Velocity } from './ice.ts'
 import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { reinforcements, rulesFor, santaHit, santaStats } from './tuning.ts'
@@ -424,6 +425,12 @@ function hit(s: World, e: Enemy) {
 // Capture the actual entry velocity at the snow line. Even while aiming
 // a bite or recovering from a miss, a creature can skid past its mark.
 function moveEnemy(s: World, e: Enemy, desired?: Velocity) {
+  const { x, z } = e
+  advanceEnemy(s, e, desired)
+  animalStep(s, e, Math.hypot(e.x - x, e.z - z))
+}
+
+function advanceEnemy(s: World, e: Enemy, desired?: Velocity) {
   if (e.shove) {
     // The cannon interrupts even a committed stomp. Resolve the impulse
     // against cover on each tick, then return to ordinary AI movement.
@@ -536,6 +543,7 @@ export class Battle {
     if (!elves.length && !player && !s.enemies.some((e) => indoors(e) || e.id === hunt?.wolf)) {
       if (this.lures.size) this.pursuit = new Pursuit()
       this.lures.clear()
+      if (!keepDefeated) s.enemies = s.enemies.filter((e) => e.hp > 0)
       return cancelAttacks(s)
     }
     for (const p of elves) {
@@ -559,7 +567,7 @@ export class Battle {
       this.waveAt = s.now + wave.interval
     }
     for (const e of s.enemies) {
-      if (!e.hp) continue
+      if (!e.hp || animalHole(s, e.id)) continue
       const hunter = e.id === hunt?.wolf
       // The trail wolf returns to the first musician when the tune ends.
       const musician =
@@ -581,7 +589,7 @@ export class Battle {
       const cfg = creature[e.kind]
       if (e.attackAt) {
         moveEnemy(s, e)
-        if (s.now >= e.attackAt) hit(s, e)
+        if (e.attackAt && s.now >= e.attackAt) hit(s, e)
         continue
       }
       // The loft is a separate walkable island. Use the elves' entrance

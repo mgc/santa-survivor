@@ -14,7 +14,7 @@ import {
   type Order,
 } from './cannon-body.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { ice, iceEdge } from './ice.ts'
+import { holeRadius, iceEdge } from './ice.ts'
 import { isToy } from './items.ts'
 import { clear, free } from './movement.ts'
 import { stage } from './orders.ts'
@@ -41,7 +41,7 @@ export function presentSpots(s: World, count: number) {
       !s.dropped.some((d) => dist(d, p) < r + 0.3) &&
       !s.sleds.some((v) => dist(v, p) < r + 1.5) &&
       !s.defenses.some((d) => d.hp > 0 && dist(d, p) < r + 0.75) &&
-      !Object.values(s.iceHoles).some((h) => dist(h, p) < r + ice.holeRadius)
+      !Object.values(s.iceHoles).some((h) => dist(h, p) < r + holeRadius(h))
     )
   }
   for (const z of [-1.15, 3.35, 7.85]) {
@@ -185,7 +185,7 @@ export function presentSlot(s: World, p: Elf, box: BigPresent) {
       d < best &&
       free(at, tune.radius, s) &&
       !loadInWay(s, at, tune.radius, box) &&
-      !Object.values(s.iceHoles).some((h) => dist(h, at) < ice.holeRadius + tune.radius) &&
+      !Object.values(s.iceHoles).some((h) => dist(h, at) < holeRadius(h) + tune.radius) &&
       clear(p, at, undefined, s)
     ) {
       best = d

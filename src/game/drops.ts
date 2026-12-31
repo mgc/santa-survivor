@@ -2,7 +2,7 @@ import { horseSlots } from './mounts.ts'
 import { random } from '../random.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { loadInWay, offset } from './cannon-body.ts'
-import { ice, nearbyHole } from './ice.ts'
+import { holeRadius, nearbyHole } from './ice.ts'
 import { canStow, isFood, isToy, type Item } from './items.ts'
 import { clear, free, resolve } from './movement.ts'
 import { capacity, type Elf } from './player.ts'
@@ -144,11 +144,18 @@ export function landing(
   allowed?: (spot: Vec) => boolean,
   radii = [1.14, 0.85, 0.58, 0.32, 0.15],
 ) {
+  // An animal can leave a wider opening than the usual drop distance.
+  const hole = nearbyHole(s, q)
+  if (hole?.radius && dist(q, hole) < holeRadius(hole)) {
+    const rim = holeRadius(hole)
+    radii = [rim + 0.38, rim + 0.78, rim + 1.22, rim + 1.68]
+  }
   for (const r of radii) {
     for (let i = 0; i < 32; i++) {
       const dir = forward(p.aim + 1.67 + i * goldenAngle)
       const spot = { x: q.x + dir.x * r, z: q.z + dir.z * r }
       if (
+        (!hole || dist(spot, hole) > holeRadius(hole)) &&
         (!allowed || allowed(spot)) &&
         free(spot, 0.44, s) &&
         clear(q, spot, undefined, s) &&
@@ -280,7 +287,7 @@ export function releaseHand(s: World, p: Elf, by?: Elf) {
 export function clearLanding(s: World, q: Vec, r: number) {
   const hole = nearbyHole(s, q)
   return (
-    (!hole || dist(q, hole) > ice.holeRadius + r) &&
+    (!hole || dist(q, hole) > holeRadius(hole) + r) &&
     !loadInWay(s, q, r) &&
     s.sleds.every((v) => dist(q, v) > 0.8 + r) &&
     s.barrels.every((b) => b.carrier || dist(q, b) > 0.47 + r)

@@ -24,6 +24,7 @@ import { limits, nearby, smallTrees } from './yard.ts'
 import { downhill, onBridge, onDeck } from './terrain.ts'
 import {
   accelerate,
+  holeRadius,
   ice,
   inOpening,
   intactIce,
@@ -343,7 +344,8 @@ export function walk(
         const gap = q.kind === 'bear' ? 1.52 : q.kind === 'wolf' ? 1.09 : 0.83
         if (dist(p, q) < gap) repel(p, p.x - q.x, p.z - q.z, gap)
       }
-  if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
+  if ((hole?.victim || hole?.animal) && !p.y)
+    repel(p, p.x - hole.x, p.z - hole.z, holeRadius(hole) + 0.22)
   if (s && p.y < 1.9) outsideLoads(s, p, tune.radius)
   if (s?.horse && p.y < 1.6)
     for (const slot of horseSlots) {

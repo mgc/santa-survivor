@@ -1,3 +1,4 @@
+import { animalHole } from './ice.ts'
 import { credit } from './stats.ts'
 import { flight, launch, trace, embedTime, maxFlight, type ShotTarget } from './bow.ts'
 import { crowFall, crowPosition } from './crow-flight.ts'
@@ -287,7 +288,7 @@ export function strike(
           }
         : undefined,
     )
-  if (push > 0 && e.kind !== 'santa') {
+  if (push > 0 && e.kind !== 'santa' && !animalHole(s, e.id)) {
     const aim = forward(bearing(from, e)),
       k = push / (e.kind === 'bear' ? 18 : 9)
     for (let i = 0; i < 9; i++) {

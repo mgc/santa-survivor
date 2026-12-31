@@ -2,7 +2,7 @@ import { loadInWay, offset, outsideLoads, type Mount } from './cannon-body.ts'
 import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import type { HorseMotion } from './horse.ts'
 import { horseSlots, type HorseSlot } from './mounts.ts'
-import { ice, nearbyHole, onIce } from './ice.ts'
+import { holeRadius, nearbyHole, onIce } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
 import { markUse, type Elf } from './player.ts'
 import { tune } from './rules.ts'
@@ -198,7 +198,7 @@ export function pullSled(s: World, v: Sled, from: Mount, m: HorseMotion, path: V
     !clearRopes ||
     dist(next, m) > reach + 0.001 ||
     dist(next, m) < min - 0.05 ||
-    (hole && dist(next, hole) < ice.holeRadius + runnerRadius) ||
+    (hole && dist(next, hole) < holeRadius(hole) + runnerRadius) ||
     s.sleds.some((q) => q !== v && dist(next, q) < runnerRadius * 2 && dist(next, q) < dist(v, q))
   ) {
     Object.assign(m, from)

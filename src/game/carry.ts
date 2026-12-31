@@ -17,7 +17,7 @@ import { deliverPresent } from './big-present.ts'
 import { pullRopes, type Steering } from './cannon-physics.ts'
 import { diff, dist, type Vec } from './geometry.ts'
 import { flash } from './damage.ts'
-import { ice, onIce, stepOnIce } from './ice.ts'
+import { holeRadius, onIce, stepOnIce } from './ice.ts'
 import { free, resolve } from './movement.ts'
 import { trapped, type Elf } from './player.ts'
 import { stepLength, tune } from './rules.ts'
@@ -134,7 +134,7 @@ export function settleGrips(s: World, c: Load) {
 export function foothold(s: World, foot: Vec) {
   if (!free(foot, tune.radius, s)) return false
   for (const hole of Object.values(s.iceHoles))
-    if (dist(foot, hole) < ice.holeRadius + tune.radius) return false
+    if (dist(foot, hole) < holeRadius(hole) + tune.radius) return false
   return true
 }
 
@@ -152,7 +152,7 @@ export function fits(s: World, c: Load, m: Mount, through?: string) {
       // A slip can open a hole under the edge of a timber. Let the
       // crew pull it back out, but never drive further over the rim.
       const d = dist(q, hole)
-      if (d < ice.holeRadius + r && d < dist(offset(c.motion, x, z), hole)) return false
+      if (d < holeRadius(hole) + r && d < dist(offset(c.motion, x, z), hole)) return false
     }
     if (s.barrels.some((b) => !b.carrier && dist(q, b) < r + 0.48)) return false
   }

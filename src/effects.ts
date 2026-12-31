@@ -468,7 +468,11 @@ export function effects(s: T.Scene) {
             sounds.play('strike', 0.24 * close(d), 0.85, pan(d), 0, 0, 0.31)
         for (const sheet of sheets) {
           const hole = state.iceHoles[sheet]
-          if (!hole?.victim || now - hole.at >= 550 || !changed('ice-break' + sheet, hole.at))
+          if (
+            (!hole?.victim && !hole?.animal) ||
+            now - hole.at >= 550 ||
+            !changed('ice-break' + sheet, hole.at)
+          )
             continue
           const hear = 1 - T.MathUtils.smoothstep(soundDistance(me, hole), 14, 36)
           if (!hear) continue

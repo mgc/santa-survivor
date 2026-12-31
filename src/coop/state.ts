@@ -13,7 +13,7 @@ import {
 } from '../game/cannon-body.ts'
 import { ingredientIds, isPriorityDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
-import { icePose, type IceHole } from '../game/ice.ts'
+import { animalHole, icePose, type IceHole } from '../game/ice.ts'
 import type { Corpse, Enemy, Sled, World } from '../game/world.ts'
 import { awardCrown } from '../game/wearables.ts'
 import { emptyStats, totals, type Stats, type Total } from '../game/stats.ts'
@@ -819,6 +819,7 @@ export class Projection {
         }
         continue
       }
+      const hole = animalHole(w, id)
       enemies.push({
         x: 0,
         z: 0,
@@ -830,6 +831,13 @@ export class Projection {
         attackPos: { x: 0, z: 0 },
         ...spawn,
         ...prev,
+        ...(hole?.animal && {
+          x: hole.x,
+          z: hole.z,
+          yaw: hole.animal.yaw,
+          attackAt: 0,
+          slide: null,
+        }),
         id,
         kind,
         maxHp,

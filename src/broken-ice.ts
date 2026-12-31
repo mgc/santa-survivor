@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ice, type IceHole } from './game/ice.ts'
+import { holeRadius, ice, type IceHole } from './game/ice.ts'
 
 const radius = ice.holeRadius
 const point = (a: number, r: number, y: number) =>
@@ -71,7 +71,7 @@ export function brokenIce(
   const chunks = new T.InstancedMesh(
     new T.IcosahedronGeometry(1),
     new T.MeshStandardMaterial({ color: 0xc3efff, flatShading: true, roughness: 0.27 }),
-    38,
+    38 + 24,
   )
   // One opening covers every sheet. The spray needs the instanced
   // program even on Low, where the scene skips compileAsync.
@@ -92,9 +92,10 @@ export function brokenIce(
     }
     const t = age * 0.001
     const splash = Math.max(0, now - hole.at) * 0.001
-    opening.set(hole.x, hole.z, radius * open, splash)
+    const scale = (holeRadius(hole) / radius) * open
+    opening.set(hole.x, hole.z, radius * scale, splash)
     group.position.set(hole.x, height, hole.z)
-    group.scale.set(open, 1, open)
+    group.scale.set(scale, 1, scale)
     rim.material.color.setRGB(0.26 + 0.74 * light, 0.42 + 0.58 * light, 0.66 + 0.34 * light)
     let count = 0
     // Ice chips settle once. Only the spray flies up on another plunge.
@@ -121,6 +122,21 @@ export function brokenIce(
       piece.scale.set(size, size * (chip ? 0.36 : 1.73), size * 0.72)
       piece.updateMatrix()
       chunks.setMatrixAt(count++, piece.matrix)
+    }
+    // Pale crystals creep in from the rim with each second of exposure.
+    // Reuse the chip instances so this needs no extra shader or draw.
+    if (hole.animal) {
+      for (let i = 0; i < 24; i++) {
+        const a = 2.4 * i
+        const k = T.MathUtils.smoothstep(splash, 0.48 + i * 0.105, 1.42 + i * 0.105)
+        if (!k) continue
+        const r = 0.51 + 0.069 * Math.sin(7 * a)
+        piece.position.set(r * Math.cos(a), -0.06, r * Math.sin(a))
+        piece.rotation.set(0, -a, -0.49 + 0.24 * Math.cos(i), 'YXZ')
+        piece.scale.set(0.09 * k, (0.21 + 0.13 * Math.sin(i * 3.72)) * k, 0.073 * k)
+        piece.updateMatrix()
+        chunks.setMatrixAt(count++, piece.matrix)
+      }
     }
     chunks.count = count
     chunks.instanceMatrix.needsUpdate = true
