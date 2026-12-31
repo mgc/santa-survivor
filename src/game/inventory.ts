@@ -159,8 +159,8 @@ export function place(s: World, p: Elf) {
       x,
       z,
       yaw,
-      hp: p.hand.trapHP ?? tune.defenseHP[p.hand.kind],
-      fireAt: 0,
+      hp: p.hand.defenseHP ?? p.hand.trapHP ?? tune.defenseHP[p.hand.kind],
+      fireAt: p.hand.turretFiredAt ?? 0,
       hitAt: 0,
     })
   else return 'Choose a kit'

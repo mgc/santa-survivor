@@ -150,8 +150,14 @@ export const gearNames: Record<
 // the original paper, so a parcel keeps its colour and its paper bonus.
 export type Toy = { id: number; kind: Product; wrap?: Finish | 'ribbon'; bow?: true }
 type UnwrappedRadio = Toy & { kind: 'walkieTalkie'; wrap?: undefined }
-// A recovered trap carries its blast damage through storage and re-placement.
-export type GearItem = { id: number; kind: keyof typeof gearNames; trapHP?: number }
+// Moving a defense never repairs it or gives a turret a free shot.
+export type GearItem = {
+  id: number
+  kind: keyof typeof gearNames
+  defenseHP?: number
+  trapHP?: number // Recovered traps from older rooms.
+  turretFiredAt?: number
+}
 export type BeltItem = GearItem | UnwrappedRadio
 export type Bundle = { id: number; kind: 'bundle'; items: Ingredient[] }
 // The hand holds a reference to the live barrel. Its position and fuse

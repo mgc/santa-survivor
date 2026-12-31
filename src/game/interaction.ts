@@ -44,7 +44,7 @@ import { presentTarget } from './big-present.ts'
 import { cannonTarget, requestPresent, requestCannon } from './cannon.ts'
 import { requestSaw, sawTarget } from './saw.ts'
 import { hasBench } from './designs.ts'
-import { aiming, clear, near, free } from './movement.ts'
+import { aiming, clear, near, free, posts } from './movement.ts'
 import { hurry, collectFold, emerging, fold, settleBow, takeToy } from './machine.ts'
 import { harvestDrop, preparePickup } from './drops.ts'
 import { takeBarrel, store, deposit, place, placement, flightTime } from './inventory.ts'
@@ -115,7 +115,7 @@ export type Target = {
     | 'chest'
     | 'sled'
     | 'place'
-    | 'trap'
+    | 'defense'
     | 'barrel'
     | 'present'
     | 'cannon'
@@ -135,7 +135,7 @@ export type Target = {
   crow?: FallenCrow
   barrel?: Barrel
   fountain?: Defense
-  trap?: Defense
+  defense?: Defense
   present?: ReturnType<typeof presentTarget>
   cannon?: ReturnType<typeof cannonTarget>
   saw?: Saw
@@ -634,6 +634,36 @@ export function target(p: Elf, s: World): Target | undefined {
   return aimScore(p, horse.pos) <= score + 0.38 ? horse : other
 }
 
+// The placement point is 2.28 m ahead. Let the builder pick the kit
+// straight back up, including at either end of a wide barricade.
+function placedPickup(p: Elf, s: World) {
+  let best: Target | undefined
+  let score = Infinity
+  for (const b of s.defenses) {
+    if (b.hp <= 0 || b.kind === 'fountain') continue
+    if (b.kind === 'trap' && b.fireAt && s.now - b.fireAt < tune.trapReset) continue
+    if (dist(p, b) > tune.reach.patch + 0.86) continue
+    for (const pos of b.kind === 'barricade' ? posts(b) : [b]) {
+      if (dist(p, pos) > tune.reach.patch || Math.cos(bearing(p, pos) - p.yaw) < Math.cos(0.53))
+        continue
+      const n = aimScore(p, pos)
+      // The post itself blocks the ray. Other walls must still block it.
+      if (n >= score || !clear(p, pos, undefined, s, b.id)) continue
+      score = n
+      best = { kind: 'defense', pos, defense: b, label: 'Pick up ' + b.kind }
+    }
+  }
+  for (const b of s.barrels) {
+    if (b.carrier || b.explodeAt !== undefined || !near(p, b, tune.reach.patch, undefined, s))
+      continue
+    const n = aimScore(p, b)
+    if (n >= score) continue
+    score = n
+    best = { kind: 'barrel', pos: b, barrel: b, label: 'Pick up barrel' }
+  }
+  return best
+}
+
 function nearbyTarget(
   p: Elf,
   s: World,
@@ -760,24 +790,8 @@ function nearbyTarget(
   if (cut) return { kind: 'gather', pos: cut, label: harvestLabel(cut, s), patch: cut }
   if (chop && !chop.blocked) return chop
   if (available && !p.on && !p.y) {
-    // Stand clear of the jaws. A trap can be reached from where it was
-    // placed, but can't be re-armed early by picking it up during reset.
-    const trap = s.defenses
-      .filter(
-        (b) =>
-          b.kind === 'trap' &&
-          b.hp > 0 &&
-          (!b.fireAt || s.now - b.fireAt >= tune.trapReset) &&
-          aiming(p, b, tune.reach.patch, 0.53, undefined, s),
-      )
-      .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
-    if (trap) return { kind: 'trap', pos: trap, trap, label: 'Pick up trap' }
-    const barrel = s.barrels
-      .filter(
-        (b) => !b.carrier && b.explodeAt === undefined && near(p, b, tune.reach.drop, undefined, s),
-      )
-      .sort((a, b) => aimScore(p, a) - aimScore(p, b))[0]
-    if (barrel) return { kind: 'barrel', pos: barrel, barrel, label: 'Pick up barrel' }
+    const pickup = placedPickup(p, s)
+    if (pickup) return pickup
   }
   const station = stationAt(p, s)
   if (station && (!v || station !== 'chest' || p.hand || !v.cargo.length))
@@ -891,8 +905,10 @@ export function use(
   // if someone moves, heals, or goes down before the worker sees E.
   // An ID alone can refer to the mill job at the chute.
   if (action?.key === 'e' && action.id !== undefined && action.choice !== undefined) {
-    if (action.choice === 'trap') {
-      if (q.trap?.id !== action.id) return
+    if (action.choice === 'barrel') {
+      if (q.barrel?.id !== action.id) return
+    } else if (action.choice === 'trap' || action.choice === 'turret' || action.choice === 'barricade') {
+      if (q.defense?.id !== action.id || q.defense.kind !== action.choice) return
     } else {
       const recipient = q.kind === 'heal' ? q.elf : q.kind === 'eat' ? p : undefined
       if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
@@ -981,12 +997,14 @@ export function use(
       takeBarrel(s, p, q.barrel!)
       p.useCue = 'handle'
       break
-    case 'trap': {
-      const trap = q.trap!
+    case 'defense': {
+      const b = q.defense!
       if (!preparePickup(s, p)) return full
-      s.defenses.splice(s.defenses.indexOf(trap), 1)
-      p.hand = { id: trap.id, kind: 'trap' }
-      if (trap.hp < tune.defenseHP.trap) p.hand.trapHP = trap.hp
+      s.defenses.splice(s.defenses.indexOf(b), 1)
+      p.hand = { id: b.id, kind: b.kind }
+      if (b.hp < tune.defenseHP[b.kind]) p.hand.defenseHP = b.hp
+      if (b.kind === 'turret' && b.fireAt && s.now - b.fireAt < tune.turretDelay)
+        p.hand.turretFiredAt = b.fireAt
       p.useCue = 'handle'
       break
     }

@@ -828,7 +828,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       q.kind === 'crow' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
-      q.kind === 'trap' ||
+      q.kind === 'defense' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
       q.kind === 'wrap' ||
@@ -1398,7 +1398,7 @@ export function dayView(
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
     const low =
-      q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap' ||
+      q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'defense' ||
       q?.kind === 'crow' || q?.kind === 'carcass'
     const py =
       pt.behind || centre
