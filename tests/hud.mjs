@@ -235,18 +235,29 @@ try {
   await text('#clock .plaque small', 'Dec 20')
   const initialTime = await clock.locator('#time').innerText()
   const clockFrame = await clock.boundingBox()
-  for (const [width, height] of [
-    [1024, 600],
-    [800, 600],
-    [612, 440],
-    [320, 640],
-  ]) {
-    await page.setViewportSize({ width, height })
+  async function checkStartKeys(width) {
+    const hint = await page.locator('#start-keys').boundingBox()
+    assert(
+      hint && Math.abs(hint.x + hint.width / 2 - width / 2) <= 1,
+      `Hint off center at ${width}px`,
+    )
     await fit('#start-keys,#belt,#context')
     await unobstructed('#start-keys,#belt,#context')
   }
-  await sizes(async () => {
-    await unobstructed('#start-keys,#belt,#context')
+  for (const [width, height] of [
+    [1024, 600],
+    [800, 600],
+    [640, 360],
+    [612, 440],
+    [591, 440],
+    [590, 440],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await checkStartKeys(width)
+  }
+  await sizes(async (width) => {
+    await checkStartKeys(width)
     await unobstructed('#shift-ribbon,#clock,#order')
     await unobstructed('#clock,#room')
   })

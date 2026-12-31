@@ -666,12 +666,12 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   outline: 2px solid #ffb762;
   outline-offset: 0.4rem;
 }
-/* Make room between the two bottom corners just for the opening hint. */
+/* Equal side columns keep the opening hint centered as the corner controls change. */
 #play-controls:has(#start-keys:not([hidden])) {
   position: absolute;
   inset: auto var(--inset) var(--inset);
   display: grid;
-  grid-template-columns: 38fr 30fr 28fr;
+  grid-template-columns: 1fr fit-content(40%) 1fr;
   align-items: end;
   gap: 0.45rem;
 }
@@ -684,8 +684,7 @@ main:has(#fps:not([hidden])) #start-keys {
 }
 #start-keys {
   justify-self: center;
-  width: max-content;
-  max-width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -712,22 +711,12 @@ main:has(#fps:not([hidden])) #start-keys {
   stroke: currentColor;
   stroke-width: 1.7;
 }
-@media (max-width: 950px) {
+@media (max-width: 590px) {
   #play-controls:has(#start-keys:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   #start-keys {
     grid-area: 1 / 1 / 2 / -1;
-    min-width: 0;
-  }
-}
-@media (min-width: 591px) and (max-width: 950px) {
-  #start-keys {
-    grid-column: 1;
-    justify-self: start;
-  }
-  #play-controls:has(#start-keys:not([hidden])) #context {
-    grid-area: 1 / 2 / 3 / 3;
   }
 }
 #belt,
