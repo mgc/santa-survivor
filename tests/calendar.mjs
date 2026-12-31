@@ -79,28 +79,32 @@ try {
     }
     if (day === 10) await see('#shift-ribbon', 'Save sticks. Four make one wood at the Workbench.')
     if (day === 12) {
-      // Seed 628 brings the Workbench flock on the last morning. Both
-      // clients see repeated hits while Blue browses the crafting menu.
+      // The Workbench starts the raid. Red is exposed in the yard
+      // while Blue safely browses the crafting menu under the roof.
       await everyone((a) => a.s.benchRaid === 'pending' && !a.s.crows.length)
-      t.pose(red.i, bench.x - 1, bench.z + 7.5, bench)
+      t.pose(red.i, bench.x - 1, bench.z + 10, bench)
       t.pose(blue.i, bench.x, bench.z + 1.65, bench)
       await everyone((a) => a.s.benchRaid === 'spent' && a.s.crows.length === 3)
       await blue.page.locator('#prompt').filter({ hasText: 'Workbench' }).waitFor()
       await blue.page.keyboard.press('Tab')
       await blue.page.locator('#modal [data-tune]').waitFor()
-      await everyone((a) => a.s.players[blue.id].hp === 76)
+      await everyone((a) => a.s.players[red.id].hp === 76 && a.s.players[blue.id].hp === 100)
       await shot(red, 'workbench-crows')
-      await everyone((a) => a.s.players[blue.id].hp === 52)
+      await everyone((a) => a.s.players[red.id].hp === 52 && a.s.players[blue.id].hp === 100)
       assert.doesNotMatch(await blue.page.innerText('#menu-health'), /crow/i)
       await blue.page.keyboard.press('x')
-      t.pose(blue.i, bench.x, bench.z + 8, bench)
+      t.pose(red.i, -26, 0, bench)
+      await everyone((a) => a.s.crows.every((c) => c.mode === 'circle'))
+      t.pose(blue.i, bench.x, bench.z + 13, bench)
+      await everyone((a) => a.s.players[blue.id].hp === 76)
+      t.pose(blue.i, -26, 2, bench)
       await everyone((a) => !a.s.crows.length && a.s.benchRaid === 'spent')
-      assert.equal(blue.p.hp, 52)
+      assert.equal(red.p.hp, 52)
     }
     if (day === 8) {
       t.advance(t.s.deadline - t.s.now - 57_000)
       await see('#order', 'Save wisps for tomorrow')
-      await see('#order', 'Head to Wisp Fen')
+      await see('#order', /(?:Head to|→) Wisp Fen/)
     }
     if (day === 1 || day === 12) {
       t.advance(t.s.deadline - t.s.now - 36_000)

@@ -13,6 +13,7 @@ import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } fro
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { carriedRadio } from './radio.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
+import { benchCrow } from '../game/crow-flight.ts'
 import { squareThreats } from '../game/combat.ts'
 import { recipeFor } from '../game/tuning.ts'
 import { flightTime } from '../game/drops.ts'
@@ -1470,9 +1471,15 @@ export function dayView(
       )
       timer.classList.toggle('urgent', remain < 20000)
     } else if (s.phase === 'clearing') {
-      const left = squareThreats(s).length
+      const threats = squareThreats(s)
+      const left = threats.length
       const count = left === 1 ? '1 enemy left' : left + ' enemies left'
-      const hint = indoors(p) ? 'Return to the yard to help' : 'Deliveries closed'
+      const raid = s.crows.some(benchCrow) && threats.every((t) => t.kind === 'crow')
+      const hint = raid
+        ? 'Shoot the crows or leave the yard together'
+        : indoors(p)
+          ? 'Return to the yard to help'
+          : 'Deliveries closed'
       html(
         boss,
         `<div class="plaque clearing"><header><b>${icon('threat')} Clear the square</b><small>${count}</small></header><p>${hint}</p></div>`,

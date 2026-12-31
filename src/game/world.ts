@@ -24,7 +24,7 @@ import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Tuning } from './tuning.ts'
 import type { Difficulty } from './difficulty.ts'
-import type { Melee, PracticeKit } from './duel.ts'
+import type { Melee, PracticeKit, TrialKind } from './duel.ts'
 
 export type Drop = Vec & {
   item: Item
@@ -262,7 +262,7 @@ export type Flash = Vec & {
 // player commands are not network state.
 export type World = {
   trial?: {
-    kind: EnemyKind | 'crows'
+    kind: TrialKind
     score: number
     divesCleared?: number
     goal: number

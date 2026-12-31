@@ -11,6 +11,7 @@ import {
   melee,
   quickBlade,
   recovery,
+  crowTrial,
   practiceKits,
   trials,
   type PracticeKit,
@@ -21,7 +22,8 @@ import { gearNames } from '../game/items.ts'
 import { trapped, type Elf } from '../game/player.ts'
 import { attackSpec } from '../game/combat.ts'
 import { dist } from '../game/geometry.ts'
-import { timber } from '../game/terrain.ts'
+import { timber, inSquare } from '../game/yard.ts'
+import { underWorkshop } from '../game/crow-flight.ts'
 import type { World } from '../game/world.ts'
 import { el, html, txt } from './signs.ts'
 import { icon } from './icons.ts'
@@ -84,13 +86,21 @@ export class Anticipation {
 function kitName(kit: PracticeKit) {
   return kit === 'mittens' ? 'Mittens' : kit === 'cane' ? 'Candy cane' : gearNames[kit]
 }
-const names = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa', crows: 'Crows' }
+const names = {
+  wolf: 'Wolf',
+  bear: 'Bear',
+  minion: 'Minion',
+  santa: 'Santa',
+  crows: 'Crows',
+  yardCrows: 'Yard raid',
+}
 const titles = {
   wolf: 'One wolf in the yard',
   bear: 'The crowned bear',
   minion: 'The tin guard',
   santa: 'Stand up to Santa',
   crows: 'Crows at Timber Run',
+  yardCrows: 'Crows in the yard',
 }
 const goals = {
   wolf: 'Wolf defeated',
@@ -98,6 +108,7 @@ const goals = {
   minion: 'Guard defeated',
   santa: 'Santa driven back',
   crows: 'Ridge cleared',
+  yardCrows: 'Yard cleared',
 }
 const wolfHints = {
   axe: 'Watch the eyes. Tap right-click just before the bite, then chop.',
@@ -107,6 +118,8 @@ const wolfHints = {
   mittens: 'Land two slaps together with a friend to interrupt a bite.',
 }
 function hint(kind: (typeof trials)[number], kit: PracticeKit) {
+  if (kind === 'yardCrows')
+    return 'Shoot crows or avoid three dives. Take cover under the workshop roof.'
   if (kind === 'crows' && kit === 'bow')
     return 'Hold to draw. Aim near a crow. A green ring leads its flight. Release to shoot, or dodge three dives.'
   if (kind === 'crows' && kit === 'shotgun')
@@ -204,7 +217,7 @@ export function practice(send: (msg: object) => void) {
     const reloading = active && ranged && readyAt(p, kit) > now
     const hp = foe?.hp ?? 0
     txt(el('#practice b'), p.name + '  ·  ' + kitName(kit) + '   ' + Math.ceil(p.hp))
-    const progress = kind === 'santa' || kind === 'crows'
+    const progress = kind === 'santa' || crowTrial(kind)
     txt(el('#practice .foe b'), names[kind] + '   ' + (progress ? score + ' / ' + goal : hp))
     bars[0].value = p.hp
     bars[1].max = goal
@@ -216,18 +229,15 @@ export function practice(send: (msg: object) => void) {
     const winding = active && left > 0
     let state = ''
     if (active) {
-      if (kind === 'crows')
-        state =
-          p.z > timber.z + 9 || dist(p, timber) > 13.7
-            ? 'Return to ridge'
-            : dive
-              ? dive.mark
-                ? dive.targetId === p.id
-                  ? 'Dodge!'
-                  : 'Swoop'
-                : 'Diving'
-              : 'Circling'
-      else if (winding) {
+      if (crowTrial(kind)) {
+        if (kind === 'yardCrows' && !inSquare(p)) state = 'Return to yard'
+        else if (kind === 'yardCrows' && underWorkshop(p)) state = 'Under cover'
+        else if (kind === 'crows' && (p.z > timber.z + 9 || dist(p, timber) > 13.7))
+          state = 'Return to ridge'
+        else if (!dive) state = 'Circling'
+        else if (!dive.mark) state = 'Diving'
+        else state = dive.targetId === p.id ? 'Dodge!' : 'Swoop'
+      } else if (winding) {
         if (foe.attack === 'coal') state = 'Run!'
         else if (foe.attack === 'stomp') state = left <= 465 ? 'Jump!' : 'Stomp'
         else if (foe.attack === 'swing') state = 'Sweep'
@@ -297,7 +307,7 @@ export function practice(send: (msg: object) => void) {
     const cooldown = (at: number, delay: number) =>
       at && at + delay > now ? ' ' + ((at + delay - now) / 1000).toFixed(1) + 's' : ''
     let attack = ''
-    if (kind !== 'crows' || ranged) {
+    if (!crowTrial(kind) || ranged) {
       if (kit === 'mittens')
         attack = `<kbd>${keyName('F')}</kbd> Slap` + cooldown(p.swingAt, mittenDelay)
       else {

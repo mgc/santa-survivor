@@ -2,6 +2,7 @@ import { browserGame } from './browser-game.mjs'
 // The ordinary seeded room rolls a flock on its second dawn. Skip the
 // uneventful shifts and the hike, then run the whole encounter in real time.
 import { execFileSync } from 'node:child_process'
+import { timber } from '../src/game/yard.ts'
 import { frames } from './sampling.mjs'
 import { crowPose, crowRoosts, crowRadius } from '../src/game/crows.ts'
 import {
@@ -82,7 +83,7 @@ async function film(page, seconds) {
   return { file, seconds, frames, bytes: Number(format.size), seat: 'Red' }
 }
 
-const game = await browserGame({ staged: true })
+const game = await browserGame({ staged: true, mapSeed: 0 })
 const d = await driver(game, { audio: true, prepareSeat: watch })
 const crew = d.crew
 const both = (test, why, timeout = 5000) => agree(crew, test, timeout, why)
@@ -128,12 +129,12 @@ try {
   async function frameRoosts() {
     // Look up the arch between the spruces. Blue can see the swoop from
     // safety. Red has a straight path through the clearing and back out.
-    room.pose(0, 10.8, -74.67, red.p.yaw)
-    room.pose(1, 12.44, -69.86, blue.p.yaw)
-    await both((a) => a.p.z < -68, 'at Timber Run')
+    room.pose(0, timber.x, timber.z + 6.3, red.p.yaw)
+    room.pose(1, timber.x + 1.6, timber.z + 10, blue.p.yaw)
+    await both((a) => dist(a.p, timber) < 11, 'at Timber Run')
     await sleep(180)
     await Promise.all(crew.map((a) => key(a, 'j')))
-    await Promise.all([look(red, 0.375, -97), look(blue, -0.045, -91)])
+    await Promise.all([look(red, 0.12, -97), look(blue, -0.045, -91)])
     await Promise.all(crew.map((a) => a.page.waitForSelector('#note', { state: 'hidden' })))
     await red.page.bringToFront()
     await sleep(320)
@@ -178,7 +179,7 @@ try {
   await keys(red, 'w')
   await until(() => first('rise'), 2500, 'lift off')
   const rise = first('rise')
-  await until(() => red.p.z < -76.63, 2100, 'reach the clearing')
+  await until(() => red.p.z < timber.z + 2.37, 2100, 'reach the clearing')
   await keys(red)
   await capture('rise')
   await both((a) => a.s.crows.every((c) => c.mode !== 'perch'), 'all three airborne')
@@ -227,7 +228,7 @@ try {
   const miss = dist(mark, red.p)
   assert(miss > crowRadius)
   await capture('dodge')
-  await go(red, 10.84, -68.67)
+  await go(red, timber.x, timber.z + 10.33)
   await until(() => first('return'), 6500, 'flight home')
   await at(first('return').start + 1010)
   await capture('return')
@@ -262,7 +263,7 @@ try {
 
   const quiet = Date.now()
   const before = await Promise.all(crew.map(calls))
-  await go(red, 10.8, -74.57)
+  await go(red, timber.x, timber.z + 6.3)
   await sleep(750)
   await capture('settled')
   await sleep(900)
@@ -296,7 +297,7 @@ try {
   // the bird's original line of attack should not be enough.
   const count = red.flight.dives.length
   await look(red, 0)
-  await go(red, 10.65, -79.05, 0.26)
+  await go(red, timber.x - 1.35, timber.z - 0.05, 0.26)
   await both((a) => a.flight.dives.length > count, 'next encounter', 5500)
   const incoming = red.flight.dives[count]
   assert(incoming.aim && !incoming.mark)
@@ -330,7 +331,7 @@ try {
 
   // Stand together in the clearing for several complete passes. Measure
   // both clients with the recorder stopped and no screenshots in flight.
-  await go(blue, 12.25, -78.8)
+  await go(blue, timber.x + 0.25, timber.z + 0.2)
   await Promise.all([look(red, -1.26), look(blue, 1.27)])
   await at(incoming.hitAt + 2570)
   await shots(crew, 'sharing')

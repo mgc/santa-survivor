@@ -9,6 +9,8 @@ import {
   crowRoosts,
   ridgeOrbit,
   roostCut,
+  underWorkshop,
+  yardOrbit,
 } from './crow-flight.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
@@ -20,8 +22,8 @@ import { stationAt } from './interaction.ts'
 import { clear, free } from './movement.ts'
 import { hearsRecorder, recorderLure, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { deck, timber } from './terrain.ts'
-import { bench } from './yard.ts'
+import { timber } from './terrain.ts'
+import { bench, inSquare } from './yard.ts'
 import { online, type Crow, type World } from './world.ts'
 
 export { crowDiveMs, crowPose, crowRoosts } from './crow-flight.ts'
@@ -46,6 +48,7 @@ function openFlight(leg: Crow, s: World) {
   // Give birds room to open their wings except at the low part of the pass.
   for (let t = leg.start; t <= leg.end; t += 75 / (leg.speed ?? 1)) {
     const q = crowPosition(leg, t)
+    if (benchCrow(leg) && underWorkshop(q)) return false
     if (leg.orbit && q.y > 2) continue
     if (!free(q, q.y < 2 ? 0.32 : 0.75, s)) return false
     if (crowRoosts.some((r, i) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45 && !roostCut(s, i)))
@@ -62,6 +65,7 @@ function commit(c: Crow, p: Elf, s: World) {
   const leadTime = seconds * (4.75 / Math.max(4.75, Math.hypot(p.vx, p.vz)))
   for (const lead of [leadTime, 0]) {
     const mark = { x: p.x + lead * p.vx, z: p.z + lead * p.vz }
+    if (benchCrow(c) && underWorkshop(mark)) continue
     const leg = { ...c, lockedAt: s.now, mark, targetId: p.id }
     if ((c.orbit || inRange(mark)) && openFlight(leg, s)) return leg
   }
@@ -158,6 +162,22 @@ class Dives {
     this.nextDive = now + 380 / speed
     for (let i = 0; i < nearby.length; i++) {
       const target = nearby[(this.pass + i) % nearby.length]
+      if (benchCrow(birds[0]) && birds[0].orbit) {
+        const orbit = yardOrbit(target)
+        const distance = dist(birds[0].orbit, orbit)
+        if (distance > 7) {
+          // Cross the yard at flight speed before diving at a distant elf.
+          this.pass += i
+          this.nextDive = now + (distance * 95) / speed
+          return birds.map((c) => ({
+            ...c,
+            orbit,
+            start: now,
+            end: this.nextDive,
+            transit: { from: crowPosition(c, now, s), viaDoor: 0 },
+          }))
+        }
+      }
       for (let j = 0; j < birds.length; j++) {
         const index = (this.bird + j) % birds.length
         const c = birds[index]
@@ -184,8 +204,18 @@ class Dives {
   }
 }
 
-export const benchRadius = 6
-const inWorkshop = (p: Elf) => p.hp && !p.on && p.z >= deck.north && dist(p, bench) <= benchRadius
+export function yardFlock(now: number, speed = 1): Crow[] {
+  return benchEntries.map((from, i) => ({
+    id: crowRoosts.length + i,
+    mode: 'circle',
+    speed,
+    start: now,
+    end: now + (1850 + 150 * i) / speed,
+    epoch: now,
+    orbit: yardOrbit(),
+    transit: { from: { ...from }, viaDoor: 0 },
+  }))
+}
 
 export class Flock {
   private ridgeRoll: () => number
@@ -246,20 +276,13 @@ export class Flock {
         return birds
       // Spend the encounter on arrival, not on a morning roll nobody saw.
       s.benchRaid = 'spent'
-      return benchEntries.map((from, i) => ({
-        id: crowRoosts.length + i,
-        mode: 'circle',
-        speed,
-        start: now,
-        end: now + (1850 + 150 * i) / speed,
-        epoch: now,
-        orbit: { ...bench },
-        transit: { from: { ...from }, viaDoor: 0 },
-      }))
+      return yardFlock(now, speed)
     }
     if (birds[0].mode === 'return') return now >= birds[0].end ? [] : birds
-    const nearby = crew.filter(inWorkshop)
-    if (!nearby.length)
+    // An elf under the roof keeps the raid alive but cannot be targeted
+    // or hit. Practice keeps the birds available if everyone steps out.
+    const yard = crew.filter((p) => p.hp > 0 && inSquare(p))
+    if (!yard.length && !s.drill)
       return birds.map((c) => ({
         id: c.id,
         mode: 'return',
@@ -267,14 +290,15 @@ export class Flock {
         speed,
         start: now,
         end: now + 2150 / speed,
-        orbit: { ...bench },
+        orbit: c.orbit,
         transit: { from: crowPosition(c, now, s), viaDoor: 0 },
       }))
     if (birds[0].transit) {
       if (birds.some((c) => c.end > now)) return birds
       birds = birds.map(({ transit, ...c }) => c)
     }
-    return this.workshop.update(s, birds, nearby, speed)
+    const exposed = yard.filter((p) => !p.on && !underWorkshop(p))
+    return this.workshop.update(s, birds, exposed, speed)
   }
 
   private timberRun(s: World, birds: Crow[], crew: Elf[], speed: number) {

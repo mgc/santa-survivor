@@ -254,7 +254,7 @@ Follow the **Outpost** signs home. Dusk begins with **1:00** left in Quick Game 
 
 On days 2–4 in Quick Game or days 2–11 in 12 Days, each morning has an **80% chance** of three crows roosting in the spruces above Timber Run. One arrow or shotgun hit kills a perched or flying crow for the rest of the day. With the bow, draw and aim near a bird. A green ring shows where the arrow should meet it. Release while the ring is green. The shotgun adjusts for height automatically. Listen for a caw and watch the wings fold. You can dodge, jump, turn sharply or guard. Each swoop can take **15 health** on Easy. There’s no mark on the snow. Head back down the trail to shake them off.
 
-A separate flock can attack the **Workbench once per game**. Each dawn from day four in Quick Game or day nine in 12 Days has a **25% chance** until the attack starts. Approaching the bench brings in three crows. Shoot them down or get everyone more than six metres from the bench. The birds also leave if every nearby elf goes down, so a teammate can come back to help.
+A separate flock can attack the **Workbench once per game**. Each dawn from day four in Quick Game or day nine in 12 Days has a **25% chance** until the attack starts. Approaching the bench brings in three crows. The flock hunts throughout the yard. Step under the workshop roof for cover. The birds circle until someone comes back out. Shoot them down or get every standing elf outside the yard to end the raid.
 
 Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
@@ -308,6 +308,7 @@ Open [combat practice on santa.horse](https://santa.horse/?practice). Play solo 
 | Bear | Watch both front paws. Two bites can down you. Mittens deal just 2 damage per slap. The next wind-up gets shorter at half health. |
 | Minion | Watch the raised arm. The swing lands in 480 ms. Turn it aside, or land two slaps together to interrupt it. |
 | Crows | Score three points at Timber Run. Shoot a crow with a bow or shotgun, or avoid a dive by dodging, jumping, turning or guarding. |
+| Yard raid | Score three points against the Workbench flock. Duck under the workshop roof to take cover, then step outside to draw the next dive. |
 | Santa | Deal 1,080 damage with 20 shotgun hits, 20 fully drawn arrows or a mix of attacks. Evade or parry his sweep, jump the stomp and run out of the coal mark. Practice isolates the boss. The campaign keeps the full siege and reinforcements. |
 
 Move with **WASD** and aim with the mouse. **Click** or press **C** to attack. Tap **F** to slap. A slightly early tap queues one follow-up against the same enemy. Mittens repeat every 540 ms. The candy cane and bone knife repeat every 420 ms. Damage sticks when you retreat. Slaps from two different players less than 520 ms apart interrupt wolves and tin guards. Spread out so you don't hit a friend. Hold **E** for 0.7 seconds beside a fallen teammate to revive them.

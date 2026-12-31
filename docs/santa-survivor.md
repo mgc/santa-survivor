@@ -396,7 +396,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 | Threat | When and where | Easy behavior |
 |---|---|---|
 | Three crows | 80% chance at Timber Run on days 2–4 in Quick Game or 2–11 in 12 Days | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Take a fallen crow to the Workbench to craft a hat with Millinery. |
-| Workbench crows | 25% chance each morning from day 4 in Quick Game or day 9 in 12 Days, until the first attack | Three crows take turns diving at elves within six metres of the Workbench. They leave when everyone nearby is down or has fled. Killing the flock also ends the encounter for the rest of the game. |
+| Workbench crows | 25% chance each morning from day 4 in Quick Game or day 9 in 12 Days, until the first attack | Approaching the Workbench brings three crows into the yard. The workshop roof shelters elves from dives. The flock stays until every standing elf has left the yard. Killing the flock also ends the encounter for the rest of the game. |
 | Wolf | Dusk every day, with more hunters for larger crews and two extra from day three, sometimes paired | 92 health. A 36-damage bite can down an elf in three hits. A wounded wolf can follow a miss with a faster bite. |
 | Bear | The ridge encounter has a 40% bear chance, rising to 80% from day four onward. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
 | Tin guard | Siege, including reinforcements | 48 health. A raised arm gives 0.48 seconds’ warning before a 24-damage swing. |

@@ -3,7 +3,8 @@ import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
-import { benchCrow } from '../game/crow-flight.ts'
+import { benchCrow, underWorkshop } from '../game/crow-flight.ts'
+import { inSquare } from '../game/yard.ts'
 import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { timber } from '../game/terrain.ts'
@@ -128,8 +129,12 @@ export function threat(s: World, p: Elf) {
   // location and exact timing of the next pass to the birds' movement.
   if (
     !text &&
-    s.crows.some((c) => !benchCrow(c) && c.mode !== 'perch' && c.mode !== 'return') &&
-    dist(p, timber) < 15
+    s.crows.some(
+      (c) =>
+        c.mode !== 'perch' &&
+        c.mode !== 'return' &&
+        (benchCrow(c) ? inSquare(p) && !underWorkshop(p) : dist(p, timber) < 15),
+    )
   )
     return 'Angry crows'
   return text

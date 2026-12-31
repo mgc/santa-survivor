@@ -246,6 +246,22 @@ try {
   }
   console.log('✓ Both peers saw the bow and shotgun clear a crow and the next round restore it')
 
+  await page.click('[data-foe=yardCrows]')
+  await agree(d.crew, (a) => a.s.trial.kind === 'yardCrows' && geared(a))
+  await start()
+  await keys(red, 'w')
+  await until(() => red.p.z < -4)
+  await keys(red)
+  await page.locator('.foe small').filter({ hasText: 'Under cover' }).waitFor()
+  await agree(d.crew, (a) => a.s.players[blue.id].hp < 100 && a.s.players[red.id].hp === 100)
+  await keys(red, 's')
+  await until(() => red.p.z > 4)
+  await keys(red)
+  await agree(d.crew, (a) => a.s.players[red.id].hp < 100, 8000, 'raid resumes after cover')
+  await reset()
+  await agree(d.crew, (a) => a.s.crows.length === 3 && a.s.trial.score === 0 && geared(a))
+  console.log('✓ Yard crows attacked only exposed elves, resumed and reset for both peers')
+
   await selected('bow')
   for (const [width, height] of [
     [1280, 720],

@@ -3,8 +3,8 @@ import { clear } from './movement.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
 import { elfSupport, snowCover, snowDepth } from './snowpack.ts'
-import { elevation, timber } from './terrain.ts'
-import { bench, onYard, forest, worktop } from './yard.ts'
+import { deck, elevation, timber } from './terrain.ts'
+import { bench, onYard, forest } from './yard.ts'
 import { cutHeight } from './timber.ts'
 import type { Crow, FallenCrow, World } from './world.ts'
 
@@ -63,21 +63,21 @@ function smooth(t: number) {
 }
 const turn = (c: Crow, at: number) => ((at - c.epoch) * (c.speed ?? 1)) / turnMs + 7 / 12 - c.id / 3
 
-// Enter below the eaves between the porch posts. A retreat starts at
-// the current position even if the last elf left during a dive.
-function porchFlight(c: Crow, at: number, orbit: Vec & { y: number }) {
-  const leaving = c.mode === 'return'
-  const near = leaving ? c.transit!.from : orbit
-  const far = crowHome(c)
-  const t = clamp((at - c.start) / (c.end - c.start), 0, 1)
-  const out = leaving ? t : 1 - t
-  const gate = bench.x - 1.65 + (c.id - crowRoosts.length - 1) * 0.95
-  const lane = near.z < -3.72 ? smooth(out / 0.12) : 0
-  return {
-    x: mix(mix(near.x, gate, lane), far.x, smooth(out)),
-    z: mix(near.z, far.z, out * smooth(out / 0.14)),
-    y: mix(mix(near.y, 3.1, lane), far.y, smooth((out - 0.2) / 0.8)),
-  }
+// The snow-covered eaves extend beyond the deck. A bird must clear
+// them along the whole pass, including a late correction towards an elf.
+export function underWorkshop(p: Vec) {
+  return (
+    p.x > deck.left - 0.65 &&
+    p.x < deck.right + 0.65 &&
+    p.z > deck.north - 0.65 &&
+    p.z < deck.south + 0.9
+  )
+}
+
+// Keep the holding pattern above open snow, inside the fence and away
+// from the roof. The flock can move between passes to reach the far gate.
+export function yardOrbit(p: Vec = bench) {
+  return { x: clamp(p.x, -16, 16), z: clamp(p.z, 2.5, 22) }
 }
 
 export function crowPosition(c: Crow, at: number, s?: World) {
@@ -86,11 +86,16 @@ export function crowPosition(c: Crow, at: number, s?: World) {
   const angle = turn(c, at) * 2 * Math.PI
   const center = c.orbit ?? ridgeOrbit
   const inside = indoors(center)
-  const workshop = benchCrow(c)
-  const x = center.x + (workshop ? 2.35 : inside ? 1.95 : 5.35) * Math.cos(angle)
-  const z = center.z + (workshop ? 1.55 : inside ? 0.92 : 2.2) * Math.sin(angle)
-  const y = (inside || workshop ? 3.12 : 5.45) + (workshop ? 0.22 : 0.46) * Math.sin(2 * angle + c.id)
-  if (workshop && c.transit) return porchFlight(c, at, { x, y, z })
+  const yard = benchCrow(c)
+  const x = center.x + (yard ? 4.25 : inside ? 1.95 : 5.35) * Math.cos(angle)
+  const z = center.z + (yard ? 3.15 : inside ? 0.92 : 2.2) * Math.sin(angle)
+  const y = (inside ? 3.12 : yard ? 4.45 : 5.45) + 0.46 * Math.sin(2 * angle + c.id)
+  if (yard && c.transit) {
+    const from = c.transit.from
+    const to = c.mode === 'return' ? home : { x, y, z }
+    const t = smooth((at - c.start) / (c.end - c.start))
+    return { x: mix(from.x, to.x, t), z: mix(from.z, to.z, t), y: mix(from.y, to.y, t) }
+  }
   if (c.transit && at < c.end) {
     const { from, viaDoor } = c.transit
     if (viaDoor && at < viaDoor) {
@@ -108,19 +113,13 @@ export function crowPosition(c: Crow, at: number, s?: World) {
     // the mark horizontally at the very bottom, without a midair stop.
     const dt = (at - c.hitAt) * (c.speed ?? 1)
     const t = clamp(dt / (dt < 0 ? crowDiveMs : climbMs), -1, 1)
-    // Stay above the counter until the last moment, then skim along
-    // its nearest edge. Elves can craft on all four sides.
-    const w = smooth((1 - Math.abs(t)) / (workshop ? 0.78 : 1))
+    const w = smooth(1 - Math.abs(t))
     let yaw = turn(c, c.hitAt) * 2 * Math.PI + Math.PI
-    const lead = Math.sin(Math.PI * t) * w * (workshop ? 0.72 : 1.35)
+    const lead = Math.sin(Math.PI * t) * w * 1.35
     const lock = c.lockedAt === undefined ? 0 : smooth((at - c.lockedAt) / (c.hitAt - c.lockedAt))
     // Carry the low pass through the runner's path. Keeping the orbital
     // tangent here could turn a chasing bird away just before the hit.
-    if (workshop) {
-      const dx = c.aim.x - bench.x
-      const dz = c.aim.z - bench.z
-      yaw = Math.atan2(dz - clamp(dz, -worktop.d, worktop.d), dx - clamp(dx, -worktop.w, worktop.w))
-    } else if (c.mark && lock) {
+    if (c.mark && lock) {
       const chase = smooth((dist(c.aim, c.mark) - 0.4) / 1.6)
       yaw += diff(bearing(c.aim, c.mark), yaw) * lock * chase
     }
@@ -133,7 +132,7 @@ export function crowPosition(c: Crow, at: number, s?: World) {
     const cover = s && !inside ? snowCover(s, c.hitAt) : 0
     const id = c.targetId ?? c.orbit?.player
     const rise = cover ? snowDepth(tx, tz, cover * elfSupport(!!(id && s?.players[id]?.footwear))) : 0
-    const low = mix(y, 1.18 + rise, workshop ? smooth(1 - Math.abs(t) / 0.32) : w)
+    const low = mix(y, 1.18 + rise, w)
     return { x: px, z: pz, y: Math.max(low, snowDepth(px, pz, cover) + 0.34) }
   }
   // Launch south through the gap between the logging trees. Only bank
