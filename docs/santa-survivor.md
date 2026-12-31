@@ -118,7 +118,7 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 
 The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
-Pick up the **recorder** beside the blue bed with **E**. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
+Learn **Recorder** after Barricade under **Defenses**. Craft it at the Workbench with **4 sticks**. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
 
 ### Three-station workshop
 

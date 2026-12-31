@@ -47,7 +47,7 @@ test('A hidden box is optional, unmarked and can be emptied by one elf without l
   assert(box.toys.every((toy) => !toy.wrap && !toy.bow))
   assert.deepEqual(new Set(box.toys.map((toy) => toy.kind)), new Set(['car', 'train']))
   const ids = box.toys.map((toy) => toy.id)
-  const serials = [...ids, box.id, s.bedsideRecorder, ...s.barrels.map((b) => b.id)]
+  const serials = [...ids, box.id, ...s.barrels.map((b) => b.id)]
   assert.equal(new Set(serials).size, serials.length)
   assert.equal(s.made, 0)
   assert.equal(s.delivered, 0)

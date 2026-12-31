@@ -60,6 +60,7 @@ export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
   shoes: { stick: 3 },
   skis: { wood: 2, stick: 2 },
   barricade: { wood: 1, stick: 1 },
+  recorder: { stick: 4 },
   trap: { stick: 2, stone: 1 },
   turret: { wood: 2, ore: 2 },
   fountain: { stick: 8, cone: 4, ice: 4 },

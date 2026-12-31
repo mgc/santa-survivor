@@ -47,7 +47,7 @@ export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'screwdriver', 'iron'
 export const craftedWeapons = ['cane', 'boneKnife', 'sword', 'bow', 'shotgun', 'grenade'] as const
 export const weapons = [...craftedWeapons, 'snowball'] as const
 export const defenses = ['barricade', 'trap', 'turret', 'fountain'] as const
-export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'sled'] as const
+export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'recorder', 'sled'] as const
 export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
@@ -106,11 +106,7 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
   )
 }
 
-// The cabin recorder is stowable gear with no workbench recipe.
-export const gearNames: Record<
-  Gear | KitchenSupply | Food | 'recorder' | BenchMaterial | Hat | Footwear,
-  string
-> = {
+export const gearNames: Record<Gear | KitchenSupply | Food | BenchMaterial | Hat | Footwear, string> = {
   recorder: 'Recorder',
   axe: 'Axe',
   pickaxe: 'Pickaxe',

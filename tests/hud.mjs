@@ -553,6 +553,10 @@ try {
   for (const d of designIds) {
     await click(button('data-node', d))
     await text('#plan h2', designs[d].name)
+    if (d === 'recorder') {
+      await text('#plan', '4 sticks per unit')
+      assert.doesNotMatch(await page.innerText('#plan'), /to place/)
+    }
     if (d === 'sled')
       assert.doesNotMatch(await page.innerText('#plan'), /barrel|explosive|ramming|instant blast/i)
     await fit('#plan,#branches,#night-go')

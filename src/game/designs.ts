@@ -156,6 +156,13 @@ export const designs: Record<Design, Plan> = {
     'pickaxe',
   ),
   barricade: bench('Defenses', 'barricade', 1, 'Block a lane until attackers break through.'),
+  recorder: bench(
+    'Defenses',
+    'recorder',
+    2,
+    'Hold left mouse or C to lure nearby enemies, even into the cabin.',
+    'barricade',
+  ),
   trap: bench(
     'Defenses',
     'trap',

@@ -142,8 +142,8 @@ export const beltNumber = (slot: number) =>
 export function keyHint(text: string) {
   if (layout === 'Controller')
     return text.replace(
-      /\b(Click or press C|Click|a click|WASD|A\/D|Shift|Space|Tab|RMB|[CEXFQRGVJMI])\b/g,
-      (name) => (name.includes('click') || name.startsWith('Click') ? keyName('C') : keyName(name)),
+      /\b(left mouse or C|Click or press C|Click|a click|WASD|A\/D|Shift|Space|Tab|RMB|[CEXFQRGVJMI])\b/g,
+      (name) => (/click|mouse/i.test(name) ? keyName('C') : keyName(name)),
     )
   return layout === 'Numpad'
     ? text.replace(/\b(WASD|A\/D|Shift|Space|Tab|[CEXFQRGVJM])\b/g, keyName)

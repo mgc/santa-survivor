@@ -4,7 +4,7 @@ import { carols } from '../src/game/carols.ts'
 import { outsideGate } from '../src/game/terrain.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { bedside, indoors } from '../src/game/interior.ts'
-import { east, spawn } from '../src/game/yard.ts'
+import { bench, east, spawn } from '../src/game/yard.ts'
 
 // Let the guest play so the lure has to reach the coordinator. Listen to
 // the decoded source on both peers, including the first unlocked press.
@@ -15,12 +15,24 @@ try {
   await ready(d.crew)
   const page = guest.page
   await page.bringToFront()
+  game.room.pose(1, bench.x, bench.z + 1.8)
+  game.room.change((s) => {
+    s.owned.push('barricade', 'recorder')
+    s.stock.stick = 4
+  })
+  await until(() => guest.s.owned.includes('recorder') && Math.abs(guest.p.x - bench.x) < 0.1)
+  await page.keyboard.press('Tab')
+  const entry = page.locator('.entry:has([data-craft=recorder])')
+  await entry.filter({ hasText: '4 sticks' }).waitFor()
+  await shot(guest, 'workbench')
+  await page.click('[data-craft=recorder]')
+  await until(() => guest.p.hand?.kind === 'recorder' && guest.s.stock.stick === 0)
+  const id = guest.p.hand.id
   game.room.pose(0, bedside.x + 4, bedside.z + 2)
   game.room.pose(1, bedside.x + 1.48, bedside.z + 1.25)
-  await page.locator('#prompt').filter({ hasText: 'Pick up Recorder' }).waitFor()
-  await sleep(1600)
+  await agree(d.crew, (a) => indoors(a.p))
+  await sleep(tune.bedtimeMs + 300)
   await shot(guest, 'bedside')
-  const id = guest.s.bedsideRecorder
   const both = (fn) => agree(d.crew, (a) => fn(a.s.players[guest.id]), 3500, 'recorder pose')
   const audio = (active, song) =>
     Promise.all(
@@ -37,7 +49,6 @@ try {
         ),
       ),
     )
-  await page.keyboard.press('e')
   await both((p) => p.hand?.id === id)
   await page.keyboard.press('2')
   await both((p) => p.pack[1]?.id === id)

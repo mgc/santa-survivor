@@ -11,6 +11,7 @@ import {
   type Design,
   type Family,
 } from '../game/designs.ts'
+import { defenses } from '../game/items.ts'
 import type { Elf } from '../game/player.ts'
 import { rulesFor } from '../game/tuning.ts'
 import { orderGoal } from '../game/planner.ts'
@@ -47,7 +48,8 @@ const positions: Record<Design, [number, number]> = {
   barricade: [0, 104],
   trap: [-54, 179],
   barrel: [-103, 263],
-  turret: [62, 210],
+  turret: [54, 179],
+  recorder: [103, 263],
   fountain: [0, 263],
   walk: [0, 104],
   sled: [-74, 229],
@@ -101,9 +103,9 @@ function filigree() {
       const parent = requires.find((id) => designs[id].family === family)
       const [px, py] = parent ? positions[parent] : [0, 0]
       const [x, y] = positions[k]
-      // Both outer Wrapping upgrades follow the inner rib from Basic paper.
-      const wrappingTip = k === 'bag' || k === 'bigPresent'
-      const bend = wrappingTip
+      // Route outer nodes with a direct link to the root along the inner rib.
+      const outerTip = Math.abs(x) === 103 && py === 104
+      const bend = outerTip
         ? 'V-155' + innerRib(Math.sign(x))
         : y === 229
           ? `V-155L${Math.sign(x) * 62} -210`
@@ -444,7 +446,7 @@ function preview(s: World, k: Design) {
     (k === 'electronic' ? icon('wisp') + ' ' : '') +
     keyHint(effect) +
     '</p>' +
-    (d.family === 'Defenses'
+    (k === 'barrel' || defenses.some((kind) => kind === k)
       ? '<p>' + keyHint('Carry the kit outside. Press E to place.') + '</p>'
       : '') +
     station +

@@ -331,9 +331,9 @@ test('Snowflake scales each paid price and preserves the original refund through
   t.reveal()
   const s = t.s
   assert.equal(s.phase, 'snowflake')
-  assert.equal(treeCost(), 211)
-  assert.equal(treeCost(140), 297)
-  assert.equal(treeCost(150), 320)
+  assert.equal(treeCost(), 213)
+  assert.equal(treeCost(140), 300)
+  assert.equal(treeCost(150), 323)
   assert.equal(upgradePrice('axe', 300), 0)
   assert.equal(upgradePrice('cane', 10), 1)
   const saved = createDoc(t.game, 'a')

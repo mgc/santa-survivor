@@ -4,7 +4,8 @@ import { openPeer as connect, type Join } from '../src/coop/peer.ts'
 import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { bedside } from '../src/game/interior.ts'
 import { Shift } from '../src/game/shift.ts'
-import { split } from '../src/game/yard.ts'
+import { outsideGate } from '../src/game/terrain.ts'
+import { bench, split } from '../src/game/yard.ts'
 
 class RecorderPreview extends Shift {
   mode = 'music'
@@ -16,9 +17,14 @@ class RecorderPreview extends Shift {
     const { s } = this
     s.started -= 24_000
     const host = s.players[id]
+    s.owned.push('barricade', 'recorder')
+    if (this.mode === 'music') {
+      s.stock.stick = 4
+      Object.assign(host, { x: bench.x, z: bench.z + 1.8, yaw: 0, face: 0 })
+      return host
+    }
+    host.hand = { kind: 'recorder', id: ++s.serial }
     if (this.mode === 'fen' || this.mode === 'hunt') {
-      host.hand = { kind: 'recorder', id: s.bedsideRecorder }
-      s.bedsideRecorder = 0
       if (this.mode === 'fen') {
         spawnEnemy(s, 'wolf', fenWolves[1])
         spawnEnemy(s, 'bear', split)
@@ -31,7 +37,7 @@ class RecorderPreview extends Shift {
         face: -1.9,
       })
       if (this.mode === 'recorder') {
-        spawnEnemy(s, 'wolf', { x: -46, z: -16 })
+        spawnEnemy(s, 'wolf', outsideGate('west', 15))
         spawnEnemy(s, 'bear', { x: 51, z: -73 })
       }
     }

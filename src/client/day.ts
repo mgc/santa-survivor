@@ -671,8 +671,6 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     const detail = q.blocked || `Heal to full · One drink every ${tune.fountainReset / 1000}s`
     return key + '<span>' + title + '<small>' + detail + '</small></span>'
   }
-  if (q.kind === 'recorder' && !t)
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Play to lure nearby enemies</small></span>`
   if (q.kind === 'heal' && q.elf) {
     const gain = Math.ceil(Math.min(tune.maxHealth - q.elf.hp, tune.maxHealth * tune.handJamHeal))
     return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>Hand Jam · +${gain} HP</small></span>`
@@ -824,7 +822,6 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     !q.menu &&
     canStow(t) &&
     (q.kind === 'gather' ||
-      q.kind === 'recorder' ||
       q.kind === 'crow' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||

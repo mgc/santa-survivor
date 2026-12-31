@@ -452,8 +452,7 @@ test('a guest can dismount immediately after spurring, before the coordinator re
 
 test('a crash interrupts a passenger using the recorder and drops that same instrument once', () => {
   const { t, h } = pair()
-  const item = { kind: 'recorder', id: t.s.bedsideRecorder } as const
-  t.s.bedsideRecorder = 0
+  const item = { kind: 'recorder', id: ++t.s.serial } as const
   t.b.hand = item
   for (let i = 0; i < 130 && h.riders.length; i++) {
     t.game.input(

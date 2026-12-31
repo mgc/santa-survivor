@@ -1,5 +1,5 @@
 import { carriedWisp } from './marshfire.ts'
-import { bedside, cabinElfScale, indoors } from './game/interior.ts'
+import { cabinElfScale, indoors } from './game/interior.ts'
 import { presentView } from './present-view.ts'
 import { recorderGeometry } from './recorder.ts'
 import { trophy } from './trophy-art.ts'
@@ -60,7 +60,7 @@ const dropHeight: Partial<Record<Item['kind'], number>> = {
   iceCream: 0.178,
   hotdog: 0.178,
 }
-const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife'>, string> = {
+const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife' | 'recorder'>, string> = {
   axe: 'KitAxe',
   pickaxe: 'KitPick',
   saw: 'KitSaw',
@@ -371,16 +371,6 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   }
   function snow(s: World, now: number, me: Elf, parent: T.Object3D = scene) {
     wisps.time.value = (now - s.started) / 1000
-    if (s.bedsideRecorder && indoors(me)) {
-      const id = s.bedsideRecorder
-      const { x, z } = bedside
-      const instrument = show({ kind: 'recorder', id }, parent, x, 0.74, z, cabinElfScale)
-      instrument.rotation.set(-0.32, 0, 0.26)
-      if (!shadows.has(id)) shadows.set(id, contact(parent, 0.9, 0.55, 0.76))
-      const shade = shadows.get(id)!
-      shade.visible = true
-      shade.position.set(x + 0.19, 0.036, z + 0.21)
-    }
     const ore: { pos: Vec; y: number }[] = []
     for (const drop of s.dropped) {
       if (dist(drop, me) > 52) continue

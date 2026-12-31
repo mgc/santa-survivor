@@ -315,7 +315,6 @@ export type World = {
   made: number
   parked: Delivery[]
   dropped: Drop[]
-  bedsideRecorder: number
   recorderHunt: { player: string; wolf: number } | null
   delivered: number
   score: number
@@ -390,7 +389,6 @@ export function newWorld(
     made: 0,
     parked: [],
     dropped: [],
-    bedsideRecorder: 0,
     recorderHunt: null,
     delivered: 0,
     score: 0,

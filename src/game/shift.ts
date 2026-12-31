@@ -369,7 +369,6 @@ export class Shift {
       s.weather = weatherAtDawn(s.day, this.random())
     } else {
       s.cannon = newCannon()
-      s.bedsideRecorder = ++s.serial
       for (const pos of [{ x: -19, z: 4 }, { x: 20, z: 7.5 }, ...quarryBarrels]) spawnBarrel(s, pos)
     }
     s.dusk = false

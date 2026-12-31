@@ -276,9 +276,6 @@ const designs: Record<Design, string> = {
     path('M7 9L27 5L28 15L5 20Z', wood) +
     ink('M9 20V27M24 17V24M3 14L2 20Q2 31 10 28L30 23', gold, 2.4) +
     ink('M7 15L28 10', gold, 1.4),
-}
-const images = {
-  ...designs,
   recorder:
     '<g transform="rotate(40 16 16)">' +
     path('M14 -1H18L20 5V9L18.7 11V26L20.5 30Q16 33 11.5 30L13.3 26V11L12 9V5Z', ivory) +
@@ -286,7 +283,9 @@ const images = {
     ink('M14.5 4H17.5', dark, 2) +
     [13, 16, 19, 22].map((y) => disc(16, y, 1.1, dark, dark, 0)).join('') +
     '</g>',
-
+}
+const images = {
+  ...designs,
   iceCream:
     path('M8 15H24L17 31H15Z', gold) +
     ink('M11 19L18 24M15 26L22 19M14 18L20 22', '#995229', 1.25) +

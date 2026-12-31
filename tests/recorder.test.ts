@@ -7,6 +7,7 @@ import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
 import { hurt, strike } from '../src/game/damage.ts'
+import { designs } from '../src/game/designs.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
 import { bed, bedside, doorstep, entry, exitMat, indoors } from '../src/game/interior.ts'
@@ -47,13 +48,14 @@ test('the first input selects the tune and a held control preserves both tune an
   assert.equal(p.playingRecorder?.carol, carols[0])
 })
 
-function pickup(t: Trial) {
+function makeRecorder(t: Trial) {
+  t.s.owned.push('barricade', 'recorder')
+  t.s.stock.stick = 4
+  t.settings('a', 'bench')
+  t.ok('a', 'craft', { choice: 'recorder' })
   t.by('a', bedside, 1.48, 1.25)
-  assert.equal(target(t.a, t.s)?.kind, 'recorder')
-  const id = t.s.bedsideRecorder
-  t.ok('a', 'e')
-  assert.deepEqual(t.a.hand, { kind: 'recorder', id })
-  return id
+  assert.equal(t.a.hand?.kind, 'recorder')
+  return t.a.hand!.id
 }
 
 function input(t: Trial, recorder?: number, x = 0) {
@@ -83,7 +85,7 @@ function play(t: Trial, id: number, ticks = tune.hz + 1) {
 test('a real hit squeaks once per blow, including a knockout that drops the recorder', () => {
   const t = new Trial()
   const { a, s } = t
-  const id = pickup(t)
+  const id = makeRecorder(t)
   const sounds = () => s.flashes.filter((f) => f.kind === 'recorderSqueak')
   hurt(s, a, 1)
   assert.equal(sounds().length, 0)
@@ -106,7 +108,7 @@ test('a real hit squeaks once per blow, including a knockout that drops the reco
 
 test('a mitten slap squeaks before the instrument drops', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   t.by('a', spawn[0], 0, 0)
   t.by('b', t.a, 0, 1.3)
   hold(t, id)
@@ -117,16 +119,37 @@ test('a mitten slap squeaks before the instrument drops', () => {
   assert.equal(t.a.hp, 100)
 })
 
-test('one bedside recorder shares ordinary belt slots, drops and ownership without masking sleep', () => {
+test('a recorder is learned under Defenses and costs exactly four sticks at the workbench', () => {
+  const t = new Trial()
+  const order = { choice: 'recorder' }
+  assert.equal(designs.recorder.family, 'Defenses')
+  t.settings('a', 'bench')
+  assert.equal(t.send('a', 'craft', order), 'Design not learned')
+  t.s.made = 4
+  t.next('barricade', 'recorder')
+  t.settings('b', 'bench')
+  t.s.stock.stick = 3
+  assert.equal(t.send('b', 'craft', order), 'Need 1 stick')
+  assert.equal(t.s.stock.stick, 3)
+  t.s.stock.stick++
+  t.ok('b', 'craft', order)
+  assert.equal(t.s.stock.stick, 0)
+  assert.equal(t.b.hand?.kind, 'recorder')
+})
+
+test('no free cabin recorder, crafted instruments share belt slots, drops and ownership', () => {
   const t = new Trial()
   const view = replica(t.game)
   t.by('a', bed, 0, 0.66)
   assert.equal(target(t.a, t.s)?.kind, 'bed')
-  const id = pickup(t)
-  assert.equal(view.sync().bedsideRecorder, 0)
+  t.by('a', bedside, 1.48, 1.25)
+  assert(!('bedsideRecorder' in t.s))
+  assert.notEqual(target(t.a, t.s)?.label, 'Pick up Recorder')
+  const id = makeRecorder(t)
+  view.sync()
   assert.equal(view.join().players.a.hand?.id, id)
   t.by('b', bedside, 0, 0.8)
-  assert.notEqual(target(t.b, t.s)?.kind, 'recorder')
+  assert.notEqual(target(t.b, t.s)?.label, 'Pick up Recorder')
   hold(t, id)
   assert(t.a.playingRecorder)
   t.ok('a', 'equip', { qty: 2 })
@@ -146,7 +169,7 @@ test('one bedside recorder shares ordinary belt slots, drops and ownership witho
 
 test('playing indoors only sends the held pose and never leaves a stale input', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   const listener = new Trial()
   listener.a.hand = t.a.hand
   const incoming = new MotionStream(),
@@ -176,7 +199,7 @@ test('playing indoors only sends the held pose and never leaves a stale input', 
 
 test('one quick outdoor tap brings a single trail wolf after the musician past a closer teammate', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   play(t, id)
   hold(t)
   assert.equal(t.s.recorderHunt, null)
@@ -221,7 +244,7 @@ test('one quick outdoor tap brings a single trail wolf after the musician past a
 test('crossing the threshold while playing starts the hunt and retreating indoors cannot end it', () => {
   const t = new Trial(1)
   t.ok('a', 'solo')
-  const id = pickup(t)
+  const id = makeRecorder(t)
   play(t, id)
   t.by('a', exitMat, 0, 0)
   t.ok('a', 'e')
@@ -236,7 +259,7 @@ test('crossing the threshold while playing starts the hunt and retreating indoor
 
 test('playing immediately reduces walking speed by 40% and preserves upgrades on release', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   t.by('a', spawn[0], 0, 0)
   for (const upgraded of [false, true]) {
     if (upgraded) t.s.owned.push('walk')
@@ -251,7 +274,7 @@ test('playing immediately reduces walking speed by 40% and preserves upgrades on
 test('both Wisp Fen wolves hear a sustained tune from every yard spawn, but Split Crown stays quiet', () => {
   for (const start of spawn) {
     const t = new Trial()
-    const id = pickup(t)
+    const id = makeRecorder(t)
     t.by('a', start, 0, 0)
     const wolves = fenWolves.map((pos) => spawnEnemy(t.s, 'wolf', pos, 0))
     const bear = spawnEnemy(t.s, 'bear', split, 0)
@@ -271,7 +294,7 @@ test('both Wisp Fen wolves hear a sustained tune from every yard spawn, but Spli
 
 test('only attacks within earshot switch to the musician and revert on release', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   t.by('a', { x: 2, z: 16 }, 0, 0)
   t.by('b', { x: 0, z: 5 }, 0, 0)
   play(t, id, tune.hz - 3)
@@ -290,7 +313,7 @@ test('only attacks within earshot switch to the musician and revert on release',
 
 test('a moving musician cannot interrupt a distant attack until entering range', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   t.by('a', spawn[0], 0, 0)
   t.by('b', split, 0, 1.7)
   play(t, id, tune.hz - 4)
@@ -314,7 +337,7 @@ test('a moving musician cannot interrupt a distant attack until entering range',
 
 test('even a newly spawned minion and Santa ignore nearer players and turrets while lured', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   play(t, id)
   t.s.phase = 'siege'
   t.s.started -= 30_000
@@ -345,7 +368,7 @@ test('even a newly spawned minion and Santa ignore nearer players and turrets wh
 
 test('a lured wolf passes a nearby barricade but breaks through one blocking the route', () => {
   const t = new Trial()
-  const id = pickup(t)
+  const id = makeRecorder(t)
   play(t, id)
   t.by('a', { x: 0, z: 16 }, 0, 0)
   const wolf = spawnEnemy(t.s, 'wolf', { x: 0, z: 6 }, 0)
@@ -375,7 +398,7 @@ test('a lured wolf passes a nearby barricade but breaks through one blocking the
 test('a wolf can enter the cabin, bite the musician and return through the door on release', () => {
   const t = new Trial(1)
   t.ok('a', 'solo')
-  const id = pickup(t)
+  const id = makeRecorder(t)
   const wolf = spawnEnemy(t.s, 'wolf', doorstep, 0)
   for (let i = 0; i < 3 * tune.hz && t.a.hp === 100; i++) hold(t, id)
   assert(indoors(wolf))
@@ -395,7 +418,7 @@ for (const inside of [true, false])
       ' and return on release',
     () => {
       const t = new Trial()
-      const id = pickup(t)
+      const id = makeRecorder(t)
       t.by('a', spawn[0], 0, 0)
       t.s.crows = [0, 1, 2].map(perched)
       play(t, id)
