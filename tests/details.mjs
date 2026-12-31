@@ -18,7 +18,9 @@ const {
   until,
   revive,
 } = await import('./driver.mjs')
-const game = await browserGame({ staged: true })
+// The two sled runs need snow west of the workshop, ice at (12, 7.5)
+// and the quarry barrels clear of both lanes to the north.
+const game = await browserGame({ staged: true, mapSeed: 1663 })
 const d = await driver(game)
 try {
   const [red, blue] = await d.pair(1440, 810)
