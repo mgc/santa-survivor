@@ -591,7 +591,7 @@ export function createHud(
         const boxes = Object.values(s.presents)
         const previousBoxes = previous.presents
         if (boxes.some((b) => !b.unmarked && !previousBoxes[b.id]))
-          toast('Big present outside the Workbench · Pack 4 loose toys')
+          toast('Big Present outside the Workbench · Pack 4 loose toys')
         const packed = before?.hand
         if (
           boxes.some(
@@ -600,7 +600,7 @@ export function createHud(
               previousBoxes[b.id]?.toys.length < presentCapacity,
           )
         )
-          toast('Big present full · Lift together on opposite sides')
+          toast('Big Present full · Lift together on opposite sides')
         else if (
           isToy(packed) &&
           !p.hand &&
@@ -609,7 +609,7 @@ export function createHud(
           toast(itemName(packed) + ' packed in the big present')
         for (const id in s.saws)
           if (!previous.saws[id]) {
-            toast('Two-handled saw ready · On the snow in front of the Workbench')
+          toast(gearNames.saw + ' ready · On the snow in front of the Workbench')
             break
           }
         const hat = wornHat(s, p)
@@ -640,7 +640,7 @@ export function createHud(
           toast(huntingTip(s, p.hand.kind).tip)
         if (before?.hp === 0 && p.hp > 0) toast('Revived · Half health')
         if (before && p.jamAt > before.jamAt && p.hp > before.hp)
-          toast('Hand Jam · ' + Math.ceil(p.hp) + ' HP')
+          toast(gearNames.handJam + ' · ' + Math.ceil(p.hp) + ' HP')
         if (
           s.phase === 'working' &&
           !learning(s) &&
@@ -665,7 +665,7 @@ export function createHud(
           s.delivered > previous.delivered &&
           s.parked.some((t) => t.present && previousBoxes[t.present])
         ) {
-          toast('Big present delivered · 4 toys at 3× value')
+          toast('Big Present delivered · 4 toys at 3× value')
         } else if (
           s.delivered > previous.delivered &&
           learning(s) &&
@@ -725,7 +725,7 @@ export function createHud(
           ? 'Robots required tomorrow. ' +
             (s.owned.includes('mechanical')
               ? 'Stock up on ore!'
-              : 'Unlock Mechanical toys tonight.')
+              : `Unlock ${designs.mechanical.name} tonight.`)
           : s.days === 12 && s.day === consoleDay - 1
             ? 'Consoles required tomorrow. Save wisps at dusk!'
             : ''

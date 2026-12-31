@@ -35,8 +35,9 @@ async function gear(a, kind, log) {
 
 async function eve(d, log, jobs, fruit, repay) {
   const [red, blue, green, gold] = d.crew
-  const count = jobs.console - red.s.stock.wisp
-  assert.equal(red.s.stock.wisp, 1)
+  // Keep one of yesterday's two wisps for Green's wand.
+  assert.equal(red.s.stock.wisp, 2)
+  const count = jobs.console - 1
   assert([1, 2].includes(count))
   jobs.console -= count
   const need = (jobs.car + jobs.train) * 2 + jobs.robot
@@ -48,7 +49,7 @@ async function eve(d, log, jobs, fruit, repay) {
   jobs.car += extras
   await Promise.all([mill(d, red, jobs, log), fruit()])
   if (surplus % 2) await gear(gold, 'bow', log)
-  await agree(d.crew, (a) => !a.s.stock.wood && !a.s.stock.wisp)
+  await agree(d.crew, (a) => !a.s.stock.wood && a.s.stock.wisp === 1)
   const { s } = red
   assert(s.stock.stick && s.stock.ore >= count * 2 + 3)
   const owing = s.orders.filter((q) => q.qty !== q.done)
@@ -60,6 +61,7 @@ async function eve(d, log, jobs, fruit, repay) {
     ],
   )
   await make(green, 'wand')
+  await agree(d.crew, (a) => a.s.stock.wisp === 0)
   log.gear.push({ by: green.p.name, ...green.p.hand })
   await equip(gold, 'shotgun')
   const spot = async (a, x, z, q) => {
@@ -195,7 +197,7 @@ async function work(d, log, repay) {
       (async () => {
         await logging(blue, log, { wood4: 8, wood7: 16 })
         await until(() => red.s.deadline - red.s.now < 86000, 300000)
-        await trip(blue, 1, (log.wisps = { quantity: 1, needed: 0 }))
+        await trip(blue, 2, (log.wisps = { quantity: 2, needed: 0 }))
       })(),
       logging(gold, log, { wood6: 8, wood8: 16 }).then(() =>
         coverGate(gold, log, 'shotgun', guardSpot.x, guardSpot.z),
@@ -204,7 +206,7 @@ async function work(d, log, repay) {
         .then(() => harvest(green, 'berry', jobs.train + 3 - log.openStock.berry, log))
         .then(() => coverGate(green, log, 'bow', 13, 3.5)),
     ])
-    await agree(d.crew, (a) => a.s.stock.wisp === 1)
+    await agree(d.crew, (a) => a.s.stock.wisp === 2)
   } else await eve(d, log, jobs, fruit, repay)
   compare(d)
   const missing = red.s.orders.filter((q) => q.qty > q.done)

@@ -55,7 +55,7 @@ try {
   await key(a, 'e')
   const craft = a.page.locator('[data-craft=popsicle]')
   await craft.waitFor()
-  await a.page.getByRole('heading', { name: 'Ice cream cone', exact: true }).waitFor()
+  await a.page.getByRole('heading', { name: 'Ice Cream Cone', exact: true }).waitFor()
   assert.match(await a.page.locator('.kitchen').innerText(), /\+60% speed · 30 seconds/)
   assert(await craft.isDisabled())
   assert(await a.page.locator('[data-craft=handJam]').isDisabled())
@@ -92,7 +92,7 @@ try {
   await agree(d.crew, (q) => q.s.players[b.id].hand?.id === id, 3000, 'guest pick up')
   await key(b, 'x')
   await landed()
-  await a.page.locator('#prompt').filter({ hasText: 'Pick up Berry popsicle' }).waitFor()
+  await a.page.locator('#prompt').filter({ hasText: 'Pick up Berry Popsicle' }).waitFor()
   await key(a, 'e')
   await agree(d.crew, (q) => q.s.players[a.id].hand?.id === id, 3000, 'host pick up')
   await shot(b, 'shared-counter')
@@ -241,12 +241,12 @@ try {
   const meat = cuts(a)[0],
     serial = meat.item.id
   await near(a, meat, 1.28)
-  await prompt(a, 'Pick up Wolf meat')
+  await prompt(a, 'Pick up Wolf Meat')
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.id === serial && !cuts(q).length, 'harvest')
   await shot(a, 'wolf-meat')
   await near(a, chest)
-  await prompt(a, 'Store Wolf meat')
+  await prompt(a, 'Store Wolf Meat')
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === serial), 'meat stored')
 
@@ -278,12 +278,12 @@ try {
   await together((q) => steaks(q).length === 1, 'one cut per bear')
   const steak = steaks(a)[0]
   await near(a, steak, 1.28)
-  await prompt(a, 'Pick up Bear meat')
+  await prompt(a, 'Pick up Bear Meat')
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.id === bear && !steaks(q).length, 'bear meat')
   await shot(a, 'bear-meat')
   await near(a, chest)
-  await prompt(a, 'Store Bear meat')
+  await prompt(a, 'Store Bear Meat')
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === bear), 'bear meat stored')
 
@@ -313,7 +313,7 @@ try {
     (q) => !q.s.stock.wisp && q.s.stock.berry === 5 && q.s.players[b.id].hand?.kind === 'handJam',
     'one berry and one wisp for Hand Jam',
   )
-  await prompt(b, 'Eat hand jam')
+  await prompt(b, 'Eat Hand Jam')
   await sleep(260)
   await shot(b, 'hand-jam')
   await key(b, 'e')
@@ -336,7 +336,7 @@ try {
     (q) => !q.s.stock.wisp && q.s.stock.berry === 5 && q.s.players[b.id].hand?.kind === 'cocktail',
     'craft a cocktail',
   )
-  await prompt(b, 'Drink wisp cocktail')
+  await prompt(b, 'Drink Wisp Cocktail')
   await shot(b, 'cocktail')
   await key(b, 'e')
   await together(
@@ -353,7 +353,7 @@ try {
       !q.s.shelf.some((item) => item.id === serial) && q.s.players[b.id].hand?.kind === 'hotdog',
     'cook hotdog',
   )
-  await prompt(b, 'Eat hotdog')
+  await prompt(b, 'Eat Hotdog')
   await sleep(300)
   await key(b, 'e')
   await together(
@@ -370,7 +370,7 @@ try {
       q.s.players[b.id].hand?.kind === 'bearrito',
     'cook one bear meat and one berry',
   )
-  await prompt(b, 'Eat bearrito')
+  await prompt(b, 'Eat Bearrito')
   await sleep(450)
   await shot(b, 'bearrito')
   await key(b, 'e')
@@ -402,7 +402,7 @@ try {
   await shot(b, 'solo-cone')
 
   await near(a, snowPile, 1.49)
-  await prompt(a, 'Pick up snowball')
+  await prompt(a, 'Pick up Snowball')
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.kind === 'snowball', 'collect snowball')
   await near(a, snackbar)
@@ -413,7 +413,7 @@ try {
     (q) => q.s.players[a.id].hand?.kind === 'iceCream' && !q.s.stock.berry && !q.s.stock.cone,
     'make ice cream cone',
   )
-  await prompt(a, 'Eat ice cream cone')
+  await prompt(a, 'Eat Ice Cream Cone')
   await shot(a, 'ice-cream-cone')
   await key(a, 'e')
   await together(
@@ -425,7 +425,7 @@ try {
   await a.page.locator('[data-queue=car]').click()
   await together((q) => q.s.mill.running?.duration === 5500, '5.5 second car')
   await shot(a, 'fast-mill')
-  await prompt(a, 'Take Wooden car')
+  await prompt(a, 'Take Wooden Car')
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.kind === 'car', 'take fast car')
   await near(a, wrap)
@@ -535,7 +535,7 @@ try {
       !q.s.stock.berry,
     'cook during the siege',
   )
-  await prompt(a, 'Eat berry popsicle')
+  await prompt(a, 'Eat Berry Popsicle')
   await until(() => a.s.now - a.p.useAt >= tune.pickDelay)
   await key(a, 'e')
   await together(

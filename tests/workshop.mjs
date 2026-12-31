@@ -103,7 +103,7 @@ try {
   const tools = t.crew.map((a) => a.hand.id)
   await red.page
     .locator('#prompt')
-    .filter({ hasText: 'Take Wooden car' })
+    .filter({ hasText: 'Take Wooden Car' })
     .waitFor({ timeout: 14000 })
   assert(red.s.now >= job.finish - emergenceMs)
   await Promise.all([key(red, 'e'), key(blue, 'e')])
@@ -299,7 +299,7 @@ try {
       a.s.dropped.filter((q) => q.source === pine.id).length === 4
     )
   }, 'one pinecone and four sticks on both screens')
-  await red.page.locator('#prompt').filter({ hasText: 'Pick up stick' }).waitFor()
+  await red.page.locator('#prompt').filter({ hasText: 'Pick up Stick' }).waitFor()
   await sleep(400)
   await shot(red, 'small-stump')
   await checkSounds(beforeChop, Array(5).fill('chop'))

@@ -53,7 +53,7 @@ function summary(s: World, caption: HTMLElement) {
         'Extras +' + t.extra,
         'Fancy +' + t.fancy,
         t.giftBonus && 'Robots &amp; electronics +' + t.giftBonus,
-        t.bigPresentBonus && 'Big present +' + t.bigPresentBonus,
+        t.bigPresentBonus && 'Big Present +' + t.bigPresentBonus,
       ]
         .filter(Boolean)
         .join(' · ')

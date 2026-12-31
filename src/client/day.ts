@@ -349,9 +349,9 @@ function directions(
         : q?.kind === 'carcass' && !q.blocked && !swinging
           ? q.label
           : isToolWeapon(weapon)
-            ? 'Swing ' + weapon
+            ? 'Swing ' + gearNames[weapon]
             : weapon === 'snowball'
-              ? 'Throw snowball'
+              ? 'Throw ' + gearNames.snowball
               : 'Attack'
   const hand = gear
     ? line(
@@ -510,7 +510,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     '</div>'
   if (box && !mine) {
     const count = box.toys.length
-    const content = 'Big present · ' + count + '/' + presentCapacity
+    const content = 'Big Present · ' + count + '/' + presentCapacity
     if (q.blocked)
       return card(content, q.blocked, !p.hand && !hands.length && count ? key('R', 'Unpack') : '')
     if (p.hand) return card(content, key('E', q.label), '4 toys earn 3×')
@@ -539,7 +539,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
     if (box)
       cue =
         box.toys.length === presentCapacity
-          ? 'Big present · 4 toys · 3×'
+          ? 'Big Present · 4 toys · 3×'
           : 'Set down to pack 4 toys'
     if (risk > 0) cue = thin ? 'Thin ice!' : 'Slipping!'
     if (m.blocked) cue = 'Blocked'
@@ -578,7 +578,7 @@ function carryPrompt(s: World, p: Elf, q: Target, now: number) {
   }
   if (isSaw(c))
     return card(
-      icon('saw') + ' Two-handled saw',
+      icon('saw') + ' ' + gearNames.saw,
       key('E', hands.length ? 'Lift now!' : 'Lift together'),
       'One elf per handle',
     )
@@ -700,10 +700,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   if (q.kind === 'heal' && q.elf) {
     const cap = maxHealth(s, q.elf)
     const gain = Math.ceil(Math.min(cap - q.elf.hp, cap * tune.handJamHeal))
-    return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>Hand Jam · +${gain} HP</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>${escapeText(q.label)}<small>${gearNames.handJam} · +${gain} HP</small></span>`
   }
   if (q.kind === 'eat' && q.blocked && t?.kind === 'handJam')
-    return '<span>Health full<small>Face an injured elf to share Hand Jam</small></span>'
+    return `<span>Health full<small>Face an injured elf to share ${gearNames.handJam}</small></span>`
   if (q.kind === 'eat' && !q.blocked && t && isFood(t.kind))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed' && q.blocked)
@@ -823,7 +823,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     const slot = p.pack.findIndex((item) => item?.kind === q.patch?.tool)
     if (slot >= 0)
       return (
-        '<kbd>' + keyName(String(slot + 1)) + '</kbd><span>Equip the ' + q.patch.tool + '</span>'
+        `<kbd>${keyName(String(slot + 1))}</kbd><span>Equip the ${gearNames[q.patch.tool]}</span>`
       )
   }
   if (q.kind === 'tie' && !s.tying && !q.blocked)
@@ -987,7 +987,7 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
           (q?.kind === 'mill' && !q.menu ? ` · ${keyName('E')} to take` : ' at the chute') +
           '</small>'
         : r.wandUntil && now < r.wandUntil
-          ? '<small class="punch">Magic wand · +30% speed</small>'
+          ? `<small class="punch">${gearNames.wand} · +30% speed</small>`
           : boost && p.hand?.kind !== 'scissors'
             ? '<small class="punch">' +
               (p.hand?.kind === 'wand'
@@ -1171,7 +1171,7 @@ export function dayView(
       }
     candidates.sort((a, b) => a.angle - b.angle || a.range - b.range)
     for (const { pos, item, range } of candidates.slice(0, 3)) {
-      const name = item.kind === 'cane' ? 'Candy cane' : itemName(item)
+      const name = item.kind === 'cane' ? 'Candy Cane' : itemName(item)
       const title = icon(itemIcon(item)) + name + ' · ' + Math.ceil(range) + ' m'
       if (!tag(pos, 0.96, title, 'gear')) direction(p, pos, title, 'gear')
     }
@@ -1230,7 +1230,7 @@ export function dayView(
           tag(
             box.motion,
             count === presentCapacity ? 2.57 : 1.98,
-            icon('bigPresent') + ' Big present · ' + count + '/' + presentCapacity,
+            icon('bigPresent') + ' Big Present · ' + count + '/' + presentCapacity,
           )
       }
     if (s.cannon && !load && !indoors(p)) {
@@ -1524,7 +1524,8 @@ export function dayView(
           )
     if (q) html(tip, prompt(s, p, q, paper.current, now, camera.freeLook.active))
     else if (swing && isToolWeapon(p.hand?.kind)) {
-      const hit = 'Swing ' + p.hand.kind + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
+      const hit =
+        'Swing ' + gearNames[p.hand.kind] + ('kind' in swing ? ' at ' + hostile[swing.kind] : '')
       html(
         tip,
         `<kbd>${keyName('Click')}</kbd><span>` +

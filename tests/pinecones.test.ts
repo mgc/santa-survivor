@@ -123,7 +123,7 @@ function pick(t: Trial, id: string) {
   const p = t.by(id, pair, 0, 0.55)
   p.y = tune.liftHeight
   p.jumpUntil = t.s.now + 1000
-  assert.equal(target(p, t.s)?.label, 'Take pinecone')
+  assert.equal(target(p, t.s)?.label, 'Take Pinecone')
   t.ok(id, 'e')
 }
 

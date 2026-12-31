@@ -68,7 +68,7 @@ function boxes(t: Tally, last: boolean) {
     )
     if (t.bigPresentBonus)
       rows.push({
-        label: 'Big present · 3×',
+        label: 'Big Present · 3×',
         points: t.bigPresentBonus,
         at: cue.fancy,
         paper: 'fir',

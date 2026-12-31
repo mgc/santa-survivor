@@ -101,12 +101,13 @@ test('hunting parts lead to storage until their designs are learned, respecting 
   const { s, p, next } = morning()
   p.hand = { kind: 'bone', id: ++s.serial }
   assert.equal(next()?.label, 'Shared chest')
+  assert.match(next()!.tip, /Dream of Bone Knife tonight\./)
   s.owned.push('boneKnife')
   assert.equal(next()?.label, 'Workbench')
   assert.equal(guidance(s, p, [], 'chest')?.label, 'Shared chest')
   assert.equal(guidance(s, p, []), undefined)
   s.day = 1
-  assert.match(guidance(s, p, [])!.tip, /bone knife/)
+  assert.equal(guidance(s, p, [])!.tip, 'Craft a bone knife at the Workbench.')
   for (const kind of ['crowBody', 'wolfHead'] as const) {
     p.hand = { kind, id: ++s.serial }
     assert.match(next()!.tip, /Millinery/)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Product, Toy } from '../src/game/items.ts'
-import { ingredientIds } from '../src/game/items.ts'
+import { gearNames, ingredientIds, ingredientName, products, stockText } from '../src/game/items.ts'
 import { cycle, foldTime, hopper, shortage } from '../src/game/machine.ts'
 import { crafts, recipes } from '../src/game/recipes.ts'
 import { hasBench, designIds, designs, treeCost, type Design } from '../src/game/designs.ts'
@@ -717,6 +717,19 @@ test('a pair can unlock Nimbleness and Snowshoes for eight points and add Sled f
   }
 })
 
+test('item and unlock labels use title case while prose and quantities stay in sentence case', () => {
+  const names = [
+    ...ingredientIds.map(ingredientName),
+    ...Object.values(gearNames),
+    ...Object.values(products).flatMap(({ name, short, order }) => [name, short, order]),
+    ...designIds.map((id) => designs[id].name),
+  ]
+  for (const name of names) assert.match(name, /^[A-Z][a-z]*(?:[ -][A-Z][a-z]*)*$/)
+  assert.equal(designs.boneKnife.name, 'Bone Knife')
+  assert.match(designs.boneKnife.effect, /the sharpened candy cane/)
+  assert.equal(stockText(crafts.wand), '1 stick + 1 ore + 1 wisp')
+})
+
 test('snowflake branches require their inner node and can be undone only from the tips', () => {
   const forks: [Design, Design, ...Design[]][] = [
     ['walk', 'sled'],
@@ -774,8 +787,8 @@ test('edits preserve votes, dependencies block undo, previous purchases are perm
     points - designs.pickaxe.price - designs.electronic.price - designs.mechanical.price,
   )
   t.ok('a', 'ready')
-  assert.match(t.send('b', 'undo', { choice: 'pickaxe' })!, /Mechanical toys/)
-  assert.match(t.send('b', 'undo', { choice: 'mechanical' })!, /Electronic toys/)
+  assert.match(t.send('b', 'undo', { choice: 'pickaxe' })!, /Mechanical Toys/)
+  assert.match(t.send('b', 'undo', { choice: 'mechanical' })!, /Electronic Toys/)
   assert.equal(t.a.ready, true)
   t.ok('b', 'undo', { choice: 'electronic' })
   assert.equal(t.a.ready, true)

@@ -1,4 +1,4 @@
-import { gearNames, papers, type Finish, type Footwear, type Gear } from './items.ts'
+import { gearNames, papers, products, type Finish, type Footwear, type Gear } from './items.ts'
 import type { Elf } from './player.ts'
 import type { World } from './world.ts'
 import { rulesFor } from './tuning.ts'
@@ -57,41 +57,41 @@ const toy = (name: string, price: number, effect: string, ...requires: Design[])
 // Other requirements unlock the materials or recipes that a design uses.
 export const designs: Record<Design, Plan> = {
   basic: paper('basic', 0, 'Wrap a loose toy with unlimited paper.'),
-  fancy: paper('fancy', 4, 'Earn +1 for each gift delivered in Fancy paper.', 'basic'),
+  fancy: paper('fancy', 4, 'Earn +1 for each gift delivered in Fancy Paper.', 'basic'),
   ribbon: {
     family: 'Wrapping',
-    name: 'Ribbon bows',
+    name: 'Ribbon Bows',
     price: 5,
     effect:
-      'Add a bow station to the table. Tie a bow on a wrapped gift for +1, even on Fancy paper.',
+      'Add a bow station to the table. Tie a bow on a wrapped gift for +1, even on Fancy Paper.',
     requires: ['basic'],
     station: 'wrap',
   },
   bag: paper('bag', 3, 'Finish a parcel in under one second. No quality bonus.', 'basic'),
   bigPresent: {
     family: 'Wrapping',
-    name: 'Big present',
+    name: 'Big Present',
     price: 6,
     effect: 'Pack 4 loose toys. Carry it under the tree with a friend for 3× their value.',
     requires: ['basic'],
     station: 'bench',
   },
-  wooden: toy('Wooden toys', 0, 'Make cars, trains and pine birds.'),
+  wooden: toy('Wooden Toys', 0, 'Make cars, trains and pine birds.'),
   mechanical: toy(
-    'Mechanical toys',
+    'Mechanical Toys',
     3,
     'Make robots with wood and ore.',
     'wooden',
     'pickaxe',
   ),
   electronic: toy(
-    'Electronic toys',
+    'Electronic Toys',
     4,
-    'Make consoles and Walkie Talkies.',
+    `Make consoles and ${products.walkieTalkie.order}.`,
     'mechanical',
   ),
-  swiftMill: toy('Swift mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
-  bigChute: toy('Long chute', 12, 'Hold six toys at the mill instead of three.', 'swiftMill'),
+  swiftMill: toy('Swift Mill', 16, 'Shorten new production cycles by 25%.', 'wooden'),
+  bigChute: toy('Long Chute', 12, 'Hold six toys at the mill instead of three.', 'swiftMill'),
   axe: bench('Tools', 'axe', 0, 'Chop oaks for logs and smaller trees for sticks. Pick up with E.'),
   pickaxe: bench(
     'Tools',
@@ -177,7 +177,7 @@ export const designs: Record<Design, Plan> = {
   ),
   barrel: {
     family: 'Defenses',
-    name: 'Explosive barrel',
+    name: 'Explosive Barrel',
     price: 24,
     effect: `E sets it down. Hit it to light the ${tune.barrelFuse / 1000} s fuse. Blasts ore and foes.`,
     requires: ['trap', 'pickaxe'],

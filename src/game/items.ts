@@ -17,6 +17,11 @@ export type Stock = Record<Ingredient, number>
 export function emptyStock(): Stock {
   return { wood: 0, berry: 0, stick: 0, stone: 0, cone: 0, ice: 0, ore: 0, wisp: 0 }
 }
+// Standalone item labels use title case. Counts and prose use the common noun.
+export function ingredientName(k: Ingredient) {
+  const name = ingredients[k].singular
+  return name[0].toUpperCase() + name.slice(1)
+}
 export function quantity(k: Ingredient, n: number) {
   return n + ' ' + ingredients[k][n === 1 ? 'singular' : 'plural']
 }
@@ -28,19 +33,19 @@ function product(name: string, short = name, deliveryBonus = 0) {
   return { name, short, order: short + 's', deliveryBonus } as const
 }
 export const products = {
-  car: product('Wooden car', 'Car'),
+  car: product('Wooden Car', 'Car'),
   train: product('Train'),
-  bird: product('Pine bird', 'Bird'),
-  robot: product('Mechanical robot', 'Robot', 1),
-  console: product('Game console', 'Console', 2),
-  walkieTalkie: product('Walkie Talkie', 'Walkie Talkie', 2),
+  bird: product('Pine Bird', 'Bird'),
+  robot: product('Mechanical Robot', 'Robot', 1),
+  console: product('Game Console', 'Console', 2),
+  walkieTalkie: product('Walkie Talkie', undefined, 2),
 } as const
 export type Product = keyof typeof products
 export const productIds = Object.keys(products) as Product[]
 export const papers = {
-  basic: 'Basic paper',
-  fancy: 'Fancy paper',
-  bag: 'Gift bag',
+  basic: 'Basic Paper',
+  fancy: 'Fancy Paper',
+  bag: 'Gift Bag',
 } as const
 export type Finish = keyof typeof papers
 export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'wand'] as const
@@ -110,39 +115,39 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
 
 export const gearNames: Record<Gear | KitchenSupply | Food | BenchMaterial | Hat | Footwear, string> = {
   recorder: 'Recorder',
-  armor: 'Wooden armor',
+  armor: 'Wooden Armor',
   axe: 'Axe',
   pickaxe: 'Pickaxe',
-  saw: 'Two-handled saw',
+  saw: 'Two-Handled Saw',
   scissors: 'Scissors',
-  wand: 'Magic wand',
-  cane: 'Sharpened candy cane',
-  boneKnife: 'Bone knife',
+  wand: 'Magic Wand',
+  cane: 'Sharpened Candy Cane',
+  boneKnife: 'Bone Knife',
   bone: 'Bone',
-  wolfHead: 'Wolf head',
-  crowBody: 'Crow body',
-  wolfHat: 'Wolfskin hat',
-  crowHat: 'Fancy crow hat',
-  bearCrown: 'Bear crown',
+  wolfHead: 'Wolf Head',
+  crowBody: 'Crow Body',
+  wolfHat: 'Wolfskin Hat',
+  crowHat: 'Fancy Crow Hat',
+  bearCrown: 'Bear Crown',
   shoes: 'Snowshoes',
-  skis: 'Cross-country skis',
+  skis: 'Cross-Country Skis',
   sword: 'Sword',
   bow: 'Bow',
   shotgun: 'Shotgun',
   grenade: 'Grenade',
   snowball: 'Snowball',
-  popsicle: 'Berry popsicle',
-  iceCream: 'Ice cream cone',
+  popsicle: 'Berry Popsicle',
+  iceCream: 'Ice Cream Cone',
   hotdog: 'Hotdog',
   bearrito: 'Bearrito',
   handJam: 'Hand Jam',
-  cocktail: 'Wisp cocktail',
-  meat: 'Wolf meat',
-  bearMeat: 'Bear meat',
+  cocktail: 'Wisp Cocktail',
+  meat: 'Wolf Meat',
+  bearMeat: 'Bear Meat',
   barricade: 'Barricade',
   trap: 'Trap',
   turret: 'Turret',
-  fountain: 'Chocolate fountain',
+  fountain: 'Chocolate Fountain',
   sled: 'Sled',
 }
 // Old rooms can still contain green ribbon parcels. New bows decorate

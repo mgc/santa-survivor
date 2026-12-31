@@ -1,5 +1,5 @@
 import { consoleDay, robotDay } from '../game/campaign.ts'
-import { ingredients, productIds, products } from '../game/items.ts'
+import { ingredientName, ingredients, productIds, products, type Ingredient } from '../game/items.ts'
 import {
   bounds,
   builtIn,
@@ -95,22 +95,22 @@ const groups = {
     [
       'Planner time budget',
       ['marginSeconds', 'reserveSeconds', 'reserveCap', 'finalPace'],
-      'Reserve time on middle days only. Christmas Eve assumes Swift mill and Gift bag when sizing the order.',
+      'Reserve time on middle days only. Christmas Eve assumes Swift Mill and Gift Bag when sizing the order.',
     ],
   ],
   mix: [
     [
-      'Mechanical robots',
+      'Mechanical Robots',
       ['robotLow', 'robotHigh'],
       'From day 3 the planner picks A or B with equal odds for each unlocked family. Set both to 0 to skip it.',
     ],
     [
-      'Game consoles',
+      'Game Consoles',
       ['consoleLow', 'consoleHigh'],
-      'Save wisps for electronic toys. Later orders can include pairs of Walkie Talkies.',
+      `Save wisps for electronic toys. Later orders can include pairs of ${products.walkieTalkie.order}.`,
     ],
     [
-      'Wooden toys',
+      'Wooden Toys',
       ['carChance', 'varietyChance', 'birdEvery'],
       'Favor a bird on day 3. Set the repeat to 0 to stop there. The planner can substitute a feasible toy when supplies run short.',
     ],
@@ -180,7 +180,7 @@ export function describe(key: Setting): [string, string?] {
   const name = products[k as keyof typeof products].name
   return field === 'seconds'
     ? [name + ' · Build time', 's']
-    : [name + ' · ' + ingredients[field as keyof typeof ingredients].singular]
+    : [name + ' · ' + ingredientName(field as Ingredient)]
 }
 
 export function display(key: Setting, value: number) {

@@ -100,12 +100,12 @@ function costPlate({ rules, live }: Chart) {
     ${productIds
       .map((k) => {
         const time = `${k}_seconds` as const
-        return `<button class="t-cost" data-jump="${time}" title="Edit ${products[k].name.toLowerCase()} recipe">
+        return `<button class="t-cost" data-jump="${time}" title="Edit ${products[k].name} recipe">
       <span>${icon(k)} ${products[k].order}</span>
       <span>${toyFields[k]
         .map((item) => {
           const key = `${k}_${item}` as Setting
-          return `<span class="${rules[key] !== live[key] ? 't-dirty-ink' : ''}" title="${ingredients[item].plural}">${rules[key]}${icon(item)}</span>`
+          return `<span class="${rules[key] !== live[key] ? 't-dirty-ink' : ''}" title="${titleCase(ingredients[item].plural)}">${rules[key]}${icon(item)}</span>`
         })
         .join('')}</span>
       ${meter(rules[time], longest, live[time], 't-' + k)}

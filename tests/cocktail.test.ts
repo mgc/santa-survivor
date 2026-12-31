@@ -23,7 +23,7 @@ test('a Wisp cocktail uses the whole recipe, belongs to the drinker and refreshe
   t.ok('a', 'craft', recipe)
   assert.equal(s.players.a.hand?.kind, 'cocktail')
   assert.equal(s.stock.berry + s.stock.ice + s.stock.wisp, 0)
-  assert.equal(target(a, s)?.label, 'Drink wisp cocktail')
+  assert.equal(target(a, s)?.label, 'Drink Wisp Cocktail')
   const peer = replica(t.game)
   t.ok('a', 'e')
   for (const world of [s, peer.sync(), peer.join()]) {

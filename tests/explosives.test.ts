@@ -94,7 +94,7 @@ test('the bench builds an ordinary barrel that stays unlit until hit, even acros
   t.by('a', { x: 0, z: 8 })
   const pos = placement(a, s)!
   assert(!pos.blocked)
-  assert.equal(target(a, s)?.label, 'Set down barrel')
+  assert.equal(target(a, s)?.label, 'Set down Barrel')
   t.ok('a', 'e')
   t.advance(tune.barrelFuse + 1)
   assert.equal(a.hand, null)

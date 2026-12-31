@@ -13,7 +13,9 @@ import { facingBows } from '../game/interaction.ts'
 import { above } from '../game/hauling.ts'
 import {
   canStow,
+  gearNames,
   hasBow,
+  ingredientName,
   ingredients,
   ingredientIds,
   isBenchMaterial,
@@ -250,7 +252,7 @@ export function destination(
   if (Object.hasOwn(places, where)) return places[where as keyof typeof places]
   const k = where as Ingredient
   const title = ingredients[k].singular
-  const label = title[0].toUpperCase() + title.slice(1)
+  const label = ingredientName(k)
   const hanging = k === 'cone' || k === 'ice'
   const size = hanging ? stackSize(s, p) : 1
   const crew = hanging ? online(s).length : 0
@@ -346,7 +348,7 @@ export function destination(
         return mark(
           saw.motion,
           'saw',
-          'Two-handled saw',
+          gearNames.saw,
           'Lift together and follow the signs to the Redwoods.',
         )
       }
@@ -701,7 +703,7 @@ export function guidance(
       return mark(
         box.motion,
         'bigPresent',
-        'Big present · ' + box.toys.length + '/' + presentCapacity,
+        'Big Present · ' + box.toys.length + '/' + presentCapacity,
         p.hand
           ? 'Pack the toy in the big present with E.'
           : 'Lift together with E on opposite sides.',
@@ -723,7 +725,7 @@ export function guidance(
       if (slot >= 0)
         return {
           ...places.wrap,
-          tip: 'Press ' + keyName(String(slot + 1)) + ' to equip the Walkie Talkie for wrapping.',
+          tip: `Press ${keyName(String(slot + 1))} to equip the ${products.walkieTalkie.name} for wrapping.`,
         }
       if (s.shelf.some(due))
         return { ...places.chest, tip: 'Open the chest with Tab to take the gift.' }

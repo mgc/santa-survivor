@@ -84,7 +84,7 @@ export class Anticipation {
 }
 
 function kitName(kit: PracticeKit) {
-  return kit === 'mittens' ? 'Mittens' : kit === 'cane' ? 'Candy cane' : gearNames[kit]
+  return kit === 'mittens' ? 'Mittens' : kit === 'cane' ? 'Candy Cane' : gearNames[kit]
 }
 const names = {
   wolf: 'Wolf',

@@ -13,6 +13,7 @@ import {
   gearNames,
   hasBow,
   ingredientIds,
+  ingredientName,
   quantity as ingredientQuantity,
   supplyQuantity,
   ingredients,
@@ -103,7 +104,7 @@ function supplies(stock: Stock) {
           '">' +
           icon(k) +
           '<span>' +
-          ingredients[k].singular +
+          ingredientName(k) +
           '</span><b>' +
           stock[k] +
           '</b></button>',
@@ -161,7 +162,7 @@ function orderBook(s: World, p: Elf) {
     (due.length ? lines(due) : '<p class="small">No outstanding work.</p>') +
     '<h3>Extra <small>' +
     count(extra, 'delivery', 'deliveries') +
-    '</small></h3><p class="small">Delivery bonuses stack. Extras, Fancy paper and bows each add +1. ' +
+    '</small></h3><p class="small">Delivery bonuses stack. Extras, Fancy Paper and bows each add +1. ' +
     'Robots add +' +
     products.robot.deliveryBonus +
     ' and electronic toys +' +
@@ -244,7 +245,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         '<p class="hasten">' +
         icon(r.tool) +
         ' ' +
-        (r.tool === 'saw' ? 'Two-handled saw or Magic wand' : designs.wand.name) +
+        (r.tool === 'saw' ? `${gearNames.saw} or ${gearNames.wand}` : gearNames.wand) +
         ' speeds this up.</p>' +
         (k === 'walkieTalkie'
           ? '<p class="positive">Join voice with Y. Hold T to broadcast from your hand or belt.</p>'
@@ -362,8 +363,8 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
     <section class="sidebar">
       <h3>Snack bar supplies</h3>
       <div class="line">${icon('snowball')} Snowballs <b>${pool.extras.snowball.length}</b></div>
-      <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
-      <div class="line">${icon('bearMeat')} Bear meat <b>${pool.extras.bearMeat.length}</b></div>
+      <div class="line">${icon('meat')} ${gearNames.meat} <b>${pool.extras.meat.length}</b></div>
+      <div class="line">${icon('bearMeat')} ${gearNames.bearMeat} <b>${pool.extras.bearMeat.length}</b></div>
       <p class="small">Look west of the cabin for snowballs. Chop a fallen wolf or bear with an axe or sword for one block of meat and a bone.</p>
       <p class="small">Wear a crow hat or eat a hotdog to reach pinecones on middle branches. Jump with ${keyName('Space')} and pick with ${keyName('E')}.</p>
       <p class="small">Cook from your hand or belt, nearby elves’ hands and the chest. Extras land at your feet.</p>
@@ -374,7 +375,11 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
 
 const benchPlans = {
   ...designs,
-  wood: { name: 'Wood', family: 'Materials', effect: 'Make one piece of wood for toys or gear.' },
+  wood: {
+    name: ingredientName('wood'),
+    family: 'Materials',
+    effect: 'Make one piece of wood for toys or gear.',
+  },
   wolfHat: {
     family: 'Millinery',
     name: gearNames.wolfHat,
@@ -465,10 +470,10 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
       ? `<h3>Defenses & sleds</h3><p class="small">Aim on open snow and press ${keyName('E')} to place.</p>`
       : '') +
     (owned.includes('bigPresent')
-      ? `<h3>Big present</h3><p class="small">Pack with ${keyName('E')}, unpack with ${keyName('R')}. Lift together from opposite sides.</p>`
+      ? `<h3>${designs.bigPresent.name}</h3><p class="small">Pack with ${keyName('E')}, unpack with ${keyName('R')}. Lift together from opposite sides.</p>`
       : '') +
     (owned.includes('saw')
-      ? `<h3>Two-handled saw</h3><p class="small">Redwoods yield 4× the wood.</p>`
+      ? `<h3>${gearNames.saw}</h3><p class="small">Redwoods yield 4× the wood.</p>`
       : '') +
     '</section>'
   )
@@ -589,7 +594,7 @@ function wrapping(s: World, p: Elf, paper: Finish) {
     '</span></h3>' +
     `<p class="small">New paper is selected automatically. Press <kbd>${keyName('E')}</kbd> to wrap. Use <kbd>${keyName('Tab')}</kbd> to change your choice until the next paper upgrade.</p>` +
     (s.owned.includes('bigPresent')
-      ? `<h3>Big present · 3×</h3><p class="small">Craft a box at the Workbench for 8 sticks. Pack 4 loose toys with ${keyName('E')} and carry it to the fir with a friend.</p>`
+      ? `<h3>${designs.bigPresent.name} · 3×</h3><p class="small">Craft a box at the Workbench for 8 sticks. Pack 4 loose toys with ${keyName('E')} and carry it to the fir with a friend.</p>`
       : '') +
     `<h3>Faster folds</h3><p class="small">Carry scissors in your belt. Aim at the paper, then ${layout === 'Controller' ? 'press' : 'click or press'} ${keyName('C')} for each snip. ${bows ? 'Press ' + use + ' to take the parcel.' : 'Stay close to collect the parcel.'}</p><h3>Finish the trip</h3><p class="small">Carry your parcel to the fir. Press ${use} to deliver it before the bell.</p></section>`
   )
@@ -695,7 +700,9 @@ function controls(s: World) {
     row(
       'Y/T',
       'Y opens voice. Hold T to talk or tap to mute.' +
-        (s.owned.includes('electronic') ? ' With a Walkie Talkie, hold T to broadcast.' : ''),
+        (s.owned.includes('electronic')
+          ? ` With a ${products.walkieTalkie.name}, hold T to broadcast.`
+          : ''),
     ) +
     row(numpad ? '1–3' : '1/2/3', 'Stow or equip. A full belt drops your gear on pickup.') +
     row('F', 'Slap in pairs to interrupt wolves and guards') +

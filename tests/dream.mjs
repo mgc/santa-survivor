@@ -177,7 +177,7 @@ try {
         return true
       })
     })
-    assert(middle, 'Recorder connects Barricade to Chocolate fountain on the middle branch')
+    assert(middle, 'Recorder connects Barricade to Chocolate Fountain on the middle branch')
     // The shared SVG stamps must take their colors from each upgrade diamond.
     for (const id of ['wand', 'armor', 'recorder']) {
       const paints = await a.page
@@ -258,7 +258,7 @@ try {
   assert.equal(red.s.tally.giftBonus, 3)
   assert.equal(red.s.tally.bigPresentBonus, 14)
   await waitFor(red, '#tally .shipment', 'Robots & electronics')
-  await waitFor(red, '#tally .shipment', 'Big present · 3×')
+  await waitFor(red, '#tally .shipment', 'Big Present · 3×')
   assert.equal(red.s.tally.makeup, 1)
   await waitFor(red, '[data-missing="bird"]', '2 birds')
   await shot(blue, 'dream-reduced')

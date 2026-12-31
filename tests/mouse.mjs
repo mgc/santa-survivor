@@ -147,7 +147,7 @@ try {
     crew[0].pack[0] = { kind: 'pickaxe', id: ++s.serial }
     crew[0].pack[1] = { kind: 'bow', id: ++s.serial }
   })
-  await text('#context', 'Swing axe')
+  await text('#context', 'Swing Axe')
   await r.mouse.move(505, 293)
   await r.mouse.down()
   await r.mouse.move(546, 293, { steps: 3 })
@@ -168,7 +168,7 @@ try {
   }
   aim()
   await text('#labels .enemy', 'Wolf')
-  await text('#prompt', 'Swing axe at Wolf')
+  await text('#prompt', 'Swing Axe at Wolf')
   assert(!(await r.isVisible('#lesson')))
   await sleep(690)
   let expected = wolf.hp
@@ -239,7 +239,7 @@ try {
     assert.equal(t.s.patches[site.id], before - 1)
     await sleep(165)
     await shot(red, site.item + '-air')
-    await text('#prompt', tool === 'axe' ? 'Pick up log' : 'Pick up ore')
+    await text('#prompt', tool === 'axe' ? 'Pick up Log' : 'Pick up Ore')
     await text('#prompt kbd', 'E')
     await text('#context', tool === 'axe' ? 'Fell tree' : label)
     await shot(red, site.item + '-landed')
@@ -334,7 +334,7 @@ try {
   await closed()
   assert.equal(red.presses, count)
   assert.equal(red.p.hand.id, first)
-  await text('#prompt', 'Basic paper')
+  await text('#prompt', 'Basic Paper')
   await shot(red, 'paper-ready')
   await key('e')
   await collect(red, first, 'basic')

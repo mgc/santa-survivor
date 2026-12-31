@@ -135,8 +135,8 @@ try {
   await count(r, 6)
   await active(r, '.t-plot-title').filter({ hasText: String(treeCost(150)) }).waitFor()
   for (const [family, label] of [
-    ['Weapons', 'Bone knife · 3 points'],
-    ['Defenses', 'Explosive barrel · 36 points'],
+    ['Weapons', 'Bone Knife · 3 points'],
+    ['Defenses', 'Explosive Barrel · 36 points'],
     ['Mobility', 'Millinery · 6 points'],
   ]) {
     await active(r, '.t-column').filter({ hasText: family }).click()

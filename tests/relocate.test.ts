@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { spawnBarrel, takeBarrel } from '../src/game/drops.ts'
 import { target } from '../src/game/interaction.ts'
+import { gearNames } from '../src/game/items.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -25,7 +26,7 @@ for (const kind of ['barricade', 'turret'] as const) {
     if (kind === 'turret') b.fireAt = s.now
     const peer = replica(t.game)
     const pickup = { choice: kind, id: b.id }
-    assert.equal(target(a, s)?.label, 'Pick up ' + kind)
+    assert.equal(target(a, s)?.label, 'Pick up ' + gearNames[kind])
     t.ok('a', 'e', { ...pickup, id: b.id + 1 })
     assert.equal(a.hand, null)
     t.ok('a', 'e', pickup)

@@ -31,7 +31,7 @@ import {
   isWearable,
   isToy,
   itemName,
-  ingredients,
+  ingredientName,
 } from './items.ts'
 import { above, cargoSize, nearestSled } from './hauling.ts'
 import { horseTarget, requestHorse } from './horse.ts'
@@ -227,7 +227,7 @@ export function harvestLabel(a: Patch, s?: World) {
   if (timber) return timber.fall ? 'Chop fallen log' : 'Fell tree'
   if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'
-  return 'Take ' + ingredients[a.item].singular
+  return 'Take ' + ingredientName(a.item)
 }
 
 export function remaining(s: World, patch: Patch) {
@@ -301,7 +301,7 @@ function harvestBlock(s: World, p: Elf, patch: Patch) {
     if (p.hand.items.length >= capacity(p, s)) return 'Hands full · unload at chest or sled'
     if (patch.tool) return 'Unload your bundle before equipping the ' + patch.tool
   }
-  if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + patch.tool
+  if (patch.tool && p.hand?.kind !== patch.tool) return 'Equip the ' + gearNames[patch.tool]
   if (!patch.tool && p.hand && p.hand.kind !== 'bundle' && !canStow(p.hand)) return full
   if (!remaining(s, patch)) return 'This patch is spent'
 }
@@ -639,7 +639,7 @@ export function target(p: Elf, s: World): Target | undefined {
       if (slot < 0) blocked = 'Move to a free side handle'
     } else if (!isToy(p.hand)) blocked = full
     else if (p.hand.wrap) blocked = 'Bring a loose toy'
-    else if (box.toys.length === presentCapacity) blocked = 'Big present full'
+    else if (box.toys.length === presentCapacity) blocked = 'Big Present full'
     else if (Object.keys(box.grips).length) blocked = 'Set it down to pack'
     const score = aimScore(p, box.motion) - 0.85
     if (!other || other.blocked || (!blocked && score < aimScore(p, other.pos))) {
@@ -679,7 +679,7 @@ function placedPickup(p: Elf, s: World) {
       // The post itself blocks the ray. Other walls must still block it.
       if (n >= score || !clear(p, pos, undefined, s, b.id)) continue
       score = n
-      best = { kind: 'defense', pos, defense: b, label: 'Pick up ' + b.kind }
+      best = { kind: 'defense', pos, defense: b, label: 'Pick up ' + gearNames[b.kind] }
     }
   }
   for (const b of s.barrels) {
@@ -688,7 +688,7 @@ function placedPickup(p: Elf, s: World) {
     const n = aimScore(p, b)
     if (n >= score) continue
     score = n
-    best = { kind: 'barrel', pos: b, barrel: b, label: 'Pick up barrel' }
+    best = { kind: 'barrel', pos: b, barrel: b, label: 'Pick up Barrel' }
   }
   return best
 }
@@ -703,7 +703,7 @@ function nearbyTarget(
     return {
       kind: 'place',
       pos,
-      label: 'Set down barrel',
+      label: 'Set down Barrel',
       blocked: p.sled ? 'Dismount to set down' : pos.blocked,
     }
   }
@@ -718,8 +718,7 @@ function nearbyTarget(
     return {
       kind: 'eat',
       pos: p,
-      label:
-        (p.hand.kind === 'cocktail' ? 'Drink ' : 'Eat ') + gearNames[p.hand.kind].toLowerCase(),
+      label: (p.hand.kind === 'cocktail' ? 'Drink ' : 'Eat ') + gearNames[p.hand.kind],
       blocked: p.hand.kind === 'handJam' && p.hp >= maxHealth(s, p) ? 'Health full' : undefined,
     }
   }
@@ -746,7 +745,7 @@ function nearbyTarget(
       if (!crow || scoreDrop(c) < scoreDrop(crow)) crow = c
     }
     if (crow && (!drops.length || scoreDrop(crow) < scoreDrop(drops[0])))
-      return { kind: 'crow', pos: crow, crow, label: 'Pick up crow body' }
+      return { kind: 'crow', pos: crow, crow, label: 'Pick up ' + gearNames.crowBody }
   }
   const carcass = inside ? undefined : carcassTarget(s, p)
   const chop: Target | undefined = carcass && {
@@ -773,8 +772,8 @@ function nearbyTarget(
       const name =
         drop.source && drop.item.kind === 'bundle'
           ? drop.item.items[0] === 'wood'
-            ? 'log'
-            : ingredients[drop.item.items[0]].singular
+            ? 'Log'
+            : ingredientName(drop.item.items[0])
           : itemName(drop.item)
       return { kind: 'drop', pos: drop, drop, cut, label: 'Pick up ' + name }
     }
@@ -784,7 +783,7 @@ function nearbyTarget(
   if (grip && (!grip.blocked || (!cut && !stationAt(p, s) && !v)))
     return {
       kind: 'saw',
-      label: 'Lift two-handled saw',
+      label: 'Lift ' + gearNames.saw,
       pos: grip.spot,
       saw: grip.saw,
       blocked: grip.blocked,
@@ -852,7 +851,7 @@ function nearbyTarget(
     aimScore(p, snowPile) < score &&
     aiming(p, snowPile, tune.reach.drop, 0.63, 'snowballs', s)
   ) {
-    best = { kind: 'snowball', pos: snowPile, label: 'Pick up snowball' }
+    best = { kind: 'snowball', pos: snowPile, label: 'Pick up ' + gearNames.snowball }
     score = aimScore(p, snowPile)
   }
   for (const fountain of s.defenses) {

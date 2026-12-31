@@ -20,9 +20,9 @@ Each slap takes 167 ms to land. Slaps against enemies can start 540 ms apart. A 
 
 A wolf takes nine hits. A solo player who tapped as quickly as possible landed six in the browser before the third bite, leaving the wolf at 26 HP. A second player can interrupt a wolf or guard by landing a slap less than 520 ms after a teammate's slap. The two players see the same shove and hear a heavier impact. Practice also calls out a team hit.
 
-## Candy cane and bone knife
+## Candy Cane and Bone Knife
 
-In the campaign, unlock Bone knife after Sharpened candy cane for 2 Dream points. Craft it from a single bone at the Workbench. Both weapons swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
+In the campaign, unlock Bone Knife after Sharpened Candy Cane for 2 Dream points. Craft it from a single bone at the Workbench. Both weapons swing every 420 ms. A regular hit deals 8 damage and a counter deals 11. Twelve regular hits kill a fresh wolf. A solo player trading blows at full speed can land the last hit just before the third bite. After a shove, the wolf resists further shoves for 2.05 seconds. Use the faster follow-ups to deal damage, and watch for a bite even while your hits are landing.
 
 ## Other encounters
 

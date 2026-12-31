@@ -10,7 +10,7 @@ For a team lift, a free-handed elf presses E beside a loop and sees that side ti
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 
-Follow the **Outpost** signs and steer wide of lamps and ice on the way back to camp. Allow about three minutes per 100 metres for two elves in step. **Nimbleness** cuts that to about two and a half minutes. With that upgrade and **Snowshoes** or **Cross-country skis** on both carriers, allow about two minutes per 100 metres. Stopping, taking detours or pulling against one another adds time.
+Follow the **Outpost** signs and steer wide of lamps and ice on the way back to camp. Allow about three minutes per 100 metres for two elves in step. **Nimbleness** cuts that to about two and a half minutes. With that upgrade and **Snowshoes** or **Cross-Country Skis** on both carriers, allow about two minutes per 100 metres. Stopping, taking detours or pulling against one another adds time.
 
 ## Pulling on the ropes
 

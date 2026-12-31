@@ -1800,7 +1800,7 @@ test('Swift mill speeds up both wheels and the tank without replacing the recipe
   s.owned.push('swiftMill')
   frame()
   assert(base.getObjectByName('Booster')!.visible)
-  assert(!('swift' in uniforms), 'Swift mill changes the clock, without a shader overlay')
+  assert(!('swift' in uniforms), 'Swift Mill changes the clock, without a shader overlay')
   assert.equal(uniforms.recipe.value, 2)
   assert(uniforms.t.value - time > time)
   for (const [i, w] of wheels.entries())

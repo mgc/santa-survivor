@@ -79,7 +79,7 @@ Wisps and predators arrive at the start of dusk. Dusk is included in the shift t
 Two elves on Easy Quick Game owe 11 wooden cars, 11 trains and two pine birds. Start with a car and keep the mill working. Expect unfinished gifts to carry into day two.
 
 1. Pick up two pieces of wood in the yard with **E**. Unload at the shared chest or bring the bundle straight to the Magic Mill.
-2. Use **Tab** at the mill, select Wooden car and queue it. The wheels turn and mint-green lights swirl in the tank. While it runs, head up the lane for two sticks and a stone to make an axe.
+2. Use **Tab** at the mill, select Wooden Car and queue it. The wheels turn and mint-green lights swirl in the tank. While it runs, head up the lane for two sticks and a stone to make an axe.
 3. As soon as the car emerges, press **E** to take it. The order still reads **0/11**.
 4. At the wrapping table press **E**. Paper folds around the car. Stay nearby to receive the parcel, or leave it for a friend to collect.
 5. Carry the parcel to the fir. Check the preview and press **E**. Everyone sees **1/11**.
@@ -108,24 +108,24 @@ Follow the **Snack bar** pin to the red counter at the right end of the workshop
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
-| Berry popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
-| Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
+| Berry Popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
+| Ice Cream Cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
 | Hotdog | 1 block of wolf meat | Jump high enough to pick pinecones from middle branches alone for 60 seconds. |
 | Bearrito | 1 block of bear meat and 1 berry | Carry 8 materials for 60 seconds, or 9 with the bear crown. Excess materials drop beside you when either bonus ends. |
-| Wisp cocktail | 2 berries, 4 wisps and 2 icicles | Deal 50% more damage with any handheld weapon for 60 seconds. Shots keep their strength in flight. |
+| Wisp Cocktail | 2 berries, 4 wisps and 2 icicles | Deal 50% more damage with any handheld weapon for 60 seconds. Shots keep their strength in flight. |
 | Hand Jam | 1 wisp and 1 berry | Restore up to half the recipient’s maximum health. Face a wounded teammate and press **E** when their name appears, or turn away to eat it yourself. Revive a downed friend first. |
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-During Slumber, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
+During Slumber, unlock **Bone Knife** after Sharpened Candy Cane or **Millinery** after Cross-Country Skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
 Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
 
 | Hat | How to obtain it | While worn |
 |---|---|---|
-| Wolfskin hat | Craft from 1 wolf head | 2× max health |
-| Fancy crow hat | Craft from 1 crow body | Jump high enough to pick pinecones from middle branches alone while wearing it. |
-| Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
+| Wolfskin Hat | Craft from 1 wolf head | 2× max health |
+| Fancy Crow Hat | Craft from 1 crow body | Jump high enough to pick pinecones from middle branches alone while wearing it. |
+| Bear Crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 
 The Snack bar charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
@@ -149,7 +149,7 @@ Learn **Recorder** after Barricade under **Defenses**. Craft it at the Workbench
 - **Chest.** Unload an entire bundle with **E**. Raw materials become shared stock. Store toys, parcels and gear individually on the 42-place shelf and retrieve them by name. A full shelf still accepts raw supplies.
 - **Workbench.** Choose a learned design and 1–20 units. A shortfall disables crafting and shows what is missing. Nothing is spent on a failed batch. Check the crafter’s hands **after** payment. If a bundle remains or the elf holds something else, every new item lands beside the bench. The shelf never catches overflow.
 - **Mill.** Queue up to 20 waiting units, even with missing ingredients. One toy runs at a time. The first waiting recipe that can be paid starts automatically, including when a helper arrives. Cancel any waiting batch. Waiting units reserve nothing. A running unit is paid and cannot be cancelled.
-- **Chute.** At three finished toys, or six with Long chute, production waits for space. **E** takes the oldest finished toy first. If the chute is empty, the emerging toy is available during the last 0.85 seconds of its cycle. Taking it finishes that toy once. **Tab** still opens the menu.
+- **Chute.** At three finished toys, or six with Long Chute, production waits for space. **E** takes the oldest finished toy first. If the chute is empty, the emerging toy is available during the last 0.85 seconds of its cycle. Taking it finishes that toy once. **Tab** still opens the menu.
 - **Loose supplies, sleds and finished goods.** Recover them by hand or unload the sled. A station cannot reach into a sled, pick up a bundle from the snow or consume a finished gift as raw stock.
 
 For example, queue a console while the team has ore but no wisp. A car queued behind it can start as soon as two pieces of wood are available. Bring a wisp to the mill and the console can start when the current toy is done and there is chute space.
@@ -160,12 +160,12 @@ Single gifts follow **mill → carry → wrap → carry → deliver**. For a [bi
 
 | Toy | Design | Materials | Base cycle | Tool to assist |
 |---|---|---|---:|---|
-| Wooden car | Wooden toys | 2 wood | 11 s | Saw or Magic wand |
-| Train | Wooden toys | 2 wood + 1 berry | 12 s | Saw or Magic wand |
-| Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw or Magic wand |
-| Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Magic wand |
-| Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Magic wand |
-| Walkie Talkie | Electronic toys | 4 ore + 4 sticks + 1 wisp | 7 s | Magic wand |
+| Wooden Car | Wooden Toys | 2 wood | 11 s | Saw or Magic Wand |
+| Train | Wooden Toys | 2 wood + 1 berry | 12 s | Saw or Magic Wand |
+| Pine Bird | Wooden Toys | 2 sticks + 1 pinecone | 12 s | Saw or Magic Wand |
+| Mechanical Robot | Mechanical Toys | 1 wood + 1 ore | 15 s | Magic Wand |
+| Game Console | Electronic Toys | 2 ore + 1 wisp | 7 s | Magic Wand |
+| Walkie Talkie | Electronic Toys | 4 ore + 4 sticks + 1 wisp | 7 s | Magic Wand |
 
 Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast with an unwrapped **Walkie Talkie**. Press **1**, **2** or **3** to stow it on your belt and keep talking while you work. An elf can listen by carrying a set or standing within 5 m of one. Santa sometimes requests sets of two to four from day 4 in Quick Game or day 7 in 12 Days.
 
@@ -173,11 +173,11 @@ Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast wit
 
 The mill works unattended. The aurora swirls above the chute even when the mill is idle. It spins faster as a toy takes shape. Mint-green ribbons swirl for wooden toys, blue and violet spirals turn for robots, and electric cyan pulses sweep through the glass for electronic toys. A glowing image of the toy turns inside the aurora at the size that fits the slot. It drops out of sight just before the doors open. The tank flashes gold when a toy is ready. The chimney stays lit while a toy is waiting.
 
-**Swift mill** shortens new cycles by 25%. The wheels turn faster and the aurora spins three times as fast.
+**Swift Mill** shortens new cycles by 25%. The wheels turn faster and the aurora spins three times as fast.
 
-**Wooden toys.** Bring the [two-handled saw](#two-handled-saw) to the chute. Each matched stroke takes 0.64 seconds off the current toy.
+**Wooden Toys.** Bring the [two-handled saw](#two-handled-saw) to the chute. Each matched stroke takes 0.64 seconds off the current toy.
 
-**Magic wand.** Learn the wand after Pickaxe, then craft one from a stick and a piece of ore. Beside the mill, click or press **C** to use the wand. Hold to keep casting. While the tip sparkles, the mill makes any toy 30% faster. Multiple wands share the same bonus.
+**Magic Wand.** Learn the wand after Pickaxe, then craft one from a stick, a piece of ore and a wisp. Beside the mill, click or press **C** to use the wand. Hold to keep casting. While the tip sparkles, the mill makes any toy 30% faster. Multiple wands share the same bonus.
 
 **Scissors.** Each click takes 0.51 seconds off a fold. Allow 0.22 seconds between clicks.
 
@@ -187,15 +187,15 @@ The red mat wraps one toy at a time. **E** starts the fold with the elf’s curr
 
 | Finish | Fold time | Bonus when delivered |
 |---|---:|---:|
-| Basic paper | 3.2 s | 0 |
-| Fancy paper | 4 s | +1 |
-| Gift bag | 0.75 s | 0 |
+| Basic Paper | 3.2 s | 0 |
+| Fancy Paper | 4 s | +1 |
+| Gift Bag | 0.75 s | 0 |
 
 Starting a fold draws scissors from the elf’s belt if available. Before the crew unlocks bows, the elf who started the fold receives the parcel automatically if nearby with empty hands or scissors. Otherwise anyone can take it with **E**.
 
-The **Ribbon bows** upgrade adds a green mat to the right. Once unlocked, press **E** to take a gift from the red mat. Deliver it straight to the fir or turn right and press **E** to put it on the green mat. The ribbon takes **2.4 seconds** to tie. Press **E** to take the finished gift and carry it to the fir. Any elf can collect from either mat, and both mats can run at once.
+The **Ribbon Bows** upgrade adds a green mat to the right. Once unlocked, press **E** to take a gift from the red mat. Deliver it straight to the fir or turn right and press **E** to put it on the green mat. The ribbon takes **2.4 seconds** to tie. Press **E** to take the finished gift and carry it to the fir. Any elf can collect from either mat, and both mats can run at once.
 
-A bow makes any wrapped gift fancy and adds **+1** on delivery. A bow on Fancy paper earns **+2** in total for wrapping. A gift can have only one bow.
+A bow makes any wrapped gift fancy and adds **+1** on delivery. A bow on Fancy Paper earns **+2** in total for wrapping. A gift can have only one bow.
 
 Keep the toy’s identity and finish through handoffs, storage, drops, slaps and recovery. Once a toy leaves the mill or table, nobody can pick it up there again.
 
@@ -205,11 +205,11 @@ Unlock a design during Slumber, pay materials for each unit at the Workbench, ca
 
 | Defense | Effect |
 |---|---|
-| Wooden armor | Pick up with **E** to wear. Reduces damage from enemies by 25%. Can be worn with a hat and footwear. |
+| Wooden Armor | Pick up with **E** to wear. Reduces damage from enemies by 25%. Can be worn with a hat and footwear. |
 | Barricade | Blocks a lane and intercepts attacks until broken. 180 health. |
 | Trap | Deals 40 damage and stuns enemies. Trapped elves are held for 10 seconds or until a teammate holds **E** nearby for 0.7 seconds. Resets in 12 seconds. 85 health. Face an armed trap from outside the jaws and press **E** to move it. It keeps its remaining health. |
 | Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 20 damage every 0.9 seconds. 85 health. |
-| Chocolate fountain | Face the flowing chocolate and tap E to restore full health. Each fountain serves one injured elf every 60 seconds. 85 health. |
+| Chocolate Fountain | Face the flowing chocolate and tap E to restore full health. Each fountain serves one injured elf every 60 seconds. 85 health. |
 
 Defenses can help against wildlife as well as Santa. They stay where placed and keep their damage. The crew can craft and place more during the siege.
 
@@ -229,9 +229,9 @@ Day two adds two presents for a pair and three for crews of three to ten after d
 
 From day four, each target can shift by one present either way with equal chances for −1, 0 and +1. Slumber shows the possible range. The planner still checks materials, time and debt before issuing the order.
 
-From day three, each of **Mechanical toys** and **Electronic toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
+From day three, each of **Mechanical Toys** and **Electronic Toys** still locked adds **two basic toys** in Quick Game or **one** in 12 Days. A pair on Easy in Quick Game therefore starts day three with a target of ten with neither, eight with one, or six with both. Each unlock also introduces its own recipe to the possible orders. Day three gives the first slot to a pine bird so the crew has a reason to climb onto one another’s shoulders.
 
-In **12 Days**, Santa requires at least one new robot each morning from day 6 and one new console each morning from day 9. These toys count toward the preview total. They arrive even if the crew skipped a design, has no wisps or has a full backlog. Buy Pickaxe and Mechanical toys by night 5, then Electronic toys by night 8. Bring wisps home at dusk on day 8. Missed toys keep their original dates and can be delivered after the crew unlocks the designs.
+In **12 Days**, Santa requires at least one new robot each morning from day 6 and one new console each morning from day 9. These toys count toward the preview total. They arrive even if the crew skipped a design, has no wisps or has a full backlog. Buy Pickaxe and Mechanical Toys by night 5, then Electronic Toys by night 8. Bring wisps home at dusk on day 8. Missed toys keep their original dates and can be delivered after the crew unlocks the designs.
 
 Treat the preview as an upper bound on new work. The first shift can run over even at a steady pace. The middle shifts leave time to catch up. Save supplies and unlock faster production before the final rush. Available ingredients, already made toys, tools, outstanding orders and travel time can reduce the remaining slots or change the mix. Quick Game allows up to one missing wisp to fetch at dusk. In 12 Days, extra consoles and Walkie Talkies need banked wisps or existing toys. Every third shift prioritizes a pine bird when there’s room.
 
@@ -245,7 +245,7 @@ Lights climb the fir with progress. The star lights for today’s target, even i
 
 ### Big presents
 
-Unlock **Big present** for **6 points** on the Wrapping branch. At the Workbench spend **8 sticks** to make one. Look for the open red box on the snow outside. Bring a loose toy and press **E** to pack it. With empty hands, **R** takes the last toy back out. The lid closes when all four toys are inside.
+Unlock **Big Present** for **6 points** on the Wrapping branch. At the Workbench spend **8 sticks** to make one. Look for the open red box on the snow outside. Bring a loose toy and press **E** to pack it. With empty hands, **R** takes the last toy back out. The lid closes when all four toys are inside.
 
 Two empty-handed elves stand at opposite handles and press **E** within a second of each other. Both are needed even with a strength boost. Pull together and steer as you would with the cannon. Either elf can press **E** or **X** to put the box down. You can move a partly filled box, and unfinished boxes keep their location and contents overnight.
 
@@ -287,7 +287,7 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 
 Hold left mouse or **C** to keep chopping or mining the same target. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 
-### Two-handled saw
+### Two-Handled Saw
 
 Craft a saw at the Workbench. With empty hands, take opposite handles with **E** within one second of each other. Steer together, centre the blade on a trunk or job and release the movement keys. Both tap **A** together, then **D** together, alternating sides. Either side can start. Match taps within 360 ms and leave at least 680 ms between strokes. A missed beat moves the blade without making a cut. **X** sets the saw down.
 
@@ -326,11 +326,11 @@ The bell closes deliveries. The score settles once the square is clear. The ship
 | Deliver a mechanical robot | +1 on the day delivered |
 | Deliver a game console or Walkie Talkie | +2 on the day delivered |
 | Deliver an extra wrapped gift | +1 on the day delivered |
-| Deliver a gift in Fancy paper | +1 on the day delivered |
-| Deliver a gift with a bow | +1 on the day delivered, including on Fancy paper |
+| Deliver a gift in Fancy Paper | +1 on the day delivered |
+| Deliver a gift with a bow | +1 on the day delivered, including on Fancy Paper |
 | Deliver a full big present | Two more copies of each packed toy’s production point, robot or electronic toy bonus and any extra point, even for toys made earlier |
 
-An extra console in Basic paper with a bow earns four delivery points. That includes two for the console, one for the bow and one for the extra. Using Fancy paper brings the total to five. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
+An extra console in Basic Paper with a bow earns four delivery points. That includes two for the console, one for the bow and one for the extra. Using Fancy Paper brings the total to five. A stored toy earns its production point once. Wrapping, carrying, normal order credit and Workbench gear add no base points. Four toys made on day two, one extra delivered and two quality finishes earn **4 + 1 + 2 = 7**. The team adds seven to both its run score and spendable bank. Only the bank changes when spending.
 
 After tally on every night before Christmas Eve, a positive balance opens **Slumber**. An empty bank skips directly to morning. Night one always opens after a completed shift. The night of December 23 is the last opportunity to spend. Christmas Eve still earns points. A wipe during a shift ends it before tally and leaves only previously settled points in the score.
 
@@ -338,7 +338,7 @@ After tally on every night before Christmas Eve, a positive balance opens **Slum
 
 **Slumber** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
-The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Nimbleness**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
+The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Nimbleness**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift Mill** or **Gift Bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
 
 In Quick Game, **Nimbleness** and **Sled** cost six points together. **Nimbleness** and **Snowshoes** cost seven solo, eight for two to four elves or nine for five to ten. Add two points for the Sled. In 12 Days, [difficulty raises each design price](difficulty-tuning.md#tuning-a-workshop-together). The dawn roster sets the shared Snowshoes price for the night, even if someone joins late.
 
@@ -346,16 +346,16 @@ For example, an Easy pair making seven toys in Quick Game earns eight points wit
 
 ### Unlock inventory
 
-The crew starts with **Wooden toys, Basic paper and Axe**. A design gives the team permission to craft any number of physical units, each paid for separately.
+The crew starts with **Wooden Toys, Basic Paper and Axe**. A design gives the team permission to craft any number of physical units, each paid for separately.
 
 Follow the lines from the center of the snowflake. Each node opens the next choices along its line. At a fork either path is available once the shared node and any listed requirements on other arms are unlocked.
 
 | Branch | Design and point price | Requirement and effect |
 |---|---|---|
-| Wrapping | Fancy paper 4 · Ribbon bows 5 · Gift bag 3 | Each branches from Basic paper. See [fold times and bonuses](#wrapping-paper-station). |
-| Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
-| Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
-| Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
+| Wrapping | Fancy Paper 4 · Ribbon Bows 5 · Gift Bag 3 | Each branches from Basic Paper. See [fold times and bonuses](#wrapping-paper-station). |
+| Wrapping | Big Present 6 | Branches from Basic Paper. [Pack four loose toys and carry together](#big-presents). |
+| Toys | Mechanical Toys 3 · Electronic Toys 4 | Mechanical Toys require Wooden Toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
+| Toys | Swift Mill 16 · Long Chute 12 | Swift Mill follows Wooden Toys and shortens cycles. Long Chute follows Swift Mill and adds three output spaces. |
 | Mobility | Nimbleness 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
 
 Press **E** on a finished pair of snowshoes or skis to wear it. Each pair adds 30% of base speed on snow and keeps the wearer above drifts. The old pair drops beside the elf. Snowshoes grip solid ice. On skis, release **W** to glide, steer with the camera or **A/D** and brake with **S**. Steep descents can reach 24 m/s. Press **Space** during a glide to jump with your current momentum. A hard crash costs 35 HP. The skis and the item in your hand fall to the ground. Anyone can pick up the skis.
@@ -364,30 +364,30 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 
 | Workbench design | Base points | Requires | Per unit |
 |---|---:|---|---|
-| Big present | 6 | Basic paper | 8 sticks |
+| Big Present | 6 | Basic Paper | 8 sticks |
 | Axe | Starting | — | 2 sticks + 1 stone |
 | Wood | Starting | — | 4 sticks |
 | Pickaxe | 2 | Axe | 1 stick + 2 stones |
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
-| Magic wand | 6 | Pickaxe | 1 stick + 1 ore |
+| Magic Wand | 6 | Pickaxe | 1 stick + 1 ore + 1 wisp |
 | Sled | 2 | Nimbleness | 3 wood + 1 stick |
 | Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Nimbleness | 3 sticks per pair |
-| Cross-country skis | 6 | Nimbleness | 2 sticks + 2 wood |
-| Millinery | 4 | Cross-country skis | 1 wolf head or 1 crow body, depending on the hat |
-| Sharpened candy cane | 1 | — | 1 stick + 1 berry |
-| Bone knife | 2 | Sharpened candy cane | 1 bone |
-| Sword | 12 | Bone knife and Pickaxe | 1 wood + 1 ore |
-| Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
+| Cross-Country Skis | 6 | Nimbleness | 2 sticks + 2 wood |
+| Millinery | 4 | Cross-Country Skis | 1 wolf head or 1 crow body, depending on the hat |
+| Sharpened Candy Cane | 1 | — | 1 stick + 1 berry |
+| Bone Knife | 2 | Sharpened Candy Cane | 1 bone |
+| Sword | 12 | Bone Knife and Pickaxe | 1 wood + 1 ore |
+| Bow | 10 | Sharpened Candy Cane | 2 sticks + 1 wood |
 | Shotgun | 24 | Bow and Pickaxe | 2 wood + 3 ore |
-| Grenade | 9 | Sharpened candy cane and Pickaxe | 1 icicle + 1 ore |
+| Grenade | 9 | Sharpened Candy Cane and Pickaxe | 1 icicle + 1 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
-| Wooden armor | 4 | Barricade | 8 sticks |
-| Turret | 26 | Wooden armor and Pickaxe | 2 wood + 2 ore |
+| Wooden Armor | 4 | Barricade | 8 sticks |
+| Turret | 26 | Wooden Armor and Pickaxe | 2 wood + 2 ore |
 | Recorder | 2 | Barricade | 4 sticks |
-| Chocolate fountain | 4 | Recorder | 8 sticks + 4 pinecones + 4 icicles |
+| Chocolate Fountain | 4 | Recorder | 8 sticks + 4 pinecones + 4 icicles |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
-| Explosive barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
+| Explosive Barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
 
 ### Spending together
 
@@ -425,7 +425,7 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 - **Right-click** with a melee weapon near danger to guard for 0.9 seconds. Face a ground attacker. Guard just before contact to parry and open a counterattack. A later impact into an existing guard deals reduced damage. An overhead guard can deflect a crow from any direction.
 - **Shift** dodges along the movement direction or backwards from rest. Dodge and guard require nearby danger and footing on the ground. Watch for the next attack during recovery.
 - **Bow** shots follow the sight and drop with distance. Hold left mouse or **C** to draw, then release to fire. The gold ring marks full power after 1.5 seconds. A short draw is slower and hits more softly. Right-click to lower the bow. Arrows stay in the snow or your target for 30 seconds. The **shotgun** hits a short spread. A **grenade** is single-use, arcs toward the preview and bursts into fire and fragments on landing. Cover matters. Weapons and blasts can wound friends. Watch for the amber warning when aiming through a teammate.
-- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive barrel after Trap and Pickaxe on the Defenses branch to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. Ramming a barrel on skis or with a sled detonates it immediately. A hard hit on horseback at full gallop also sets it off and downs both riders. Keep this a discovery in play.
+- **Barrels** start in two pairs, one in the yard and one at Split Crown. Unlock Explosive Barrel after Trap and Pickaxe on the Defenses branch to make more at the Workbench. Carry and reposition an unlit barrel with **E**. A hit, shot, enemy strike or nearby explosion lights a 2.2-second fuse. Ramming a barrel on skis or with a sled detonates it immediately. A hard hit on horseback at full gallop also sets it off and downs both riders. Keep this a discovery in play.
 
 ## Christmas Eve
 
@@ -525,7 +525,7 @@ Press **L** for fullscreen. The game tries to capture the mouse when play starts
 |---|---|
 | Open the bench one stick short. Have a helper approach, retreat and return. | The live count and Craft button follow the helper. An unaffordable batch spends nothing. |
 | Take a toy or land the last saw stroke just as it exits. Wrap and deliver it. | One toy, one payment per unit, one delivery. Neither empty station offers an invisible pickup. |
-| Unlock Fancy paper, select Basic manually, then unlock Ribbon bows. Wrap a toy and add a bow. Unlock Gift bag next. | Basic stays selected when bows unlock. Both mats require manual pickup. The bow earns one point on delivery. Gift bag becomes everyone’s default at the next dawn. |
+| Unlock Fancy Paper, select Basic manually, then unlock Ribbon Bows. Wrap a toy and add a bow. Unlock Gift Bag next. | Basic stays selected when bows unlock. Both mats require manual pickup. The bow earns one point on delivery. Gift Bag becomes everyone’s default at the next dawn. |
 | Swing two axes at the last log. Ride home with two riders and a pusher. | One log remains to collect. Riders occupy separate seats. Releasing the handles frees the pusher. |
 | Change a teammate’s proposed upgrade after one vote. Join midway through the next shift. | The ready elf stays ready and the five-second timer keeps counting down. The new elf keeps today’s target and affects tomorrow’s plan. |
 | Let the last standing elf fall before the bell. Repeat during the siege. | Both end on the fallen crew. Only the siege result includes the Christmas Eve tally. |

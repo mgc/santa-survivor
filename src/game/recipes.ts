@@ -55,7 +55,7 @@ export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
   pickaxe: { stick: 1, stone: 2 },
   saw: { wood: 1, stone: 2 },
   scissors: { stick: 1, ore: 1 },
-  wand: { stick: 1, ore: 1 },
+  wand: { stick: 1, ore: 1, wisp: 1 },
   sled: { wood: 3, stick: 1 },
   shoes: { stick: 3 },
   skis: { wood: 2, stick: 2 },

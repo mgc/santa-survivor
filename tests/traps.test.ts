@@ -25,7 +25,7 @@ test('a placed trap can be recovered and moved without losing its identity or re
   const trap = s.defenses[0]
   trap.hp -= 60
   const peer = replica(t.game)
-  assert.equal(target(a, s)?.label, 'Pick up trap')
+  assert.equal(target(a, s)?.label, 'Pick up Trap')
   t.ok('a', 'e', { choice: 'trap', id: trap.id })
   for (const view of [s, peer.sync(), peer.join()]) {
     assert.deepEqual(view.players.a.hand, { id: trap.id, kind: 'trap', defenseHP: 25 })

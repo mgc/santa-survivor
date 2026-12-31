@@ -76,7 +76,7 @@ On Hard, 27 of 54 crews without a saw converted sticks, up to six wood per campa
 | Eight-elf plan | Normal wood without / with saw | Crafted wood without / with saw | First load home on day 3 |
 | --- | ---: | ---: | ---: |
 | Balanced, seed 805 | 233 / 171 | 0 / 0 | 82.2 s |
-| Wooden toys, seed 810 | 236 / 231 | 6 / 0 | 68.7 s |
+| Wooden Toys, seed 810 | 236 / 231 | 6 / 0 | 68.7 s |
 
 A felled tree can change the later toy mix. The balanced route made 156 toys without the saw and 157 with it. The wooden route made 165 in both cases. The trip can occupy two elves during a busy morning. These routes assume the pair hits every stroke.
 
@@ -93,7 +93,7 @@ Vacation means the crew delivered everything by the final bell. Freedom means Sa
 | 12 Days | Medium | 36/54 | 18 | 0 | 140.9 s | 195.5 s | 0/540 |
 | 12 Days | Hard | 36/54 | 18 | 0 | 158.8 s | 202.9 s | 4/540 |
 
-In 12 Days, all 18 crews per difficulty that skipped at least one toy design faced Santa. Crews that stopped at Mechanical toys owed four consoles. Crews that stayed with wooden toys owed those consoles and seven robots. All 54 crews repelled Santa. The other strategies bought both designs and banked wisps ahead of the daily console orders. Four settled shifts on Hard needed a dusk delivery.
+In 12 Days, all 18 crews per difficulty that skipped at least one toy design faced Santa. Crews that stopped at Mechanical Toys owed four consoles. Crews that stayed with wooden toys owed those consoles and seven robots. All 54 crews repelled Santa. The other strategies bought both designs and banked wisps ahead of the daily console orders. Four settled shifts on Hard needed a dusk delivery.
 
 * Both Easy defeats came on day eight for pairs on the balanced and wisp-banking routes, seeds 43 and 44.
 * Six Hard crew sizes lost 20, 30 or 40 seconds every morning after day one. All 18 reached Vacation. With a 30-second delay the pair carried one gift into day eleven and the eight-elf crew carried one into day three. With a 40-second delay the six-, eight- and ten-elf crews carried one into day three. All caught up the following morning.

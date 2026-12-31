@@ -21,7 +21,7 @@ After 15 seconds without a signal from an enabled mic, the game suggests checkin
 
 ## Walkie Talkies
 
-Learn **Electronic toys** and queue two **Walkie Talkies** at the Magic Mill. Each takes **4 ore, 4 sticks and 1 wisp**. Join voice with **Y**. Choose **Listen only** to receive calls without a microphone.
+Learn **Electronic Toys** and queue two **Walkie Talkies** at the Magic Mill. Each takes **4 ore, 4 sticks and 1 wisp**. Join voice with **Y**. Choose **Listen only** to receive calls without a microphone.
 
 Carry an unwrapped set in your hand or press **1**, **2** or **3** to stow it on your belt. **Hold T** to broadcast, even while using a tool. The Voice button reads **On air**. Release T to return to your previous mic setting. Open mic alone never broadcasts. Dropping, losing or wrapping the transmitting radio ends the call.
 

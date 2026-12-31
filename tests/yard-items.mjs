@@ -41,7 +41,7 @@ try {
   await key(blue, 'e')
   await both((a) => a.s.defenses.length === 1, 'trap placed')
   const serial = blue.s.defenses[0].id
-  await blue.page.locator('#prompt').filter({ hasText: 'Pick up trap' }).waitFor()
+  await blue.page.locator('#prompt').filter({ hasText: 'Pick up Trap' }).waitFor()
   await sleep(160)
   await key(blue, 'e')
   await both(
@@ -176,7 +176,7 @@ try {
   assert.doesNotMatch(await blue.page.locator('#labels').innerText(), /\bSnowballs\b/i)
   await shot(blue, 'pile')
   t.pose(1, x, z + 1.8, 0)
-  await prompt.filter({ hasText: 'Pick up snowball' }).waitFor({ timeout: 4000 })
+  await prompt.filter({ hasText: 'Pick up Snowball' }).waitFor({ timeout: 4000 })
   await sleep(360)
   assert.doesNotMatch(await blue.page.locator('#labels').innerText(), /\bSnowballs\b/i)
   await shot(blue, 'snowballs')
@@ -246,7 +246,7 @@ try {
   if (await menu.isVisible()) await key(blue, 'Tab')
   t.pose(0, 2, 5.7)
   t.pose(1, 0, 8)
-  await prompt.filter({ hasText: 'Set down barrel' }).waitFor()
+  await prompt.filter({ hasText: 'Set down Barrel' }).waitFor()
   await sleep(500)
   await shot(blue, 'barrel-placement')
   await key(blue, 'e')
@@ -255,7 +255,7 @@ try {
     'unlit barrel on the snow',
   )
   t.pose(1, 0, 7.1)
-  await prompt.filter({ hasText: 'Pick up barrel' }).waitFor()
+  await prompt.filter({ hasText: 'Pick up Barrel' }).waitFor()
   const beforeBlast = blue.p.hp
   await key(blue, 'f')
   await both(

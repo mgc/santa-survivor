@@ -186,7 +186,7 @@ try {
   )
   await sleep(800)
   room.pose(1, q.x - 1.2, q.z)
-  await shown('#prompt', 'Pick up pinecone')
+  await shown('#prompt', 'Pick up Pinecone')
   await key(guest, 'e')
   await both(
     (a) => count(a) === 0 && a.s.players[guest.id].hand?.items?.[0] === 'cone',
@@ -257,7 +257,7 @@ try {
   await look(guest, 0, Math.round((pitch - neutralAngle) / 0.003))
   await shown('#labels .gear:not(.bearing)', 'Axe · 11 m')
   await shown('#labels .gear.bearing', 'Bow')
-  await shown('#labels .gear.bearing.left', 'Two-handled saw · 29 m')
+  await shown('#labels .gear.bearing.left', 'Two-Handled Saw · 29 m')
   assert.equal(await page.locator('#labels .gear:visible').count(), 3)
   await shot(guest, 'dropped-gear')
   await look(guest, Math.PI)

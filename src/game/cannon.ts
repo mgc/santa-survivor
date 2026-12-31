@@ -116,7 +116,7 @@ export function requestPresent(
   const slot = presentSlot(s, p, box)
   if (slot === undefined) return
   if (action === 'grab' && slot < 0) return 'Move to the other side'
-  if (action === 'pack' && box.toys.length >= presentCapacity) return 'Big present full'
+  if (action === 'pack' && box.toys.length >= presentCapacity) return 'Big Present full'
   const toy = action === 'pack' ? p.hand?.id : action === 'unpack' ? box.toys.at(-1)?.id : undefined
   const order = {
     id: ++s.serial,

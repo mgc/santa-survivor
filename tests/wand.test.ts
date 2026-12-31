@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { productIds, type Product } from '../src/game/items.ts'
 import { canCast, casting, cycle, hurry, queue } from '../src/game/machine.ts'
 import { tune } from '../src/game/rules.ts'
-import { recipes } from '../src/game/recipes.ts'
+import { benchCost, recipes } from '../src/game/recipes.ts'
 import { mill } from '../src/game/yard.ts'
 import { dancePeriod, wandDance } from '../src/stride.ts'
 import { Trial } from './simulation.ts'
@@ -156,7 +156,7 @@ test('ice cream, Swift mill and wand rates compose without losing progress at th
   assert(!car.fastUntil)
 })
 
-test('a wand needs Pickaxe, one stick and one ore at the workbench', () => {
+test('a wand needs Pickaxe, one stick, one ore and one wisp at the workbench', () => {
   const t = new Trial()
   t.settings('a', 'bench')
   const order = { choice: 'wand' }
@@ -164,9 +164,24 @@ test('a wand needs Pickaxe, one stick and one ore at the workbench', () => {
   t.s.made = 8
   t.next('pickaxe', 'wand')
   t.settings('a', 'bench')
-  assert.equal(t.send('a', 'craft', order), 'Need 1 stick + 1 ore')
-  t.s.stock.stick = t.s.stock.ore = 1
+  assert.equal(benchCost('wand'), '1 stick + 1 ore + 1 wisp')
+  assert.equal(t.send('a', 'craft', order), 'Need 1 stick + 1 ore + 1 wisp · Wisp Fen at dusk')
+  const stock = t.s.stock
+  Object.assign(stock, { stick: 1, ore: 1, wisp: 1 })
+  for (const [ingredient, message] of [
+    ['stick', 'Need 1 stick'],
+    ['ore', 'Need 1 ore'],
+    ['wisp', 'Need 1 wisp · Wisp Fen at dusk'],
+  ] as const) {
+    stock[ingredient] = 0
+    const before = { ...stock }
+    assert.equal(t.send('a', 'craft', order), message)
+    assert.deepEqual(t.s.stock, before)
+    stock[ingredient] = 1
+  }
   t.ok('a', 'craft', order)
   assert.equal(t.a.hand?.kind, 'wand')
-  assert.equal(t.s.stock.stick + t.s.stock.ore, 0)
+  assert.equal(t.s.stock.stick, 0)
+  assert.equal(t.s.stock.ore, 0)
+  assert.equal(t.s.stock.wisp, 0)
 })

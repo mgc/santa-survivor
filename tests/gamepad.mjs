@@ -406,7 +406,7 @@ async function campaign() {
     const head = () => red.s.dropped.find((d) => d.item.kind === 'wolfHead')
     await until(head, 3500, 'RT harvests wolf')
     t.pose(0, head().x - aim.x, head().z - aim.z, red.p.yaw)
-    await text('#prompt', 'Pick up Wolf head')
+    await text('#prompt', 'Pick up Wolf Head')
     await text('#prompt kbd', 'X')
     await tap(2)
     await until(() => red.p.hand?.kind === 'wolfHead')
@@ -416,7 +416,7 @@ async function campaign() {
       const spot = { x: p.x, z: p.z }
       s.dropped.push({ ...spot, from: spot, at: s.now, item: { kind: 'wolfHat', id: ++s.serial } })
     })
-    await text('#prompt', 'Wear Wolfskin hat')
+    await text('#prompt', 'Wear Wolfskin Hat')
     await text('#prompt kbd', 'X')
     await tap(2)
     await until(() => crownFor(red.s, red.p)?.kind === 'wolfHat')

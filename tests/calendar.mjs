@@ -74,7 +74,7 @@ try {
       await see('.order-book', 'At least 1 robot daily from day 6.')
       await see('.order-book', 'At least 1 console daily from day 9.')
       if (day > 1)
-        await see('.order-book', day === 6 ? 'Unlock Mechanical toys' : 'Unlock Electronic toys')
+        await see('.order-book', day === 6 ? 'Unlock Mechanical Toys' : 'Unlock Electronic Toys')
       await Promise.all(d.crew.map((a) => a.page.keyboard.press('x')))
     }
     if (day === 10) await see('#shift-ribbon', 'Save sticks. Four make one wood at the Workbench.')
@@ -140,7 +140,7 @@ try {
     if (day === 5 || day === 8) {
       await see('#planning', 'At least 1 robot daily from day 6.')
       await see('#planning', 'At least 1 console daily from day 9.')
-      await see('#plan h2', day === 5 ? 'Pickaxe' : 'Electronic toys')
+      await see('#plan h2', day === 5 ? 'Pickaxe' : 'Electronic Toys')
     }
     if (day === 6 || day === 9) {
       await see('#planning', 'Plus 1 unfinished toy')
@@ -163,19 +163,19 @@ try {
       // Both advanced designs are owned. The crew can still invest in
       // the mill or prepare to fight, and either player can reconsider.
       const mill = '#planning [data-select="swiftMill"]'
-      await see(mill, 'Swift mill')
-      await see('#planning [data-select="cane"]', 'candy cane')
+      await see(mill, 'Swift Mill')
+      await see('#planning [data-select="cane"]', 'Candy Cane')
       assert.doesNotMatch(await red.page.innerText(mill), /−/)
       const bank = red.s.bank
       await red.page.click(mill)
       await red.page.click('[data-buy="swiftMill"]')
       await everyone((a) => a.s.chosen.swiftMill)
-      await see('#planning [data-select="bag"]', 'Gift bag')
+      await see('#planning [data-select="bag"]', 'Gift Bag')
       assert.equal(await blue.page.innerText('#tomorrow'), preview)
       await blue.page.click('[data-node="swiftMill"]')
       await blue.page.click('[data-undo="swiftMill"]')
       await everyone((a) => !a.s.chosen.swiftMill && a.s.bank === bank)
-      await see(mill, 'Swift mill')
+      await see(mill, 'Swift Mill')
     }
     await Promise.all(d.crew.map((a) => a.page.click('[data-ready]')))
   }

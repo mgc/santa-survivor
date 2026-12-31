@@ -91,7 +91,7 @@ try {
   await sleep(680)
   await shot(red, 'drops')
   await near(blue, head, 1.3)
-  await prompt(blue, 'Pick up Wolf head')
+  await prompt(blue, 'Pick up Wolf Head')
   await shot(blue, 'wolf-head')
   await key(blue, 'e')
   const worn = (q, who = blue) => wornHat(q.s, q.s.players[who.id])
@@ -117,7 +117,7 @@ try {
     await key(blue, 'e')
     await both((q) => worn(q) === kind && !loose(q, kind), 'wear ' + kind)
   }
-  await hatRecipe('wolfHat', 'Wolfskin hat')
+  await hatRecipe('wolfHat', 'Wolfskin Hat')
   assert.equal(blue.p.pack[0].kind, 'axe')
   await both((q) => q.s.players[blue.id].hp === 200, 'double health on both clients')
   await blue.page.locator('#belt').filter({ hasText: '2× max health' }).waitFor()
@@ -181,7 +181,7 @@ try {
   const fallen = (q) => q.s.corpses.find((b) => b.kind === 'crow')
   await both((q) => !q.s.crows.length && fallen(q), 'falling crow')
   await near(blue, fallen(blue), 1.45)
-  await prompt(blue, 'Pick up crow body')
+  await prompt(blue, 'Pick up Crow Body')
   await sleep(490)
   await shot(blue, 'crow')
   await key(blue, 'e')
@@ -191,14 +191,14 @@ try {
   )
   assert(blue.p.pack.some((k) => k?.kind === 'boneKnife'))
   await shot(blue, 'carrying-crow')
-  await hatRecipe('crowHat', 'Fancy crow hat')
+  await hatRecipe('crowHat', 'Fancy Crow Hat')
   await both((q) => loose(q, 'wolfHat')?.item.id === head.item.id, 'wolfskin landed on the ground')
   await blue.page.locator('#belt').filter({ hasText: 'Jump for pinecones' }).waitFor()
   await sleep(1100)
   await shot(blue, 'crow-hat')
   await portrait('crow-portrait')
   await near(red, loose(red, 'wolfHat'), 1.2)
-  await prompt(red, 'Wear Wolfskin hat')
+  await prompt(red, 'Wear Wolfskin Hat')
   await key(red, 'e')
   await both(
     (q) => worn(q, red) === 'wolfHat' && worn(q) === 'crowHat' && !loose(q, 'wolfHat'),
@@ -244,7 +244,7 @@ try {
   await sleep(1100)
   await shot(blue, 'bear-crown')
   await near(red, loose(red, 'crowHat'), 1.2)
-  await prompt(red, 'Wear Fancy crow hat')
+  await prompt(red, 'Wear Fancy Crow Hat')
   await key(red, 'e')
   await both(
     (q) => worn(q, red) === 'crowHat' && worn(q) === 'bearCrown' && loose(q, 'wolfHat'),

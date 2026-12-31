@@ -44,7 +44,7 @@ try {
   await Promise.all([face(red, keg, -26), look(blue, bearing(watch, start), -27)])
   await sleep(650)
   assert.equal(target(red.p, red.s)?.kind, 'barrel')
-  await red.page.getByText('Pick up barrel', { exact: false }).first().waitFor({ timeout: 2000 })
+  await red.page.getByText('Pick up Barrel', { exact: false }).first().waitFor({ timeout: 2000 })
   await shots(crew, 'ridge')
   await key(red, 'e')
   await agree(

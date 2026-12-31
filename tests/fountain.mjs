@@ -124,7 +124,7 @@ try {
   await checkLinks('craft')
   const id = red.p.hand.id
   await position(red, 0, 9)
-  await prompt(red, 'Place Chocolate fountain')
+  await prompt(red, 'Place Chocolate Fountain')
   await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 15000 })
   if (await blue.page.locator('#lesson').isVisible()) await key(blue, 'j')
   await shot(red, 'preview')

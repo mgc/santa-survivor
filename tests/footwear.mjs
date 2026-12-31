@@ -74,7 +74,7 @@ try {
   await place(blue, bench.x, bench.z + 1.65, 0)
   for (const [kind, name] of [
     ['shoes', 'Snowshoes'],
-    ['skis', 'Cross-country skis'],
+    ['skis', 'Cross-Country Skis'],
   ]) {
     await prompt(blue, 'Workbench')
     await key(blue, 'e')
@@ -106,7 +106,7 @@ try {
 
   for (const [wearer, kind, name] of [
     [red, 'shoes', 'Snowshoes'],
-    [blue, 'skis', 'Cross-country skis'],
+    [blue, 'skis', 'Cross-Country Skis'],
   ]) {
     await place(wearer, wearer === blue ? 2 : -2, 12, 0)
     const id = wearer.p.footwear.id
@@ -184,7 +184,7 @@ try {
   for (const q of d.crew) assert.equal(await impacts(q), 3, 'one additional impact on crashing')
   await sleep(650)
   await look(blue, bearing(blue.p, loose(blue, 'skis')))
-  await prompt(blue, 'Wear Cross-country skis')
+  await prompt(blue, 'Wear Cross-Country Skis')
   await key(blue, 'e')
   await both(
     (q) => q.s.players[blue.id].footwear?.id === skis && !loose(q, 'skis'),

@@ -342,7 +342,7 @@ function tomorrow(s: World, crew: number) {
   const hint = !known(s, 'pickaxe')
     ? '<small>Start with the <button data-select="pickaxe">Pickaxe ↗</button></small>'
     : !mechanical
-      ? '<small>Unlock Mechanical toys first.</small>'
+      ? `<small>Unlock ${designs.mechanical.name} first.</small>`
       : ''
   let label = target === minimum ? 'Order reduced' : 'Unlock to reduce the order'
   if (!each) label = 'Toy designs'
