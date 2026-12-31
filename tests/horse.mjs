@@ -275,7 +275,14 @@ try {
   await seen((a) => a.s.players[blue.id].horse === 'rear', 'passenger with logs')
   await look(blue, -0.25)
   await keys(red, 'w')
-  await until(() => red.s.horse.motion.x > 8, 4000, 'reach ice')
+  await until(
+    () => {
+      const { x, z } = red.s.horse.motion
+      return onIce(x, z)
+    },
+    4000,
+    'reach ice',
+  )
   await keys(red, 'a')
   await until(() => red.s.horse.motion.yaw < 0.68, 2000, 'turn on ice')
   await keys(red)
@@ -286,7 +293,10 @@ try {
   }, 'sideways slide')
   for (const a of crew) assert.match(await a.page.locator('#prompt').innerText(), /Sliding/)
   await shot(blue, 'slide')
-  await seen((a) => a.s.horse.motion.x > 16 && a.s.horse.motion.vx > 3, 'carry speed across ice')
+  await seen(
+    (a) => a.s.horse.motion.x > icePatches[1].x + 2 && a.s.horse.motion.vx > 3,
+    'carry speed across ice',
+  )
   await seen((a) => !a.s.horse.motion.vx && !a.s.horse.motion.vz, 'stop on snow')
   for (const a of crew) {
     const m = a.s.horse.motion

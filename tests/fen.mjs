@@ -23,11 +23,12 @@ import { freezing, onPond, sheets, weakIce } from '../src/game/ice.ts'
 const sheet = process.argv[2] ?? 'fen'
 assert(sheets.includes(sheet))
 const hollow = sheet !== 'fen'
-const origin = hollow ? creek : pond
 const side = sheet === 'hollowNorth' ? -1 : 1
 const heading = side < 0 ? Math.PI : 0
 
 const game = await browserGame({ staged: true })
+// Opening the room selects the valley and replaces both water landmarks.
+const origin = hollow ? creek : pond
 const d = await driver(game, {
   audio: true,
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),

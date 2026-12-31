@@ -238,14 +238,18 @@ try {
   // clear of the hard trunk. The needles must not knock Green down.
   await key(red, 'x')
   await until(() => !red.p.hand)
-  const hill = timberById.get('wood9')
+  const hill = timberById.get('wood6')
   const yaw = (150 * Math.PI) / 180,
     dir = forward(yaw)
+  const beside = (distance, offset) => [
+    hill.x + dir.x * distance - dir.z * offset,
+    hill.z + dir.z * distance + dir.x * offset,
+  ]
   gear(1)
   await Promise.all([
-    place(blue, hill.x + dir.x * 1.75, hill.z + dir.z * 1.75, yaw - Math.PI, 19),
-    place(red, 35.0, -59.2, 1.455, -37),
-    place(green, 42.25, -55.7, -0.5, -20),
+    place(blue, ...beside(1.75, 0), yaw - Math.PI, 19),
+    place(red, ...beside(5, 8.2), yaw - Math.PI / 2, -37),
+    place(green, ...beside(8, 1.9), yaw - Math.PI, -20),
   ])
   await Promise.all(crew.map(clearGuide))
   await sleep(2210)
@@ -275,13 +279,13 @@ try {
   await sleep(950)
 
   // Two guest woodcutters on the same ridge at the same time.
-  const west = timberById.get('wood5'),
+  const west = timberById.get('wood10'),
     east = timberById.get('wood7')
   gear(1, 2)
   await Promise.all([
     place(blue, west.x, west.z + 1.7, 0, -20),
     place(green, east.x, east.z + 1.7, 0, 30),
-    place(red, 11.72, -77.8, 0.0, 5),
+    place(red, (west.x + east.x) / 2, (west.z + east.z) / 2 + 10, 0, 5),
   ])
   await Promise.all(crew.map(clearGuide))
   await sleep(2220)
