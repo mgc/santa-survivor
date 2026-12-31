@@ -42,7 +42,7 @@ export const tune = {
   ramSpeed: 2,
   queue: 20,
   shelf: 42,
-  // Two events per active turret, plus a simultaneous volley from the crew.
+  // A full turret volley, enemy deaths and simultaneous attacks from the crew.
   maxFlashes: 80,
   // Enough for an entire night, including over 25 minutes of continuous
   // reinforcements at the six-player spawn rate in an extended siege.

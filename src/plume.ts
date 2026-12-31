@@ -35,12 +35,20 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function plumeLayer(parent: T.Group, clock: { value: number }, capacity: number) {
+export function plumeLayer(
+  parent: T.Group,
+  clock: { value: number },
+  capacity: number,
+  space: 'local' | 'world' = 'local',
+) {
   const material = new T.ShaderMaterial({
-    uniforms: { clock, clouds: { value: turbulence } },
+    // Local discharges put their parent on the ground. A shared batch
+    // spanning the valley can be below world zero, even in midair.
+    uniforms: { clock, clouds: { value: turbulence }, groundFade: { value: space === 'local' } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
+      uniform bool groundFade;
       attribute vec4 origin;
       attribute vec4 tint;
       varying vec2 q;
@@ -52,7 +60,7 @@ export function plumeLayer(parent: T.Group, clock: { value: number }, capacity: 
         v=tint;
         v.z*=smoothstep(.74,3.3,-eye.z);
         vec2 offset=q*origin.w*vec2(1.,mix(1.069,.54,v.w));
-        altitude=origin.y+dot(offset,viewMatrix[1].xy);
+        altitude=groundFade ? origin.y+dot(offset,viewMatrix[1].xy) : 1.;
         eye.xy+=offset;
         gl_Position=projectionMatrix*eye;
       }`,

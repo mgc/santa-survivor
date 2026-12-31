@@ -15,6 +15,7 @@ import { contact, glow, Models, mix } from './models.ts'
 import { krampus } from './krampus.ts'
 import { wolfFur } from './wolf-fur.ts'
 import { guardPose } from './defense.ts'
+import type { TurretEffects } from './turret.ts'
 export { coalRelease } from './krampus.ts'
 
 const smooth = T.MathUtils.smoothstep
@@ -389,6 +390,7 @@ export function visitor(
   m: Models,
   hand?: T.Vector3,
   patrol?: ReturnType<typeof guardRanks>,
+  turrets?: TurretEffects,
 ) {
   const red = new T.MeshBasicMaterial({
     color: 0xff7137,
@@ -474,10 +476,11 @@ export function visitor(
       const wind = swinging ? clamp(1 - (e.attackAt - now) / cfg.windup, 0, 1) : 0
       const lungeTime = kind === 'minion' ? 145 : 264
       const lunge = clamp(1 - Math.abs(now - lastStrike) / lungeTime, 0, 1)
+      const sinceHit = now - (turrets?.impactAt(e.id, e.hitAt) ?? e.hitAt)
       const hit =
         (animal
-          ? smooth(now - e.hitAt, 0, 42) * (1 - smooth(now - e.hitAt, 56, 270))
-          : Math.sin(Math.PI * clamp((now - e.hitAt) / 380, 0, 1))) +
+          ? smooth(sinceHit, 0, 42) * (1 - smooth(sinceHit, 56, 270))
+          : Math.sin(Math.PI * clamp(sinceHit / 380, 0, 1))) +
         0.26 * Math.sin(Math.PI * clamp((now - (e.mitten?.at ?? 0)) / 170, 0, 1))
       if (marker && swinging && !cinema && !stunned) {
         const { target, circle, timer } = marker
@@ -703,20 +706,6 @@ export function visitor(
     current.root.visible = true
     return current
   }
-  const tracers = new T.BufferGeometry()
-  const vertices = new Float32Array(tune.maxFlashes * 6)
-  tracers.setAttribute('position', new T.BufferAttribute(vertices, 3))
-  const lines = new T.LineSegments(
-    tracers,
-    new T.LineBasicMaterial({
-      color: 0xffcf69,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
-  lines.frustumCulled = false
-  scene.add(lines)
   return (s: World, now: number, dt: number, me: Vec, cinema?: Vec & { yaw: number }) => {
     mounts.clear()
     pinned.clear()
@@ -732,7 +721,7 @@ export function visitor(
       for (const v of s.corpses) {
         if (v.kind === 'crow') continue
         if (dist(v, me) > 62 || (m.hidden(v) && !clear(me, v, undefined, s))) continue
-        const age = clamp(now - v.at, 0, fallTime)
+        const age = clamp(now - (turrets?.impactAt(v.id, v.at) ?? v.at), 0, fallTime)
         const slide = 1 - smooth(age, 0, v.kind === 'bear' ? 478 : 340)
         const x = v.x - v.dx * slide,
           z = v.z - v.dz * slide
@@ -759,26 +748,6 @@ export function visitor(
       spare[r.kind].push(r)
       assigned.delete(id)
     }
-    let n = 0
-    for (const v of s.flashes) {
-      if (n * 3 + 6 > vertices.length) break
-      const time = now - v.at
-      if (time > 163 || v.kind !== 'turret') continue
-      const f = clamp(time / 163, 0, 1)
-      const start = v.from
-      const end = v
-      const point = (k: number) => {
-        const x = mix(start.x, end.x, k),
-          z = mix(start.z, end.z, k)
-        const y = mix(1.04, v.height ?? 1.04, k) + Math.sin(Math.PI * k) * 0.21
-        vertices.set([x, elevation(x, z) + snowDepth(x, z, m.powder.value) + y, z], n++ * 3)
-      }
-      point(f)
-      point(1)
-    }
-    lines.visible = !!n
-    tracers.setDrawRange(0, n)
-    tracers.attributes.position.needsUpdate = true
     return mounts
   }
 }

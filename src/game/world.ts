@@ -254,6 +254,7 @@ export type Flash = Vec & {
   crowId?: number
   height?: number
   enemyKind?: EnemyKind
+  enemyId?: number
   weapon?: Melee
   victimId?: string
 }

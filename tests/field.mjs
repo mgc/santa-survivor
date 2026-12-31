@@ -130,6 +130,24 @@ async function defenses(d, report, t) {
     await same(d, (q) => q.s.enemies.some((e) => e.id === guard && e.hp === hp), 'guard HP ' + hp)
   }
   await same(d, (q) => !q.s.enemies.some((e) => e.id === guard), 'turret clears the guard')
+  // Each listener hears three reports at the gun, then a separate
+  // impact for each ball after its eight-metre flight.
+  for (const elf of [a, b]) {
+    await elf.page.waitForFunction(
+      () => window.readCues().filter((c) => c.name === 'powder').length >= 3,
+    )
+    const volley = await elf.page.evaluate(() =>
+      window.readCues().filter((c) => ['shot', 'shotgun', 'boom', 'powder'].includes(c.name)),
+    )
+    assert.deepEqual(
+      volley.map((c) => c.name),
+      Array(3).fill(['shotgun', 'boom', 'powder']).flat(),
+    )
+    for (const c of volley) {
+      assert.equal(c.state, 'running')
+      if (c.name === 'powder') assert(c.delay > 0.12 && c.delay < 0.18)
+    }
+  }
   const bill = { ...before }
   for (const k of ['trap', 'barricade', 'turret'])
     for (const [item, n] of Object.entries(crafts[k])) bill[item] -= n

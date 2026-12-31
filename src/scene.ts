@@ -115,7 +115,7 @@ export async function build(
     if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve, 0))
   }
   renderer.localClippingEnabled = true
-  const fx = effects(scene)
+  const fx = effects(scene, m)
   const arrivals = arrivalMagic(scene)
   let lobbySlaps = new LobbySlaps()
   const trail = tracks(renderer, scene, fx.step, m.powder)
@@ -131,7 +131,7 @@ export async function build(
   const perform = avatars.map(() => reactions())
   const outlines = avatars.map((a) => visibility(m, a))
   const pose = crewLimbs(scene, m, avatars)
-  const props = goods(scene, m, camera.position),
+  const props = goods(scene, m, camera.position, fx.turrets),
     ring = marker(scene, environment.maps.layer.beacon.value, m.powder)
   // Fit the skins before Low can simplify the animal's source triangles.
   // The hidden loading draw also warms the shared rigid coat shader.
@@ -139,7 +139,7 @@ export async function build(
   trophy(m, m.warmup, 'wolfHat')
   const hand = new T.Vector3()
   const patrol = guardRanks(scene, m)
-  const enemies = visitor(scene, m, hand, patrol)
+  const enemies = visitor(scene, m, hand, patrol, fx.turrets)
   const flock = crows(scene, m)
   const assaultFX = assault(scene)
   m.flashPosition.value = assaultFX.spill.position
