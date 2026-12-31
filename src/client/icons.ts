@@ -283,6 +283,16 @@ const designs: Record<Design, string> = {
 }
 const images = {
   ...designs,
+  cocktail:
+    ink('M18 13L24 2H29', dark, 4) +
+    ink('M18 13L24 2H29', ivory, 2) +
+    path('M14 17H18V26L23 28V30H9V28L14 26Z', gold) +
+    path('M3 10H29Q25 22 16 22Q7 22 3 10Z', mint) +
+    path('M6 12H26Q22 20 16 20Q10 20 6 12Z', '#eb2754', 'none') +
+    ink('M10 14Q12 17 14 17', ivory, 1.7) +
+    path('M9 6Q10 1 16 2Q15 7 9 6Z', green) +
+    disc(7, 7, 4, red) +
+    disc(6, 6, 1.1, ivory, 'none'),
   iceCream:
     path('M8 15H24L17 31H15Z', gold) +
     ink('M11 19L18 24M15 26L22 19M14 18L20 22', '#995229', 1.25) +

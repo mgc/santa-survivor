@@ -82,6 +82,7 @@ export type Elf = Vec & {
   swiftUntil: number
   jumpUntil: number
   strongUntil: number
+  cocktailUntil: number
   quickUntil: number
   jamAt: number
   drinkAt: number
@@ -99,6 +100,7 @@ export function lastBite(p: Elf) {
     p.swiftUntil - tune.popsicleMs,
     p.jumpUntil - tune.hotdogMs,
     p.strongUntil - tune.bearritoMs,
+    p.cocktailUntil - tune.cocktailMs,
     p.quickUntil - tune.iceCreamMs,
     p.jamAt || -Infinity,
   )
@@ -315,6 +317,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     swiftUntil: 0,
     jumpUntil: 0,
     strongUntil: 0,
+    cocktailUntil: 0,
     quickUntil: 0,
     jamAt: 0,
     drinkAt: 0,

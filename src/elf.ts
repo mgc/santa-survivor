@@ -787,25 +787,32 @@ export function elf(
                 : 0.181
               : 0.27
       if (eating) {
+        const sip = last === p.cocktailUntil - tune.cocktailMs
         const hotdog = last === p.jumpUntil - tune.hotdogMs
         const bearrito = last === p.strongUntil - tune.bearritoMs
         bite.geometry = m.geometry(
-          hotdog
-            ? 'Hotdog'
-            : bearrito
-              ? 'Bearrito'
-              : last === p.jamAt
-                ? 'HandJam'
-                : last === p.quickUntil - tune.iceCreamMs
-                  ? 'IceCream'
-                  : 'BerryPop',
+          sip
+            ? 'WispCocktail'
+            : hotdog
+              ? 'Hotdog'
+              : bearrito
+                ? 'Bearrito'
+                : last === p.jamAt
+                  ? 'HandJam'
+                  : last === p.quickUntil - tune.iceCreamMs
+                    ? 'IceCream'
+                    : 'BerryPop',
         )
         bite.material = last === p.jamAt ? m.jam : m.painted
         bite.rotation.y = hotdog || bearrito ? Math.PI : 0
         const lift = smooth(eaten, 0, 197)
         load.position.set(0.38 - 0.23 * lift, 0.953 + bob + 0.137 * lift, -0.404 - 0.029 * lift)
         load.rotation.set(0.24 + 0.15 * lift, 0, -0.244 + 0.57 * lift)
-        bite.scale.setScalar(1 - smooth(eaten, 159, 295))
+        if (sip) {
+          load.position.set(0.39 - 0.29 * lift, 0.95 + bob + 0.26 * lift, -0.46 - 0.1 * lift)
+          load.rotation.set(0.78 * lift, 0, 0.08 * lift)
+        }
+        bite.scale.setScalar(1 - smooth(eaten, sip ? 225 : 159, 295))
       } else if (tool) {
         const low = item.kind === 'shotgun' || item.kind === 'bow'
         load.position.set(
@@ -844,6 +851,10 @@ export function elf(
             body(0, 1.303, -0.224).sub(new V(0, 0.53, 0).applyQuaternion(grip)),
             playing,
           )
+        }
+        if (item.kind === 'cocktail') {
+          load.position.x += 0.065
+          load.rotation.set(0.04, 0, -0.035 - 0.04 * run * Math.sin(phase))
         }
         if (item.kind === 'handJam') {
           load.position.x += 0.18

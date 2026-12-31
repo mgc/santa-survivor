@@ -230,6 +230,36 @@ def bear_meat(b):
                "ffe2b6", 9, 6, rot(-4 * x, "Z"))
 
 
+def cocktail(b):
+    # A footed coupe, cranberry punch and a frosted aurora rim.
+    lathe(b, 0, 0, [(-0.15, 0.133), (-0.138, 0.148), (-0.112, 0.134),
+                    (-0.075, 0.052), (0.135, 0.041), (0.196, 0.093)], "7bd8e6", 18)
+    b.torus((0, -0.12, 0), 0.134, 0.013, gilt, 24, 6, flat)
+    b.ball((0, 0.127, 0), (0.075, 0.053, 0.075), gilt)
+    rows = [(0.144, 0.047), (0.19, 0.122), (0.278, 0.203),
+            (0.364, 0.247), (0.436, 0.266)]
+    colors = ["680738", "c21d52", "ff3663", "ff8077", "ffd39d"]
+    lathe(b, 0, 0, rows, lambda t, a: shade(colors[round(t * 4)], 0.94 + 0.08 * cos(8 * a)),
+          24, smooth=False)
+    for h, r, color in [(0.184, 0.121, "9ad9fc"), (0.404, 0.257, "43e7d7"),
+                        (0.434, 0.264, "edffff")]:
+        b.torus((0, h, 0), r, 0.016, color, 28, 7, flat)
+    for i in range(8):
+        a = tau * i / 8
+        b.tube([(r * cos(a), h, r * sin(a)) for h, r in rows[1:]], 0.009, "fffee7", 6)
+    # Blue ice, two berries and a striped straw rise above the rim.
+    for i in range(3):
+        a = 2.09 * i
+        b.box((0.121 * cos(a), 0.46, 0.107 * sin(a)), (0.138, 0.117, 0.133),
+              ("bcffff", "5cead6", "8ddeff")[i], 0.017, rot(a) @ rot(-0.44, "Z"))
+    for x, y, z in [(0.226, 0.493, 0.053), (0.162, 0.546, -0.036)]:
+        b.ball((x, y, z), (0.081, 0.08, 0.083), "d7063a", 12, 8)
+        b.ball((x + 0.032, y + 0.051, z + 0.048), (0.018, 0.019, 0.018), "fff8df", 7, 5)
+    b.ball((0.253, 0.602, -0.033), (0.106, 0.047, 0.022), "48d692", 10, 6, rot(0.65, "Z"))
+    b.tube([(-0.108 - i * 0.017, 0.42 + i * 0.039, -0.048) for i in range(10)],
+           0.026, lambda t, a: "efffff" if round(t * 9) % 2 else "e7173b", 9)
+
+
 def bearrito(b):
     # A hand-rolled tortilla, open at the top. The outer flap spirals
     # diagonally over the filling with a darker toasted lip on the seam.

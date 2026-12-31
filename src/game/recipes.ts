@@ -41,6 +41,7 @@ export const meals: Record<Food, FoodRecipe> = {
   hotdog: { cost: {}, extra: 'meat' },
   bearrito: { cost: { berry: 1 }, extra: 'bearMeat' },
   handJam: { cost: { wisp: 1, berry: 1 } },
+  cocktail: { cost: { berry: 2, wisp: 4, ice: 2 } },
 }
 // Raw wood uses the same batch and supply rules as equipment, but is
 // always available and stays a material rather than a belt item.

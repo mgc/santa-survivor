@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from craft import *
 from kitchen import (
     place, lathe, hearth, kitchen, popsicle, hotdog, ice_cream, hand_jam, wolf_meat,
-    bear_meat, bearrito,
+    bear_meat, bearrito, cocktail,
 )
 
 clean()
@@ -726,6 +726,7 @@ for build, name, clay in [
     (day_room, "KitchenRoom", Clay()),
     (bear_meat, "BearMeat", Clay()),
     (bearrito, "Bearrito", Clay()),
+    (cocktail, "WispCocktail", Clay()),
 ]:
     build(clay)
     clay.build(name)

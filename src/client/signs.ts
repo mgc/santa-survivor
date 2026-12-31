@@ -54,6 +54,7 @@ export const toySchedule =
 export function wispHint(n: number) {
   return 'Requires ' + (n === 1 ? 'a wisp' : count(n, 'wisp')) + ' · Wisp Fen at dusk'
 }
+export const cocktailBonus = '+' + Math.round(tune.cocktailGain * 100) + '%'
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
 export const wearBonus: Record<Hat | Footwear, string> = {
   bearCrown: `+${tune.crownCapacity} carry capacity`,
@@ -82,6 +83,7 @@ export const foodEffect = {
   iceCream: `2× toy making and wrapping · ${tune.iceCreamMs / 1000} seconds`,
   hotdog: `Jump to reach low pinecones · ${tune.hotdogMs / 1000} seconds`,
   bearrito: `Carry ${tune.strongCapacity} materials · ${tune.bearritoMs / 1000} seconds`,
+  cocktail: `${cocktailBonus} weapon damage · ${tune.cocktailMs / 1000} seconds`,
   handJam: `Restore ${tune.handJamHeal * 100}% health to yourself or a friend you face`,
 }
 export const hostile = { wolf: 'Wolf', bear: 'Bear', minion: 'Minion', santa: 'Santa', crow: 'Crow' }

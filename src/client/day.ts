@@ -87,6 +87,7 @@ import {
   clock,
   colors,
   duskTime,
+  cocktailBonus,
   popsicleBonus,
   foodEffect,
   wearBonus,
@@ -231,6 +232,7 @@ function inventory(s: World, p: Elf, now: number) {
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
     effect('bearrito', p.strongUntil, 'Carry ' + capacity(p, s, now)) +
+    effect('cocktail', p.cocktailUntil, cocktailBonus + ' damage') +
     effect('iceCream', p.quickUntil, 'Toys & wrap 2×') +
     hand +
     '<div id="slots" class="plaque pack">' +

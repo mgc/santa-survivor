@@ -9,6 +9,8 @@ export const tune = {
   iceCreamMs: 30_000,
   hotdogMs: 60_000,
   bearritoMs: 60_000,
+  cocktailMs: 60_000,
+  cocktailGain: 0.5,
   maxHealth: 100,
   handJamHeal: 0.5,
   fountainReset: 60_000,

@@ -102,7 +102,8 @@ Press **W** to reach the red counter under the copper lamp. Press **E** to open 
 | Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
 | Hotdog | 1 block of wolf meat | Jump high enough to pick low pinecones alone for 60 seconds. |
 | Bearrito | 1 block of bear meat and 1 berry | Carry 8 materials for 60 seconds, or 9 with the bear crown. Excess materials drop beside you when either bonus ends. |
-| Hand Jam | 1 wisp and 1 berry | Restore up to 50 HP. Face a wounded teammate and press **E** when their name appears, or turn away to eat it yourself. Revive a downed friend first. |
+| Wisp cocktail | 2 berries, 4 wisps and 2 icicles | Deal 50% more damage with any handheld weapon for 60 seconds. Shots keep their strength in flight. |
+| Hand Jam | 1 wisp and 1 berry | Restore up to half the recipient’s maximum health. Face a wounded teammate and press **E** when their name appears, or turn away to eat it yourself. Revive a downed friend first. |
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 

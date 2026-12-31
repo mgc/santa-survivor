@@ -24,6 +24,7 @@ export const maxAngle = 1.27
 export const neutralAngle = -0.032
 export type Point = Vec & { y: number }
 export type Arrow = {
+  boosted?: true
   id: number
   at: number
   owner: string

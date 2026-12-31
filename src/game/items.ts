@@ -52,7 +52,7 @@ export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
 export type Gear = (typeof gearIds)[number]
-export const foods = ['popsicle', 'iceCream', 'hotdog', 'bearrito', 'handJam'] as const
+export const foods = ['popsicle', 'iceCream', 'hotdog', 'bearrito', 'handJam', 'cocktail'] as const
 export type Food = (typeof foods)[number]
 export function isFood(kind?: string): kind is Food {
   return foods.some((k) => k === kind)
@@ -133,6 +133,7 @@ export const gearNames: Record<Gear | KitchenSupply | Food | BenchMaterial | Hat
   hotdog: 'Hotdog',
   bearrito: 'Bearrito',
   handJam: 'Hand Jam',
+  cocktail: 'Wisp cocktail',
   meat: 'Wolf meat',
   bearMeat: 'Bear meat',
   barricade: 'Barricade',

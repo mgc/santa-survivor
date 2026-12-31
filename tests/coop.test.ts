@@ -219,6 +219,22 @@ test('concurrent damage and stock changes add up and a dead enemy stays gone', (
   assert.equal(replica.s.stock.wood, g.s.stock.wood + 4)
   assert.equal(Object.values(result.enemies)[0].damage.value, 98)
 })
+test('two concurrent half-points survive a co-op merge on the enemy and both scorecards', () => {
+  const g = room()
+  const bear = spawnEnemy(g.s, 'bear', { x: 0, z: 6 })
+  const base = A.from(createDoc(g, 'red'))
+  const attack = (id: string) => {
+    const { replica, projection } = peer(base)
+    strike(replica.s, replica.s.enemies[0], 1.5, replica.s.players[id])
+    return commit(A.clone(base), projection, replica)
+  }
+  const { replica, projection } = peer(A.merge(attack('blue'), attack('red')))
+  assert.equal(replica.s.enemies[0].hp, bear.maxHp - 3)
+  assert.equal(replica.s.stats.red.damage, 1.5)
+  assert.equal(replica.s.stats.blue.damage, 1.5)
+  assert.deepEqual(projection.changes(replica), [])
+})
+
 test('an arrow released as another player resets cannot enter the next fight', () => {
   const base = A.from(createDoc(room(), 'red'))
   const { replica, projection } = peer(base)

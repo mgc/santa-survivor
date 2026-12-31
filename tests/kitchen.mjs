@@ -66,6 +66,7 @@ try {
   assert.match(await a.page.locator('.kitchen').innerText(), /\+60% speed · 30 seconds/)
   assert(await craft.isDisabled())
   assert(await a.page.locator('[data-craft=handJam]').isDisabled())
+  assert(await a.page.locator('[data-craft=cocktail]').isDisabled())
   assert.match(await a.page.locator('.kitchen').innerText(), /Need 1 icicle/)
   await shot(a, 'missing')
   t.pose(1, doorstep.x, doorstep.z)
@@ -263,8 +264,8 @@ try {
   const jam = b.page.locator('[data-craft=handJam]:enabled')
   await jam.waitFor()
   assert.match(await b.page.locator('.kitchen').innerText(), /Restore 50% health/)
-  assert.equal(await b.page.locator('.kitchen [data-craft]').count(), 5)
-  await shot(b, 'five-recipes')
+  assert.equal(await b.page.locator('.kitchen [data-craft]').count(), 6)
+  await shot(b, 'six-recipes')
   await jam.click()
   await together(
     (q) => !q.s.stock.wisp && q.s.stock.berry === 5 && q.s.players[b.id].hand?.kind === 'handJam',
@@ -281,6 +282,27 @@ try {
   await sleep(450)
   await shot(b, 'healed')
   console.log('Both players saw the guest heal from 32 to 82 with Hand Jam.')
+  t.change((s) => {
+    s.stock.berry += 2
+    s.stock.ice += 2
+    s.stock.wisp = 4
+  })
+  await prompt(b, 'Kitchen')
+  await key(b, 'e')
+  await b.page.locator('[data-craft=cocktail]:enabled').click()
+  await together(
+    (q) => !q.s.stock.wisp && q.s.stock.berry === 5 && q.s.players[b.id].hand?.kind === 'cocktail',
+    'craft a cocktail',
+  )
+  await prompt(b, 'Drink wisp cocktail')
+  await shot(b, 'cocktail')
+  await key(b, 'e')
+  await together(
+    (q) => q.s.players[b.id].cocktailUntil > q.s.now + 55_000 && !q.s.players[a.id].cocktailUntil,
+    'only the guest gets the weapon bonus',
+  )
+  await b.page.locator('#belt').filter({ hasText: '+50% damage' }).waitFor()
+  await shot(b, 'damage-boost')
   await prompt(b, 'Kitchen')
   await key(b, 'e')
   await b.page.locator('[data-craft=hotdog]:enabled').click()

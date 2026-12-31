@@ -54,6 +54,7 @@ function member({
   swiftUntil,
   jumpUntil,
   strongUntil,
+  cocktailUntil,
   quickUntil,
   trap,
   knock,
@@ -82,6 +83,7 @@ function member({
     swiftUntil,
     jumpUntil,
     strongUntil,
+    cocktailUntil,
     quickUntil,
     trap,
     knock,
@@ -173,13 +175,32 @@ function shared(s: World) {
 type Shared = ReturnType<typeof shared>
 type LegacyHole = Omit<IceHole, 'openedAt'> & { exit?: Elf['iceExit'] }
 type Counts<T> = { [K in keyof T]: Counter }
+
+// Automerge counters are integers. A boosted hit can deal a half-point.
+// Keep those halves additive too, without changing the units of older saves.
+type DamageCounters = { damage?: Counter; halfHits?: Counter }
+function damageCounters(amount: number) {
+  return { damage: new Counter(Math.floor(amount)), halfHits: new Counter(2 * (amount % 1)) }
+}
+function addDamage(row: DamageCounters, amount: number) {
+  const whole = Math.floor(amount)
+  if (!row.damage) row.damage = new Counter(whole)
+  else if (whole) row.damage.increment(whole)
+  if (amount === whole) return
+  if (row.halfHits) row.halfHits.increment(1)
+  else row.halfHits = new Counter(1)
+}
+function totalDamage(row: DamageCounters) {
+  return (row.damage?.value ?? 0) + (row.halfHits?.value ?? 0) / 2
+}
 // Older rooms can be missing counters added after their campaign began.
-type StatCounters = Pick<Stats, 'i' | 'ride'> & Partial<Record<Total, Counter>>
+type StatCounters = Pick<Stats, 'i' | 'ride'> & Partial<Record<Total, Counter>> & DamageCounters
 type Creature = Pick<Enemy, 'id' | 'kind' | 'maxHp'> & {
   // Initial approach only. Until the first motion packet arrives, a new
   // coordinator must not mistake every forest animal for a yard threat.
   spawn?: Pick<Enemy, 'x' | 'z' | 'readyAt' | 'raider'>
   damage: Counter
+  halfHits?: Counter
   felled?: boolean
   // The last hit from each source breaks ties when merged damage kills a bear.
   hits?: Record<string, number>
@@ -216,7 +237,7 @@ function creature(e: Enemy): Creature {
     kind: e.kind,
     maxHp: e.maxHp,
     spawn: { x: e.x, z: e.z, readyAt: e.readyAt, ...(e.raider && { raider: true }) },
-    damage: new Counter(e.maxHp - e.hp),
+    ...damageCounters(e.maxHp - e.hp),
     ...(e.kind === 'bear' && { hits: {} }),
   }
 }
@@ -227,8 +248,8 @@ function counters(stock: World['stock']) {
   >
 }
 function statCounters(row: Stats) {
-  const counts: StatCounters = { i: row.i, ride: row.ride }
-  for (const key of totals) counts[key] = new Counter(row[key])
+  const counts: StatCounters = { i: row.i, ride: row.ride, ...damageCounters(row.damage) }
+  for (const key of totals) if (key !== 'damage') counts[key] = new Counter(row[key])
   return counts
 }
 
@@ -237,7 +258,8 @@ function readStats(doc: GameDoc, world: Shared) {
   if (doc.stats) {
     for (const [id, stored] of Object.entries(doc.stats)) {
       const row = emptyStats(stored.i)
-      for (const key of totals) row[key] = stored[key]?.value ?? 0
+      for (const key of totals)
+        row[key] = key === 'damage' ? totalDamage(stored) : (stored[key]?.value ?? 0)
       row.ride = stored.ride
       stats[id] = row
     }
@@ -626,6 +648,7 @@ export class Projection {
         if (delta)
           edits.push((doc) => {
             const counts = doc.stats![id]
+            if (key === 'damage') return addDamage(counts, delta)
             const counter = counts[key]
             if (counter) counter.increment(delta)
             else counts[key] = new Counter(delta)
@@ -653,7 +676,7 @@ export class Projection {
           if (fall && fall.kind === 'bear') this.pendingKills.set(e.id, fall)
           edits.push((doc) => {
             const entry = doc.enemies[e.id]
-            entry.damage.increment(hp - e.hp)
+            addDamage(entry, hp - e.hp)
             if (fall) return
             if ((e.kind === 'wolf' || e.kind === 'bear') && !e.hp) entry.felled = true
             else if (e.kind === 'bear') {
@@ -728,6 +751,7 @@ export class Projection {
     const players: World['players'] = {}
     for (const q of Object.values(w.players)) {
       // Rooms saved before fountains have no drink timestamp.
+      q.cocktailUntil ??= 0
       q.drinkAt ??= 0
       q.drink ??= null
       q.tryOn ??= null
@@ -804,11 +828,10 @@ export class Projection {
           )
         : undefined
     if (boss) w.retreat = boss.retreat
-    for (const { id, kind, maxHp: initialHp, damage, felled, hits, spawn } of Object.values(
-      doc.enemies,
-    )) {
+    for (const entry of Object.values(doc.enemies)) {
+      const { id, kind, maxHp: initialHp, felled, hits, spawn } = entry
       const maxHp = kind === 'santa' && boss ? boss.maxHp : initialHp
-      const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - damage.value)
+      const hp = Math.max(kind === 'santa' ? w.retreat : 0, maxHp - totalDamage(entry))
       const prev = s.enemies.find((e) => e.id === id)
       if (!hp) {
         const fall = kind === 'bear' && w.corpses?.['bear:' + id]

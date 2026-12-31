@@ -556,6 +556,11 @@ export function effects(s: T.Scene) {
             if (p.useCue === 'door') {
               // The local latch starts with the blackout, before this frame.
               if (p.i !== me.i) sounds.play('door', 0.29 * vol, 1, pan(p))
+            } else if (p.useCue === 'bite' && p.cocktailUntil - tune.cocktailMs === p.useAt) {
+              const sip = Math.max(0, 190 - (now - p.useAt)) / 1000
+              sounds.play('ice-break', 0.16 * vol, 1.6, pan(p), sip, 0.21, 0.25)
+              sounds.play('wisp', 0.34 * vol, 1.42, pan(p), sip + 0.08)
+              burst(p.x, y + 1.27, p.z, 20, 1.3)
             } else if (p.useCue === 'bite') {
               // Keep the crunch in sync with the mitten reaching the mouth.
               const soft =

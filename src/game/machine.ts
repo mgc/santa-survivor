@@ -369,7 +369,7 @@ export function craft(
       s.dropped.push({ ...landing(p, p, s), from: { ...stations[station] }, at: s.now, item })
     else p.hand = item
   }
-  const cold = kind === 'popsicle' || kind === 'iceCream'
+  const cold = kind === 'popsicle' || kind === 'iceCream' || kind === 'cocktail'
   markUse(p, s.now, isFood(kind) ? (cold ? 'freeze' : 'cook') : 'handle')
 }
 

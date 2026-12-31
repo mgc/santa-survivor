@@ -36,6 +36,7 @@ export type Drop = Vec & {
   thrown?: boolean
 }
 type Throw = Vec & {
+  boosted?: true
   id: number
   owner: string
   from: Vec & { y: number }

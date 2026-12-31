@@ -668,7 +668,8 @@ function nearbyTarget(
     return {
       kind: 'eat',
       pos: p,
-      label: 'Eat ' + gearNames[p.hand.kind].toLowerCase(),
+      label:
+        (p.hand.kind === 'cocktail' ? 'Drink ' : 'Eat ') + gearNames[p.hand.kind].toLowerCase(),
       blocked: p.hand.kind === 'handJam' && p.hp >= maxHealth(s, p) ? 'Health full' : undefined,
     }
   }
@@ -929,6 +930,7 @@ export function use(
   if (q.kind === 'eat' && p.hand && isFood(p.hand.kind)) {
     if (p.hand.kind === 'iceCream') hurry(s, p)
     else if (p.hand.kind === 'hotdog') p.jumpUntil = s.now + tune.hotdogMs
+    else if (p.hand.kind === 'cocktail') p.cocktailUntil = s.now + tune.cocktailMs
     else if (p.hand.kind === 'bearrito') p.strongUntil = s.now + tune.bearritoMs
     else p.swiftUntil = s.now + tune.popsicleMs
     p.hand = null

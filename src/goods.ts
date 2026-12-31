@@ -57,6 +57,7 @@ const dropHeight: Partial<Record<Item['kind'], number>> = {
   bone: 0.163,
   bearMeat: 0.29,
   bearrito: 0.226,
+  cocktail: 0.155,
   meat: 0.245,
   iceCream: 0.178,
   hotdog: 0.178,
@@ -205,6 +206,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     else if (item.kind === 'iceCream') m.make('IceCream', g)
     else if (item.kind === 'hotdog') m.make('Hotdog', g)
     else if (item.kind === 'bearrito') m.make('Bearrito', g)
+    else if (item.kind === 'cocktail') m.make('WispCocktail', g)
     else if (item.kind === 'handJam') m.make('HandJam', g, 0, 0, 0, 1, m.jam)
     else if (item.kind === 'meat') m.make('WolfMeat', g)
     else if (item.kind === 'bearMeat') m.make('BearMeat', g)
@@ -397,6 +399,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       const h = snowHeight(x, z, m.powder.remaining(x, z)),
         gear =
           isHandheldGear(drop.item) &&
+          drop.item.kind !== 'cocktail' &&
           drop.item.kind !== 'wolfHead' &&
           drop.item.kind !== 'crowBody'
       const copper = drop.source?.startsWith('ore')
@@ -469,7 +472,10 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
   // head) inside a cell. This pose is discarded when the serial leaves
   // the bed, so the next pickup still uses the full-sized grip origin.
   function fitCargo(o: T.Group, item: Item) {
-    const angle = isHandheldGear(item) && item.kind !== 'handJam' ? Math.PI * 0.5 : 0
+    const angle =
+      isHandheldGear(item) && item.kind !== 'handJam' && item.kind !== 'cocktail'
+        ? Math.PI * 0.5
+        : 0
     if (!o.userData.fit) {
       const box = new T.Box3(),
         turn = new T.Matrix4().makeRotationZ(angle)

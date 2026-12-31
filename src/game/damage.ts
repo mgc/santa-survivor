@@ -36,6 +36,11 @@ export type AttackItem = Weapon | 'axe' | 'pickaxe'
 export function isToolWeapon(k: unknown): k is 'axe' | 'pickaxe' {
   return k === 'axe' || k === 'pickaxe'
 }
+// Fired shots keep their original strength through a weapon swap, a timer
+// expiry or even a change of coordinator before they land.
+function multiplier(boosted = false) {
+  return boosted ? 1 + tune.cocktailGain : 1
+}
 const snowballAim = { range: 26, arc: 0.065 }
 const quickStats = { range: 2.3, damage: 16, cooldown: 560, arc: 0.8 }
 export const weaponStats: Record<
@@ -358,6 +363,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
   if (s.now < g.releaseAt) return
   const end = Math.min(s.now, g.landAt)
   const start = clamp(previous, g.releaseAt, end)
+  const damage = weaponStats.snowball.damage * multiplier(g.boosted)
   const cover = snowCover(s)
   const people = online(s).filter((p) => p.hp && p.id !== g.owner)
   // Sweep a slow tick in short segments so the ball can't skip a body.
@@ -376,7 +382,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
     if (!clear(last, pos, undefined, s)) return last
     const elf = people.find((p) => hit(p, tune.radius, 1.83, p.y))
     if (elf) {
-      hurt(s, elf, weaponStats.snowball.damage, g.from, false)
+      hurt(s, elf, damage, g.from, false)
       return pos
     }
     const foe = s.enemies.find(
@@ -389,7 +395,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
       const source = { ...g.from, owner: g.owner }
       const push = foe.kind === 'wolf' || foe.kind === 'bear' ? 1.6 : 0
       if (push) foe.slide = null
-      strike(s, foe, weaponStats.snowball.damage, source, push, false, { kind: 'snow' })
+      strike(s, foe, damage, source, push, false, { kind: 'snow' })
       return pos
     }
     if (
@@ -442,7 +448,7 @@ export function detonateDue(s: World) {
     const g = s.grenades[i]
     if (g.explodeAt > s.now || (s.phase === 'working' && g.explodeAt >= s.deadline)) continue
     s.grenades.splice(i, 1)
-    blast(s, g, weaponStats.grenade.damage)
+    blast(s, g, weaponStats.grenade.damage, multiplier(g.boosted))
   }
   for (let i = s.barrels.length - 1; i >= 0; i--) {
     const b = s.barrels[i]
@@ -451,7 +457,7 @@ export function detonateDue(s: World) {
     detonate(s, b)
   }
 }
-export function blast(s: World, at: Vec | Barrel, damage = 120) {
+export function blast(s: World, at: Vec | Barrel, damage = 120, scale = 1) {
   const radius = blastReach(at)
   flash(s, 'blast', at, at, 'explosive' in at ? { barrelId: at.id } : undefined)
   // Check the whole stack before releasing anyone. Hit riders first so
@@ -466,9 +472,9 @@ export function blast(s: World, at: Vec | Barrel, damage = 120) {
       knockDown(s, p, at.id, { x: 2 * dir.x, z: 2 * dir.z }, at)
     }
   } else {
-    for (const p of hit) hurt(s, p, Math.ceil(damage * 0.36), at)
+    for (const p of hit) hurt(s, p, Math.ceil(damage * 0.36) * scale, at)
   }
-  for (const e of s.enemies) if (inBlast(s, at, e, radius)) strike(s, e, damage, at, 2)
+  for (const e of s.enemies) if (inBlast(s, at, e, radius)) strike(s, e, damage * scale, at, 2)
   // Cover shields everything behind it from this wave, even if destroyed
   // by the blast. Any barrel caught in the wave gets its own full warning.
   for (const b of s.barrels) if (inBlast(s, at, b, radius)) ignite(s, b, at)
@@ -612,8 +618,10 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
   p.fireAt = s.now
   p.face = p.aim = p.yaw
   if (p.melee) return
+  const boosted = p.cocktailUntil > s.now
   if (k === 'bow') {
     const a = launch(s, p, s.now)
+    if (boosted) a.boosted = true
     a.id = ++s.serial
     s.arrows[a.id] = a
     p.shotPower = a.power
@@ -626,6 +634,7 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
     const releaseAt = s.now + (k === 'snowball' ? snowballWindup : throwWindup)
     const aim = forward(p.yaw)
     const toss = {
+      ...(boosted && { boosted: true as const }),
       x: landing.x,
       z: landing.z,
       id: p.hand!.id,
@@ -648,14 +657,14 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
   const push = quickBlade(k) ? 2 : k === 'shotgun' ? 1.4 : isToolWeapon(k) ? 0.6 : 0
   for (const q of targets) {
     if ('kind' in q) {
-      strike(s, q, cfg.damage, p, push, false, undefined, coordinator)
+      strike(s, q, cfg.damage * multiplier(boosted), p, push, false, undefined, coordinator)
     } else if ('patch' in q) {
       shakeCluster(s, q, p)
     } else if ('crow' in q) {
       s.crows = s.crows.filter((c) => c.id !== q.id)
       recordFall(s, { ...crowFall(s, q.crow, p), by: p.id })
       flash(s, 'crowDown', q, p, { crowId: q.id, height: q.height, victimId: p.id })
-    } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45), p)
+    } else if ('hp' in q) hurt(s, q, Math.ceil(cfg.damage * 0.45) * multiplier(boosted), p)
     else ignite(s, q, p)
   }
   if (spray) {
@@ -673,6 +682,7 @@ export function fire(s: World, p: Elf, k: AttackItem, coordinator = true) {
 export function contact(s: World, p: Elf, k: Melee, coordinator = true) {
   const m = p.melee!
   const cfg = swings[k]
+  const scale = multiplier(p.cocktailUntil > m.at)
   const targets = shotTargets(s, { ...p, yaw: m.aim }, k)
   if (m.carcass !== undefined) {
     const body = carcassTarget(s, { ...p, yaw: m.aim })
@@ -698,7 +708,7 @@ export function contact(s: World, p: Elf, k: Melee, coordinator = true) {
       strike(
         s,
         q,
-        amount,
+        amount * scale,
         p,
         stagger ? (heavy ? 0.85 : 1.35) : 0,
         false,
@@ -707,7 +717,7 @@ export function contact(s: World, p: Elf, k: Melee, coordinator = true) {
       )
       q.opening = 0
       m.hit = s.now
-    } else if ('hp' in q) cutElf(s, q, Math.ceil(weaponStats[k].damage * 0.45), p, k)
+    } else if ('hp' in q) cutElf(s, q, Math.ceil(weaponStats[k].damage * 0.45) * scale, p, k)
     else if ('explosive' in q) ignite(s, q, p)
   }
 }
@@ -754,7 +764,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       }
       const hp = q.hp
       const base = q.kind === 'santa' ? weaponStats.shotgun.damage : weaponStats.bow.damage
-      const shot = Math.round(base * strength)
+      const shot = Math.round(base * strength) * multiplier(a.boosted)
       strike(s, q, shot, source, a.power < 0.35 ? 0 : 1.85 * a.power ** 2)
       damage = hp - q.hp
     } else if (q && 'patch' in q) {
@@ -767,7 +777,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
       flash(s, 'crowDown', q, source, { crowId: q.id, height: q.height, victimId: a.owner })
     } else if (q && 'hp' in q) {
       const hp = q.hp
-      hurt(s, q, Math.ceil(11 * strength), source)
+      hurt(s, q, Math.ceil(11 * strength) * multiplier(a.boosted), source)
       damage = hp - q.hp
       delete s.arrows[a.id]
     } else if (q) {

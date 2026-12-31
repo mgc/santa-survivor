@@ -1737,6 +1737,7 @@ test('each food fits in the mitten and the correct mesh finishes the last bite',
       ['Hotdog', 'jumpUntil', 60_000],
       ['Bearrito', 'strongUntil', 60_000],
       ['HandJam', 'jamAt', 0],
+      ['WispCocktail', 'cocktailUntil', 60_000],
     ] as const
   ).entries()) {
     const mesh = m.geometry(name)
