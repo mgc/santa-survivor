@@ -1,5 +1,5 @@
 import { browserGame } from './browser-game.mjs'
-import { agree, assert, dist, driver, fit, look, ready, shot, sleep } from './driver.mjs'
+import { agree, assert, dist, driver, fit, freeMouse, look, ready, shot, sleep } from './driver.mjs'
 import { bedside } from '../src/game/interior.ts'
 import { bench, fen, holly, mill, pond, split, timber, tree, wrap } from '../src/game/yard.ts'
 
@@ -170,7 +170,7 @@ try {
   await shot(red, 'lobby')
   await a.click('#voice')
   const tips = a.locator('#voice-settings + p:has(+ .voice-privacy)')
-  assert.match(await tips.innerText(), /70 m.*cabin door\.\s+Hold T with a Walkie Talkie/)
+  assert.match(await tips.innerText(), /150 m.*cabin door\.\s+Hold T with a Walkie Talkie/)
   assert.equal(await a.getAttribute('#voice-elf', 'aria-checked'), 'true')
   await shot(red, 'default')
   // Changing the effect alone must never request mic access.
@@ -502,7 +502,7 @@ try {
   staged.room.pose(1, -6.5, -38)
   await a.waitForFunction(() => {
     const { gain, snow, cutoff } = window.sampleVoice()
-    return gain > 0.7 && gain < 0.78 && snow < -9 && snow > -10 && cutoff > 7000 && cutoff < 8000
+    return gain > 0.89 && gain < 0.91 && snow < -9 && snow > -10 && cutoff > 7000 && cutoff < 8000
   })
   await shot(red, 'forest')
   // Stand directly in front of the workbench and call from the map pins.
@@ -516,8 +516,8 @@ try {
     await a.waitForFunction((x) => {
       const { gain, peak, pan, cutoff, snow } = window.sampleVoice()
       return (
-        gain > 0.1 &&
-        gain < 0.2 &&
+        gain > 0.25 &&
+        gain < 0.32 &&
         peak > 0.001 &&
         pan * x > 0 &&
         snow < -15.8 &&
@@ -548,23 +548,36 @@ try {
       await a.keyboard.press('y')
     }
   }
-  for (const peak of [timber, split]) {
-    await move(peak)
-    await sending(false)
-    await quiet(a)
-    assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
-    assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
-  }
+  // Across the diagonal of Classic, move through the final 4 m fade.
+  const room = staged.room
+  const farCorner = { x: -60, z: -90 }
+  room.pose(0, 52, 16)
+  await move({ x: -43, z: -93 }) // 146 m including elevation
+  await a.waitForFunction(() => {
+    const { gain, peak } = window.sampleVoice()
+    return gain > 0.12 && gain < 0.14 && peak > 0.001
+  })
+  await move({ x: -46, z: -93 }) // 148 m
+  await a.waitForFunction(() => {
+    const { gain, peak } = window.sampleVoice()
+    return gain > 0.05 && gain < 0.08 && peak > 0.001
+  })
+  await move(farCorner)
+  await sending(false)
+  await quiet(a)
+  assert.equal(await a.evaluate(() => window.sampleVoice().reflection), 0)
+  assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
   await a.keyboard.press('y')
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
   assert.match(await a.innerText('.voice-link'), /m away · Audio paused/)
   await a.keyboard.press('y')
-  // The same Fen call must go silent as the storm closes in, even though
-  // neither player moves. The connection stays up across the boundary.
-  const room = staged.room
-  await move(fen)
-  await sending(true)
-  await sound(a)
+  // Both summits are now in reach until the storm closes in.
+  room.pose(0, bench.x, bench.z + 1.6)
+  for (const summit of [split, timber]) {
+    await move(summit)
+    await sending(true)
+    await sound(a)
+  }
   room.change((s) => {
     s.day = 2
     s.weather = 'storm'
@@ -577,35 +590,35 @@ try {
   assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
   await a.keyboard.press('y')
   await a.locator('#voice-crew small').filter({ hasText: 'Out of range' }).waitFor()
-  await a.locator('#voice-range').filter({ hasText: '35 m' }).waitFor()
-  await shot(red, 'storm-fen')
+  await a.locator('#voice-range').filter({ hasText: '70 m' }).waitFor()
+  await shot(red, 'storm-summit')
   await a.keyboard.press('y')
 
-  // Unobstructed, level line across the yard. Check decoded speech right
-  // through the last visible silhouette and into the two-metre fade.
-  room.pose(0, -19, 13)
-  const across = (metres) => move({ x: -19 + metres, z: 13 })
-  await across(32)
+  // A level line across the valley reaches the two-metre storm fade.
+  room.pose(0, -36, 11)
+  const across = (metres) => move({ x: -36 + metres, z: 11 })
+  await across(68)
   await sending(true)
   await a.waitForFunction(() => {
     const { gain, snow, cutoff, peak } = window.sampleVoice()
-    return gain > 0.16 && gain < 0.18 && snow < -18 && cutoff < 2800 && peak > 0.001
+    return gain > 0.14 && gain < 0.15 && snow < -18 && cutoff < 2800 && peak > 0.001
   })
   await a.waitForFunction(() => window.mixer('forest').at(-2) < 0.95)
-  await across(34)
+  await across(69)
   await a.waitForFunction(() => {
     const { gain, peak } = window.sampleVoice()
-    return gain > 0.07 && gain < 0.09 && peak > 0.001
+    return gain > 0.065 && gain < 0.08 && peak > 0.001
   })
-  await across(35)
+  await across(70)
   await sending(false)
   await quiet(a)
   assert((await a.evaluate(() => window.mixer('forest').at(-2))) > 0.98)
-  await across(10)
+  room.pose(0, -19, 13)
+  await move({ x: -9, z: 13 })
   await sending(true)
   await a.waitForFunction(() => {
     const { gain, snow, cutoff } = window.sampleVoice()
-    return gain > 0.61 && gain < 0.65 && snow < -12 && cutoff < 5400 && cutoff > 4500
+    return gain > 0.82 && gain < 0.84 && snow < -12 && cutoff < 5400 && cutoff > 4500
   })
   room.change((s) => {
     s.day = 3
@@ -616,14 +629,14 @@ try {
   })
   await a.waitForFunction(() => {
     const { gain, snow, cutoff, peak } = window.sampleVoice()
-    return gain > 0.73 && Math.abs(snow + 9.3) < 0.2 && cutoff > 7300 && peak > 0.001
+    return gain > 0.89 && Math.abs(snow + 9.3) < 0.2 && cutoff > 7300 && peak > 0.001
   })
-  await across(30)
+  await move({ x: 11, z: 13 })
   await a.waitForFunction(() => {
     const { gain, snow, cutoff, peak } = window.sampleVoice()
     return (
-      gain > 0.27 &&
-      gain < 0.29 &&
+      gain > 0.53 &&
+      gain < 0.55 &&
       Math.abs(snow + 15.45) < 0.2 &&
       cutoff > 3400 &&
       cutoff < 3500 &&
@@ -631,15 +644,15 @@ try {
     )
   })
   await a.keyboard.press('y')
-  await a.locator('#voice-range').filter({ hasText: '70 m' }).waitFor()
+  await a.locator('#voice-range').filter({ hasText: '150 m' }).waitFor()
   await a.keyboard.press('y')
-  await across(2)
+  await move({ x: -17, z: 13 })
   await a.waitForFunction(
     () => window.sampleVoice().gain > 0.99 && window.sampleVoice().snow > -0.1,
   )
   await sound(a)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
-  console.log('Storm cutoff at 35 m and clear-day speech over deep drifts OK.')
+  console.log('Clear-day 150 m range, storm cutoff at 70 m and speech over deep drifts OK.')
   staged.room.pose(0, bedside.x, bedside.z)
   await sending(false)
   await quiet(a)
@@ -658,6 +671,7 @@ try {
   )
 
   // Build the pair in the real mill and pick up one on each peer.
+  await freeMouse(red)
   room.pose(0, mill.x - 0.68, mill.z + 1.65)
   room.pose(1, mill.x + 0.68, mill.z + 1.65)
   await agree(scene.crew, (p) => dist(p.p, mill) < 2)
@@ -736,8 +750,8 @@ try {
   assert(closing.duration > 2 * opening.duration && closing.duration < 0.3)
   assert(closing.rms > opening.rms && closing.peak < 0.5)
   await sound(a)
-  room.pose(0, bench.x, bench.z + 1.6)
-  await move(split)
+  room.pose(0, 52, 16)
+  await move(farCorner)
   // Open mic never broadcasts by itself, even when both elves have sets.
   await sending(false)
   await quiet(a, 1150)
@@ -853,6 +867,10 @@ try {
   await b.locator('#prompt').filter({ hasText: 'Walkie Talkie' }).waitFor()
   await b.keyboard.press('e')
   await agree(scene.crew, (p) => p.s.players[blue.id].hand?.id === transmitter)
+  // The wrapping table is within 150 m of both corners. Use the cabin
+  // door to isolate the radio when the receiver gets wrapped.
+  room.pose(1, bedside.x, bedside.z)
+  await sending(false)
   await b.keyboard.down('t')
   await sending(true)
   await sound(a)

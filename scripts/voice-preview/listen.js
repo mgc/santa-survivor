@@ -110,6 +110,11 @@ const useHrtf = () => !historic() && !(pass === 'A' && reference.value === 'hrtf
 const playLabel = () => (compareElf() ? 'Play elf' : 'Play')
 // Expand the inner rings so the two elves are easy to place at close range.
 const radius = (metres) => 185 * Math.sqrt(metres / voiceRange)
+distance.max = voiceRange + 20
+el('clearLimit').textContent = voiceRange + ' m'
+el('stormLimit').textContent = weather.storm.range + ' m'
+el('stormRing').setAttribute('r', radius(weather.storm.range))
+el('nearRing').setAttribute('r', radius(10))
 function update() {
   const metres = +distance.value,
     angle = +bearing.value,
@@ -179,7 +184,8 @@ function update() {
   if (capture) return
   if (!volume)
     el('status').textContent =
-      (pass === 'B' ? 'B · ' + second + ' · ' : '') + 'Silent at ' + air.range + ' m and beyond.'
+      (pass === 'B' ? 'B · ' + second + ' · ' : '') +
+      'Silent at ' + (prior?.range ?? air.range) + ' m and beyond.'
   else if (!source) el('status').textContent = 'A · ' + first + '   →   B · ' + second
   else
     el('status').textContent =
@@ -451,7 +457,7 @@ if (document.body.hasAttribute('data-elf')) {
 } else if (document.body.hasAttribute('data-storm')) {
   document.querySelector('h1').textContent = 'Calling through a snowstorm'
   el('intro').textContent =
-    'Compare a clear day with a full storm at 16 m. Try 32 m for a faint call or Wisp Fen for the cutoff. Choose Clear vs second storm to hear back-to-back storms.'
+    'Compare a clear day with a full storm at 16 m. Try 68 m for a faint call or Timber Run summit for the cutoff. Choose Clear vs second storm to hear back-to-back storms.'
   reference.value = 'storm'
   pin.value = 'near'
 } else pin.value = 'woodland'

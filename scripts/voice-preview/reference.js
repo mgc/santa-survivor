@@ -14,10 +14,11 @@ export function referenceMix(version, metres, blocked, pin, rate) {
   const live = version === 'live'
   const near = Math.min(1, Math.max(0, (50 - metres) / 25))
   const scale = live ? 10 : 10 + 4 * near * near * (3 - 2 * near)
-  const fade = Math.min(1, Math.max(0, (70 - metres) / 4))
+  const range = 70
+  const fade = Math.min(1, Math.max(0, (range - metres) / 4))
   const gain = (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / scale) ** 1.5)
   const path = previousPaths[pin] ?? blocked
   const loss = path + haze * (1 - path)
   const cutoff = live ? rate / 2 : Math.min(rate / 2, 24000 * 2 ** (-4.45 * loss))
-  return { gain, cutoff, snow: 0 }
+  return { gain, range, cutoff, snow: 0 }
 }

@@ -56,9 +56,10 @@ export function soundPosition(view: Matrix4, point: SoundPoint | undefined, hrtf
   }
 }
 
-// From the workbench the pond is 66 m away, the Timber Run summit 74 m.
-// Include the rise of the ridge. An indoor wall isolates the two spaces.
-export const voiceRange = 70
+// On Classic a full storm still lets the workbench hear the pond (66 m),
+// but cuts off the Timber Run summit (74 m).
+export const voiceRange = 150
+export const stormVoiceRange = 70
 export function voiceDistance(me: Position, source: Position) {
   if (indoors(me) !== indoors(source)) return Infinity
   return soundDistance(me, source)
@@ -70,7 +71,7 @@ export function voiceConditions(world: World, me: Vec | undefined) {
   const spatial = live(world)
   const outdoors = spatial && !!me && !indoors(me)
   const storm = outdoors ? squall(world) : 0
-  const range = voiceRange + (35 - voiceRange) * storm
+  const range = voiceRange + (stormVoiceRange - voiceRange) * storm
   let snow = 0
   if (storm) {
     const settled = settledSnow(world)
@@ -81,11 +82,11 @@ export function voiceConditions(world: World, me: Vec | undefined) {
 export type VoiceConditions = ReturnType<typeof voiceConditions>
 
 export function voiceGain(metres: number, { storm, range } = { storm: 0, range: voiceRange }) {
-  // Blend back to the early 10 m rolloff scale in a squall. Keep a faint
-  // call at the edge of visibility before fading over the last 2 m.
-  const far = clamp((metres - 25) / 35, 0, 1)
-  const clear = 14 + 5 * far * far * (3 - 2 * far)
-  const scale = clear + (10 - clear) * storm
+  // Ease the rolloff across the valley so a voice still has about 14%
+  // of its nearby level when the final 4 m (2 m in a storm) fade begins.
+  const far = clamp((metres - 50) / 75, 0, 1)
+  const clear = 30 + 10 * far * far * (3 - 2 * far)
+  const scale = clear + (20 - clear) * storm
   const fade = clamp((range - metres) / (4 - 2 * storm), 0, 1)
   return (fade * fade * (3 - 2 * fade)) / (1 + (Math.max(0, metres - 3) / scale) ** 1.5)
 }

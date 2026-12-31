@@ -429,13 +429,13 @@
             <g id="woods"></g>
             <g fill="none" stroke="#95c1d660">
               <circle r="185" stroke="#bdd5ce8c" />
-              <circle id="stormRing" r="131" stroke-dasharray="3 5" />
-              <circle r="70" stroke-dasharray="3 5" />
+              <circle id="stormRing" stroke-dasharray="3 5" />
+              <circle id="nearRing" stroke-dasharray="3 5" />
               <path d="M0-185V185M-185 0H185" opacity=".48" />
             </g>
-            <text x="-110" y="-158">70 m</text>
-            <text x="-80" y="-113">35 m</text>
-            <text x="-45" y="-65">10 m</text>
+            <text id="clearLimit" x="-110" y="-158"></text>
+            <text id="stormLimit" x="-80" y="-113"></text>
+            <text x="-33" y="-46">10 m</text>
             <text x="-217" y="3">L</text>
             <text x="217" y="3">R</text>
             <path id="line" stroke="#f5ce84" stroke-width="1.7" stroke-dasharray="5 4" />
@@ -485,7 +485,7 @@
               <label for="distance">Distance</label
               ><output id="distanceLabel" for="distance"></output>
             </div>
-            <input type="range" min="0" max="90" value="16" step=".1" id="distance" />
+            <input type="range" min="0" value="16" step=".1" id="distance" />
           </div>
           <div>
             <div class="row">

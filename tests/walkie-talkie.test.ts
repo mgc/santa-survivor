@@ -285,9 +285,10 @@ test('a keyed radio reaches another carrier across the valley or cabin door and 
   const t = new Trial(3)
   const { s, a, b } = t
   const c = s.players.c
-  t.by('a', split, 0, 0)
-  t.by('b', bench, 0, 0)
-  t.by('c', bench, 1, 0)
+  const corner = { x: 52, z: 16 }
+  t.by('a', { x: -60, z: -90 }, 0, 0)
+  t.by('b', corner, 0, 0)
+  t.by('c', corner, 1, 0)
   assert(voiceDistance(a, b) > voiceRange)
   const tx: Toy = { id: ++s.serial, kind }
   const rx: Toy = { id: ++s.serial, kind }

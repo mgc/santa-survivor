@@ -101,65 +101,68 @@ test('only the selected route supplies ping and a failed stats read clears old d
 test('voice has a close conversation zone, a smooth fade and a hard limit', () => {
   assert.equal(voiceGain(0), 1)
   assert.equal(voiceGain(3), 1)
-  assert(Math.abs(voiceGain(10) - 0.74) < 0.01)
-  assert(Math.abs(voiceGain(20) - 0.43) < 0.01)
-  for (let x = 4; x <= 70; x++) assert(voiceGain(x) < voiceGain(x - 1))
-  assert.equal(voiceGain(70), 0)
+  assert(Math.abs(voiceGain(10) - 0.9) < 0.01)
+  assert(Math.abs(voiceGain(20) - 0.7) < 0.01)
+  for (let x = 4; x <= 150; x++) assert(voiceGain(x) < voiceGain(x - 1))
+  assert(voiceGain(146) > 0.12)
+  assert(Math.abs(voiceGain(148) - 0.063) < 0.001)
+  assert.equal(voiceGain(150), 0)
   assert.equal(voiceGain(200), 0)
   // No sound through the boundary even for positions only centimetres apart.
   assert.equal(voiceGain(voiceDistance({ x: 150, z: 0 }, { x: 150.01, z: 0 })), 0)
   assert.equal(voiceGain(voiceDistance(bedside, { ...bedside, x: bedside.x + 1 })), 1)
 })
 
-test('valley calls carry across the workshop without crossing either summit', () => {
+test('clear-day calls reach both summits from the workshop', () => {
   const world = newWorld()
   for (const station of [chest, bench, { ...bench, z: bench.z + 1.6 }, mill, wrap]) {
     for (const landmark of [fen, holly]) {
       const metres = voiceDistance(station, landmark)
       const gain = voiceGain(metres)
-      assert(gain > 0.14 && gain < 0.2)
+      assert(gain > 0.25 && gain < 0.35)
       const { blocked } = voiceObstruction(station, landmark, world)
       assert(voiceCutoff(metres, blocked, 48000) > 2500)
       assert.equal(voiceGain(voiceDistance(landmark, station)), gain)
     }
-    for (const peak of [timber, split]) assert.equal(voiceGain(voiceDistance(station, peak)), 0)
+    for (const peak of [timber, split]) assert(voiceGain(voiceDistance(station, peak)) > 0.2)
   }
   const water = voiceGain(voiceDistance(bench, pond))
-  assert(water > 0.13 && water < 0.15)
+  assert(water > 0.25 && water < 0.26)
 })
 
-test('a growing squall shuts out the Fen but leaves a faint call at the edge of sight', () => {
+test('a growing squall cuts off the summits but keeps Wisp Fen within earshot', () => {
   const world = newWorld()
   world.phase = 'working'
   world.weather = 'storm'
   world.started = 12000
   world.deadline = world.started + 71000
   const distance = voiceDistance(bench, fen)
-  let range = 70,
-    gain = voiceGain(32),
+  let range = 150,
+    gain = voiceGain(68),
     snow = 0
   for (let i = 0; i <= 100; i++) {
     world.now = world.started + (i / 100) * (world.deadline - world.started)
     const air = voiceConditions(world, bench)
     assert.deepEqual(air, voiceConditions(world, fen))
     assert(air.range <= range && air.snow >= snow)
-    assert(voiceGain(32, air) <= gain)
+    assert(voiceGain(68, air) <= gain)
     assert.equal(voiceGain(3, air), 1)
     assert.equal(voiceGain(air.range, air), 0)
     assert(voiceGain(air.range - 0.1, air) > 0)
     if (i === 0) assert.equal(voiceGain(distance, air), voiceGain(distance))
-    if (i === 31) assert.equal(air.range, 52.5)
-    if (i >= 31) assert.equal(voiceGain(distance, air), 0)
-    if (i >= 62) assert.equal(air.range, 35)
+    if (i === 31) assert.equal(air.range, 110)
+    assert(voiceGain(distance, air) > 0.16)
+    if (i >= 62) assert.equal(air.range, 70)
     range = air.range
-    gain = voiceGain(32, air)
+    gain = voiceGain(68, air)
     snow = air.snow
   }
   const peak = voiceConditions(world, bench)
-  assert(voiceGain(20, peak) < 0.75 * voiceGain(20))
-  assert(gain > 0.15 && gain < 0.18)
-  assert(voiceGain(34, peak) > 0.07 && voiceGain(34, peak) < 0.09)
-  for (let m = 4; m <= 35; m++) assert(voiceGain(m, peak) < voiceGain(m - 1, peak))
+  for (const summit of [timber, split]) assert.equal(voiceGain(voiceDistance(bench, summit), peak), 0)
+  assert(voiceGain(20, peak) < voiceGain(20))
+  assert(gain > 0.14 && gain < 0.15)
+  assert(voiceGain(69, peak) > 0.07 && voiceGain(69, peak) < 0.08)
+  for (let m = 4; m <= 70; m++) assert(voiceGain(m, peak) < voiceGain(m - 1, peak))
   for (const phase of ['clearing', 'siege'] as const) {
     world.phase = phase
     assert.deepEqual(voiceConditions(world, bench), peak)
@@ -175,7 +178,7 @@ test('voice returns to the clear-day mix as soon as the storm ends, even over de
   const world = newWorld()
   world.phase = 'working'
   const clear = voiceConditions(world, bench)
-  assert.equal(clear.range, 70)
+  assert.equal(clear.range, 150)
   assert.equal(clear.snow, 0)
   world.weather = 'storm'
   world.day = 2
@@ -193,14 +196,14 @@ test('voice returns to the clear-day mix as soon as the storm ends, even over de
   world.weather = 'storm'
   world.now = world.started
   const repeat = voiceConditions(world, bench)
-  assert.equal(repeat.range, 35)
+  assert.equal(repeat.range, 70)
   assert.equal(repeat.snow, 1)
   // A later storm builds up over the partially settled layer.
   world.day = 5
   assert.deepEqual(voiceConditions(world, bench), clear)
   world.now = world.deadline
   assert(voiceConditions(world, bench).snow > storm.snow)
-  assert.equal(voiceConditions(world, bench).range, 35)
+  assert.equal(voiceConditions(world, bench).range, 70)
 })
 
 test('snow on a random map only affects voice once the forecast storm starts', (t) => {
@@ -218,7 +221,7 @@ test('snow on a random map only affects voice once the forecast storm starts', (
   assert.deepEqual(voiceConditions(world, bench), clear)
   world.now = 40000
   const squall = voiceConditions(world, bench)
-  assert(Math.abs(squall.range - 52.5) < 0.01)
+  assert(Math.abs(squall.range - 110) < 0.01)
   assert(squall.snow > settled)
 })
 
@@ -228,14 +231,14 @@ test('only audible, strong, distant calls make room in the background mix', () =
   assert.equal(backgroundDip(10, 0.5, 0.85), 0)
   assert.equal(backgroundDip(d, 0.01, playback), 0)
   assert.equal(backgroundDip(d, 0.1, 0), 0)
-  assert.equal(backgroundDip(70, 0.1, voiceGain(70)), 0)
-  assert(backgroundDip(69, 0.1, voiceGain(69)) < 0.04)
+  assert.equal(backgroundDip(150, 0.1, voiceGain(150)), 0)
+  assert(backgroundDip(149, 0.1, voiceGain(149)) < 0.04)
   const call = backgroundDip(d, 0.1, playback)
   assert(Math.abs(20 * Math.log10(1 - call) + 1.5) < 0.01)
   assert.equal(backgroundDip(d, 1, 1), call)
-  assert.equal(backgroundDip(15, 0.1, 1, 35), 0)
-  assert.equal(backgroundDip(32, 0.1, 0.14, 35), call)
-  assert.equal(backgroundDip(35, 0.1, 0, 35), 0)
+  assert.equal(backgroundDip(14, 0.1, 1, 70), 0)
+  assert.equal(backgroundDip(32, 0.1, 0.14, 70), call)
+  assert.equal(backgroundDip(70, 0.1, 0, 70), 0)
   assert(backgroundDip(d, 0.025, playback) < call)
   assert(backgroundDip(40, 0.1, voiceGain(40)) < call)
 })
