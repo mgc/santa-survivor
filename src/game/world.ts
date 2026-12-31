@@ -321,6 +321,7 @@ export type World = {
   delivered: number
   score: number
   bank: number
+  cabinBellAt: number
   bedtime: boolean
   tally: Tally | null
   owned: Design[]
@@ -395,6 +396,7 @@ export function newWorld(
     delivered: 0,
     score: 0,
     bank: 0,
+    cabinBellAt: 0,
     bedtime: false,
     tally: null,
     owned: ['basic', 'wooden', 'axe'],

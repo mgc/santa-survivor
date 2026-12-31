@@ -693,6 +693,10 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return '<span>' + q.blocked + '<small>Enemies are inside the gates</small></span>'
   if (q.kind === 'bed')
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
+  if (q.kind === 'bell')
+    return q.blocked
+      ? '<span>' + q.blocked + '</span>'
+      : `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Everyone in the valley can hear it</small></span>`
   if (q.kind === 'door' && !indoors(p))
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and beds</small></span>`
   if (q.kind === 'revive') {

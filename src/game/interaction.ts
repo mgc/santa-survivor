@@ -4,6 +4,8 @@ import { credit } from './stats.ts'
 import { wispAt } from './wisps.ts'
 import {
   indoors,
+  porchBell,
+  bellCooldown,
   porchDoor,
   porchReach,
   yardYaw,
@@ -96,6 +98,7 @@ const stationIds = Object.keys(stations) as Station[]
 export type Target = {
   kind:
     | 'door'
+    | 'bell'
     | 'bed'
     | 'eat'
     | 'drink'
@@ -520,17 +523,29 @@ export function settleDrink(s: World, p: Elf) {
   p.hp = maxHealth(s, p)
 }
 
-function doorTarget(p: Elf, s: World): Target | undefined {
+function porchTarget(p: Elf, s: World): Target | undefined {
   if (s.drill || p.on || p.sled || p.y || p.vy) return
   if (onExitMat(p))
     return { kind: 'door', pos: p.z < 4.02 ? sideDoor : exitMat, label: 'Return to yard' }
-  if (s.phase === 'siege') return
-  if (
+  const door =
+    s.phase !== 'siege' &&
     Math.abs(p.x - porchDoor.x) < 1.75 &&
     p.z > -2.6 &&
     aiming(p, porchDoor, porchReach, Math.PI / 3, 'cabin', s)
+  // From the right stair both are in reach. Resolve by aim so a ring
+  // can't take someone indoors, even while the bell is swinging.
+  if (
+    p.z > porchBell.z - 0.1 &&
+    aiming(p, porchBell, 2.65, Math.PI / 3, 'cabin', s) &&
+    (!door || Math.cos(bearing(p, porchBell) - p.yaw) > Math.cos(bearing(p, porchDoor) - p.yaw))
   )
-    return { kind: 'door', pos: porchDoor, label: 'Enter cabin' }
+    return {
+      kind: 'bell',
+      pos: porchBell,
+      label: 'Ring cabin bell',
+      blocked: s.cabinBellAt && s.now - s.cabinBellAt < bellCooldown ? 'Bell ringing' : undefined,
+    }
+  if (door) return { kind: 'door', pos: porchDoor, label: 'Enter cabin' }
 }
 
 function crossThreshold(p: Elf, s: World) {
@@ -651,7 +666,7 @@ function nearbyTarget(
   const v = nearestSled(s, p)
   if (v && p.sled) return sledTarget(s, p, v)
   const inside = indoors(p)
-  const door = doorTarget(p, s)
+  const porch = porchTarget(p, s)
   const sleep: Target | undefined =
     s.phase === 'working' && s.day < s.days && atBed(p) && !p.y && !p.vy
       ? {
@@ -662,7 +677,7 @@ function nearbyTarget(
         }
       : undefined
   if (p.hand && isFood(p.hand.kind)) {
-    if (door || sleep) return door ?? sleep
+    if (porch || sleep) return porch ?? sleep
     if (stationAt(p, s) === 'chest') return atStation(p, s, 'chest')
     if (v && !p.on) return sledTarget(s, p, v)
     return {
@@ -730,7 +745,7 @@ function nearbyTarget(
     }
   }
   // A drop on the sill is still retrievable, including after a disconnect.
-  if (door) return door
+  if (porch) return porch
   if (sleep) return sleep
   if (grip && (!grip.blocked || (!cut && !stationAt(p, s) && !v)))
     return {
@@ -946,6 +961,9 @@ export function use(
   p.aim = bearing(p, q.pos)
   p.face = p.aim
   switch (q.kind) {
+    case 'bell':
+      s.cabinBellAt = s.now
+      break
     case 'crow': {
       const bird = q.crow!
       if (!preparePickup(s, p)) return full

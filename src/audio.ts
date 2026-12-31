@@ -68,6 +68,7 @@ const names = [
 const compressed = [
   ...carols,
   'recorder-squeak',
+  'cabin-bell',
   'forest',
   'gust',
   'powder',
@@ -269,8 +270,9 @@ export function audio() {
       name.startsWith('wolf-') ||
       name.startsWith('caw') ||
       name === 'bear-bite'
-    if (!ctx || ctx.state !== 'running' || playing.size >= (priority ? 24 : 18) || gain < 0.014)
-      return
+    if (!ctx || ctx.state !== 'running' || gain < 0.014) return
+    // The bell is rate-limited in the world. Reserve its voice through a volley.
+    if (name !== 'cabin-bell' && playing.size >= (priority ? 24 : 18)) return
     const src = ctx.createBufferSource(),
       vol = ctx.createGain()
     src.buffer = clip

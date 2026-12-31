@@ -15,7 +15,7 @@ import {
 } from './driver.mjs'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { tune } from '../src/game/rules.ts'
-import { indoors, doorstep, bed } from '../src/game/interior.ts'
+import { indoors, doorstep, porchBell, bed } from '../src/game/interior.ts'
 import { chest, berry, patches, mill, wrap, wood, snowPile } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
@@ -69,6 +69,17 @@ try {
   assert(await a.page.locator('[data-craft=cocktail]').isDisabled())
   assert.match(await a.page.locator('.kitchen').innerText(), /Need 1 icicle/)
   await shot(a, 'missing')
+  // The guest rings with an icicle in hand. The cook hears it through the cabin menu.
+  t.pose(1, porchBell.x, porchBell.z + 1.9)
+  await until(() => target(b.p, b.s)?.kind === 'bell', 3000, 'bell by the porch')
+  await key(b, 'e')
+  await agree(d.crew, (q) => q.s.cabinBellAt > 0, 3000, 'shared porch bell')
+  await Promise.all(
+    d.crew.map(({ page }) =>
+      page.waitForFunction(() => window.playing('cabin-bell')?.rms > 0.01, null, { timeout: 3500 }),
+    ),
+  )
+  assert(indoors(a.p) && !indoors(b.p))
   t.pose(1, doorstep.x, doorstep.z)
   await sleep(600)
   await key(b, 'e')

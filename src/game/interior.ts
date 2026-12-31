@@ -10,6 +10,8 @@ export const indoors = (p: Vec) => Math.abs(p.x - loftX) < 10 && Math.abs(p.z) <
 // Scale around each elf's boots. The camera and walking coordinates stay fixed.
 export const cabinElfScale = 1.5
 export const porchDoor = { x: -11.91 + cabinOffset, z: -3.9 }
+export const porchBell = { x: -9.55 + cabinOffset, y: 2.69, z: -3.17 }
+export const bellCooldown = 1600
 export const porchReach = 3.28
 // Face the open snow lane toward the workshop. Straight away from
 // the stairs puts the camera against the wall and the elf on the ice.

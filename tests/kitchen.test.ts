@@ -15,6 +15,8 @@ import {
   exitMat,
   doorstep,
   porchDoor,
+  porchBell,
+  bellCooldown,
   entry,
 } from '../src/game/interior.ts'
 import { clear, free, speed, walk } from '../src/game/movement.ts'
@@ -34,6 +36,48 @@ function approach(t: Trial, p: Elf) {
 function move(t: Trial, p: Elf, x: number, z: number, steps = 40) {
   for (let i = 0; i < steps; i++) walk(p, { x, z, yaw: 0 }, 1 / tune.hz, [], t.s)
 }
+test('turn at the right stair to ring the bell without entering or eating', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  t.by('a', porchBell, -1.1, 1.4)
+  t.by('b', porchBell, 0, 1.6)
+  a.hand = { kind: 'popsicle', id: ++s.serial }
+  const snack = a.hand
+  const other = replica(t.game)
+  a.yaw = bearing(a, porchDoor)
+  assert.equal(target(a, s)?.kind, 'door')
+  a.yaw = bearing(a, porchBell)
+  assert.equal(target(a, s)?.kind, 'bell')
+  t.ok('a', 'e')
+  const strike = s.now
+  assert(!indoors(a))
+  assert.equal(a.hand, snack)
+  assert.equal(other.sync().cabinBellAt, strike)
+  b.yaw = bearing(b, porchBell)
+  assert.equal(t.send('b', 'e'), 'Bell ringing')
+  assert.equal(s.cabinBellAt, strike)
+  t.advance(bellCooldown)
+  t.ok('b', 'e', {}, bearing(b, porchBell))
+  assert(s.cabinBellAt > strike)
+  assert.equal(other.sync().cabinBellAt, s.now)
+})
+
+test('the yard bell still works in a siege, only within reach on the front of the cabin', () => {
+  const t = new Trial()
+  t.siege()
+  const { a, s } = t
+  for (const dz of [-1.25, 3.2]) {
+    t.by('a', porchBell, 0, dz)
+    a.yaw = bearing(a, porchBell)
+    assert.notEqual(target(a, s)?.kind, 'bell')
+  }
+  t.by('a', porchBell, 0, 1.7)
+  a.yaw = Math.PI
+  assert.notEqual(target(a, s)?.kind, 'bell')
+  t.ok('a', 'e', {}, 0)
+  assert.equal(s.cabinBellAt, s.now)
+})
+
 test('the wreath door leads to a bounded, shared room and the rug leads back outside', () => {
   const t = new Trial(6)
   const players = Object.values(t.s.players)

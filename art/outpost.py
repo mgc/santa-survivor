@@ -193,6 +193,16 @@ for j in range(9):
 for y,w,h,c in [(7.39,1.064,.107,iron),(7.686,1.183,.17,iron),(7.796,1.147,.072,bronze),(7.866,1.226,.091,snow)]:
     M.box((-14.13,y,-7.878),(w,h,w),c,.026)
 M.box((-14.13,7.922,-7.878),(.837,.06,.839),coal)
+# Project the bell's axle clear of the corner post, beside the lantern.
+# The two swinging parts below share the pivot at porchBell in interior.ts.
+with turn([M],-9.55,-3.17,0,2.69):
+    M.box((0,-.025,-.749),(.27,.92,.11),iron,.025)
+    M.beam((0,-.41,-.703),(0,0,-.26),.094,.091,bronze)
+    M.box((0,0,-.346),(.16,.135,.78),iron,.025)
+    for y in [-.369,.327]:
+        M.ball((0,y,-.681),.058,brass,8,4)
+    M.tube([(0,0,-.11),(0,0,.111)],.079,bronze,10)
+    M.ball((0,0,.115),(.069,.069,.045),brass,10,5)
 M.build("SleepingCabin")
 L.build("CabinLights")
 
@@ -367,4 +377,40 @@ for piece in ["Floorboards"]+["PorchPost"+str(i) for i in range(3)]:
 bake(bpy.data.objects["Deck"],[(x,-4.231,3.565,124) for x in [-1.426,1.989,6.197,10.463,13.413]])
 bake(bpy.data.objects["Eaves"],[(x,-4.231,3.565,76) for x in [-1.426,1.989,6.197,10.463,13.413]])
 workshop_probe(work)
+
+# Cast a hollow lip with a dark return up to the crown. The clapper is
+# independent, so it strikes the inside of the skirt as the bell swings.
+B=Clay()
+B.torus((0,-.067,0),.111,.036,bronze,16,6)
+profile=[
+    (-.22,.108,"392531"),(-.32,.204,"4e2c25"),(-.67,.25,"6d3822"),
+    (-.866,.316,"80401e"),(-.985,.391,bronze),(-1.01,.441,brass),
+    (-.955,.448,brass),(-.878,.367,bronze),(-.78,.33,brass),
+    (-.681,.3,brass),(-.425,.269,brass),(-.326,.26,brass),
+    (-.252,.225,brass),(-.181,.144,bronze),(-.158,.071,brass),
+]
+prev=None
+for y,r,c in profile:
+    row=[B.pt((r*sin(a*tau/28),y,r*cos(a*tau/28)),c) for a in range(28)]
+    if prev: B.join(prev,row)
+    else: B.face(row[::-1],False)
+    prev=row
+B.face(prev,False)
+for y,r,w,c in [(-.97,.446,.018,brass),(-.89,.385,.014,brass),
+                (-.795,.33,.016,bronze),(-.736,.316,.014,bronze),
+                (-.329,.26,.019,brass),(-.293,.247,.014,bronze)]:
+    B.torus((0,y,0),r,w,c,28,5,rot(pi/2,"X"))
+B.ball((0,-.536,.263),(.159,.165,.04),red,16,8)
+B.torus((0,-.536,.268),.153,.014,bronze,16,5)
+snowflake(B,0,-.536,.306,.122,ivory,.011)
+B.build("CabinBell")
+
+R=Clay()
+R.tube([(0,-.23,0),(0,-1.12,0)],.032,iron,8)
+R.ball((0,-.997,0),(.116,.14,.116),bronze,12,7)
+for k,c in enumerate([red,ivory]):
+    R.tube([(.02*cos(i*.65+k*pi),-1.086-i*.017,.02*sin(i*.65+k*pi)) for i in range(30)],.024,c,6)
+R.torus((0,-1.707,0),.135,.037,red,16,6)
+R.tube([(0,-1.521,0),(0,-1.627,0)],.062,brass,9)
+R.build("BellPull")
 export("outpost")

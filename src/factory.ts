@@ -7,6 +7,7 @@ import { Models, glow } from './models.ts'
 import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
 import { chest, bench, wrap, paperMat, bowMat, deck, mill, porch } from './game/yard.ts'
+import { porchBell } from './game/interior.ts'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { hasBench } from './game/designs.ts'
 import type { World } from './game/world.ts'
@@ -150,6 +151,10 @@ function hearth(s: T.Scene, m: Models) {
   glass.castShadow = false
   m.sunlight?.take(cabin)
   m.sunlight?.take(workshop)
+  const atPivot = (name: string) =>
+    m.make(name, cabin, porchBell.x - cabinOffset, porchBell.y, porchBell.z, 1, cabinWood)
+  const bell = atPivot('CabinBell')
+  const pull = atPivot('BellPull')
   const festive = m.make('Garland', workshop, 0, 0, 0, 1, openings)
   const bulbs = m.make('GarlandLights', workshop, 0, 0, 0, 1, lightGlass)
   bulbs.castShadow = false
@@ -158,7 +163,12 @@ function hearth(s: T.Scene, m: Models) {
   return {
     wood,
     solid: cabinWood,
-    update: (world: World, t: number, level: number, camera: ChaseCamera, me: Vec) => {
+    update: (world: World, now: number, level: number, camera: ChaseCamera, me: Vec) => {
+      const t = (now * 0.001) % 10000
+      const age = (now - world.cabinBellAt) * 0.001
+      const swing = world.cabinBellAt && age > 0 && age < 3 ? Math.exp(-1.65 * age) : 0
+      bell.rotation.z = swing ? 0.47 * swing * Math.sin(10 * age) : 0
+      pull.rotation.z = bell.rotation.z - (swing ? 0.36 * swing * Math.sin(14 * age) : 0)
       const cinema = world.phase === 'freedom'
       cabin.visible = cinema || !camera.hideCabin
       // A porch post is narrow enough to fit entirely inside the camera
@@ -226,7 +236,7 @@ export function factory(s: T.Scene, m: Models) {
     const level =
       world.phase === 'defeat' ? 1 - T.MathUtils.smoothstep(now - world.started, 2300, 5400) : 1
     const t = (now * 0.001) % 10000
-    lamps(world, t, level, camera, me)
+    lamps(world, now, level, camera, me)
     // Small stations fit under the raised combat camera. Cut one away
     // as a whole only if it crosses the line from the eye to the elf.
     // Otherwise a plane meant for the roof would bisect it in the lane.

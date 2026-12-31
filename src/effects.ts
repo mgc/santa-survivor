@@ -3,7 +3,7 @@ import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
 import { onSnow } from './game/movement.ts'
 import { horseSlots } from './game/mounts.ts'
-import { indoors } from './game/interior.ts'
+import { bellCooldown, indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
 import { clamp, type Vec } from './game/geometry.ts'
@@ -220,6 +220,19 @@ export function effects(s: T.Scene) {
       const weather = weatherNow(state, now)
       const storm = weather === 'storm'
       const elapsed = now - state.started
+      // Every listener gets the strike, even indoors or across the valley.
+      // Wait for the clapper and coalesce simultaneous pulls by two peers.
+      const bell = state.cabinBellAt
+      if (
+        playing &&
+        bell &&
+        now - bell >= 100 &&
+        now - bell < 1200 &&
+        bell - (events.get('cabin-bell') ?? -Infinity) >= bellCooldown
+      ) {
+        events.set('cabin-bell', bell)
+        sounds.play('cabin-bell', storm ? 0.55 : 0.46)
+      }
       sounds.music(state, now)
       instruments.clear()
       if (playing)
