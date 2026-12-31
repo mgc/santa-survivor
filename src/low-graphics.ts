@@ -1,3 +1,4 @@
+import { toyMeshes } from './mill-preview.ts'
 import { lightFen } from './marshfire.ts'
 import { snowSpace } from './snow-frame.ts'
 import { layerShader, lightBeacon } from './snow-layer.ts'
@@ -5,6 +6,8 @@ import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
 import type { Environment } from './environment.ts'
+
+const toys = new Set(Object.values(toyMeshes))
 
 function simplify(source: Uint32Array, positions: Float32Array, ratio: number) {
   const target = Math.min(source.length, 3 * Math.max(36, Math.round((source.length * ratio) / 3)))
@@ -43,6 +46,10 @@ function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Flo
   }
   // Keep the overlapping scales on the hanging cones.
   if (name === 'SoloCone') return simplify(source, positions, 0.33)
+  // The same toy fills the tank and fits on a mitten. Keep hard edges
+  // between panels or the glowing rim streaks across the whole toy.
+  if (toys.has(name))
+    return MeshoptSimplifier.simplify(source, positions, 3, 3 * 500, 0.032, ['Sparse'])[0]
   // Retain more of the features seen close up. At the default fraction
   // the cabin roof develops gaps and adjoining deck boards lose edges.
   const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)

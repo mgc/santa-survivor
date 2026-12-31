@@ -21,6 +21,7 @@ import {
 } from './game/items.ts'
 import { emergenceMs } from './game/machine.ts'
 import { wandLight } from './wand.ts'
+import { toyMeshes } from './mill-preview.ts'
 import { doorSwingMs } from './mill-tank.ts'
 import { addBow, folding } from './folding.ts'
 import { live, type Drop, type World, type Sled } from './game/world.ts'
@@ -36,14 +37,6 @@ import { chest, mill, tree, wrap } from './game/yard.ts'
 import { tune } from './game/rules.ts'
 import { contact, glow, Models, mix, radial } from './models.ts'
 
-const toys = {
-  car: 'Roadster',
-  robot: 'Robot',
-  console: 'Console',
-  walkieTalkie: 'WalkieTalkie',
-  bird: 'Bird',
-  train: 'Train',
-}
 const gifts = { basic: 'Package', fancy: 'Gala', ribbon: 'BowGift', bag: 'Bag' }
 // Height of the mesh pivot when the loose item rests on the snow.
 const dropHeight: Partial<Record<Item['kind'], number>> = {
@@ -213,7 +206,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     else if (item.kind === 'bearMeat') m.make('BearMeat', g)
     else if (item.kind === 'snowball') snowball(g).position.y = 0.17
     else if (isToy(item)) {
-      m.make(item.wrap ? gifts[item.wrap] : toys[item.kind], g)
+      m.make(item.wrap ? gifts[item.wrap] : toyMeshes[item.kind], g)
       if (item.wrap) {
         if (hasBow(item)) addBow(m, g, item.wrap === 'bag')
         if (!tags.has(item.kind)) tags.set(item.kind, tag(products[item.kind].name))

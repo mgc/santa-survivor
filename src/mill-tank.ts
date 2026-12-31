@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { glow, type Models } from './models.ts'
+import { millPreview } from './mill-preview.ts'
 import { workshopProbe } from './surface.ts'
 import { mill } from './game/yard.ts'
 import { recipes } from './game/recipes.ts'
@@ -18,7 +19,7 @@ const fragment = `
   ${workshopProbe}
   varying vec3 reflection;
   uniform float daylight;
-  uniform float t, spin, progress, flash, power;
+  uniform float t, spin, progress, flash, power, preview;
   uniform int recipe;
   uniform bool swift;
   varying vec2 uvTank;
@@ -158,7 +159,10 @@ const fragment = `
     // room is clearest where the cylinder curves away from the eye.
     vec3 env=interior(normalize(reflection),.26,daylight,1.);
     c+=env*vec3(.69,.94,.82)*(.019+.26*pow(1.-edge,3.));
-    gl_FragColor=vec4(c*power,1.);
+    // Let the image show through the centre without losing reflections,
+    // the rotating ribbons or the bright rolled edges of the glass.
+    float windowLight=smoothstep(.15,.59,edge)*(1.-smoothstep(.53,.81,abs(p.y)));
+    gl_FragColor=vec4(c*power,1.-.78*preview*windowLight);
     #include <colorspace_fragment>
     #include <fog_fragment>
   }`
@@ -183,12 +187,14 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     spin: { value: 0 },
     recipe: { value: 0 },
     progress: { value: 0 },
+    preview: { value: 0 },
     swift: { value: false },
     flash: { value: 0 },
     power: { value: 1 },
   }
   const material = new T.ShaderMaterial({
     fog: true,
+    transparent: true,
     uniforms: { ...uniforms, ...T.UniformsUtils.clone(T.UniformsLib.fog) },
     vertexShader: `
       #include <fog_pars_vertex>
@@ -215,7 +221,10 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
   const glass = new T.Mesh(new T.CylinderGeometry(0.878, 0.878, 1.56, 64, 1, true), material)
   glass.name = 'AuroraTank'
   glass.position.set(0, 2.268, -1.95)
+  // Draw the front after solids and before the halo and drifting snow.
+  glass.renderOrder = -1
   base.add(glass)
+  const preview = millPreview(glass, m)
   const halo = glow(base, 0, 2.268, -0.53, 3.36)
   const light = new T.PointLight(0xffffff, 0, 4.8, 1.6)
   light.position.copy(halo.position)
@@ -251,6 +260,7 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     // Open ahead of the pickup window. The same completion that flashes
     // the glass closes the doors even when an elf takes the toy early.
     const untilSlide = job ? job.finish - emergenceMs - now : Infinity
+    uniforms.preview.value = preview(job, untilSlide - doorSwingMs, dt)
     const open = 1 - T.MathUtils.smoothstep(Math.min(untilSlide, now - lastFlash), 0, doorSwingMs)
     left.rotation.y = -open * Math.PI * 0.5
     right.rotation.y = -left.rotation.y

@@ -1269,11 +1269,93 @@ function millView() {
   Object.assign(s.stock, { wood: 10, berry: 1, cone: 1, stick: 6, ore: 8, wisp: 2 })
   const base = m.make('MagicMill', new T.Scene())
   const update = millTank(base, m, m.painted)
-  const frame = () => update(s, s.now, 1 / 60, 1)
+  const frame = (dt = 1 / 60) => update(s, s.now, dt, 1)
   const tank = base.getObjectByName('AuroraTank')
   assert(tank instanceof T.Mesh && tank.material instanceof T.ShaderMaterial)
   return { s, frame, base, uniforms: tank.material.uniforms }
 }
+
+test('The tank reuses each toy, fades it in and drops it inside the brass rim before opening', () => {
+  const { s, frame, base, uniforms } = millView()
+  const toy = base.getObjectByName('AuroraToy')
+  assert(toy instanceof T.Mesh && !toy.castShadow)
+  const pivot = toy.parent!
+  const tank = base.getObjectByName('AuroraTank')!
+  assert.equal(pivot.parent, tank)
+  const door = base.getObjectByName('MillDoor')!
+  const advance = (ms: number) => {
+    s.now += ms
+    frame(ms / 1000)
+    base.updateMatrixWorld()
+  }
+  frame()
+  assert(!pivot.visible)
+  for (const [kind, model] of Object.entries({
+    car: 'Roadster',
+    train: 'Train',
+    bird: 'Bird',
+    robot: 'Robot',
+    console: 'Console',
+    walkieTalkie: 'WalkieTalkie',
+  })) {
+    assert.equal(queue(s, kind), undefined)
+    const { finish } = s.mill.running!
+    frame()
+    assert.equal(toy.geometry, m.geometry(model))
+    assert.equal(uniforms.preview.value, 0)
+    advance(300)
+    assert(uniforms.preview.value > 0 && uniforms.preview.value < 1)
+    const angle = pivot.rotation.y
+    advance(600)
+    assert.equal(uniforms.preview.value, 1)
+    assert(pivot.visible && pivot.rotation.y > angle && pivot.rotation.y - angle < 1)
+    // Check the widest possible turn, including the car's wheels.
+    const size = toy.geometry.boundingBox!.getSize(new V())
+    assert(Math.hypot(size.x, size.z) * pivot.scale.x < 2 * 0.79, kind)
+    const box = new T.Box3().setFromObject(toy, true)
+    assert(box.min.y > 1.595 && box.max.y < 2.91, kind)
+    const opens = finish - emergenceMs - doorSwingMs
+    advance(opens - 150 - s.now)
+    assert(pivot.visible && pivot.position.y < -0.3)
+    assert.equal(Math.abs(door.rotation.y), 0)
+    advance(150)
+    assert(!pivot.visible)
+    assert.equal(uniforms.preview.value, 0)
+    advance(50)
+    assert(Math.abs(door.rotation.y) > 0 && !pivot.visible)
+    s.now = finish
+    finishJobs(s, finish)
+    s.mill.output.shift()
+    frame()
+  }
+})
+
+test('Extending the deadline mid-drop cannot pull a toy back up through the mill', () => {
+  const { s, frame, base, uniforms } = millView()
+  const pivot = base.getObjectByName('AuroraToy')!.parent!
+  queue(s, 'console')
+  queue(s, 'robot')
+  const job = s.mill.running!
+  frame()
+  s.now = job.finish - emergenceMs - doorSwingMs - 160
+  frame(1)
+  const y = pivot.position.y
+  job.finish += 375
+  s.now += 50
+  frame(0.05)
+  assert(pivot.position.y < y)
+  s.now += 200
+  frame(0.2)
+  assert(!pivot.visible)
+  s.now = job.finish - emergenceMs
+  takeToy(s, newElf(0))
+  frame()
+  assert(pivot.visible && uniforms.preview.value === 0)
+  assert.equal(base.getObjectByName('AuroraToy')!.parent, pivot)
+  s.phase = 'tally'
+  frame()
+  assert(!pivot.visible)
+})
 
 test('Both doors clear every toy and close after pickup or automatic delivery', () => {
   const { s, frame, base } = millView()

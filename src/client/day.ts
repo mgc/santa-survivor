@@ -1388,11 +1388,12 @@ export function dayView(
     meter.hidden = !stats
     if (stats) {
       html(meter, stats)
-      const pt = project(station, atTable ? 2.925 : 3.2)
+      // Keep the progress plaque above the toy forming inside the tank.
+      const pt = project(station, atTable ? 2.925 : 3.83)
       put(
         meter,
         clamp(pt.x, innerWidth * 0.16, innerWidth * 0.84),
-        clamp(pt.y, innerHeight * (atTable ? 0.166 : 0.22), innerHeight * 0.42),
+        clamp(pt.y, innerHeight * 0.166, innerHeight * 0.42),
       )
     }
     if (p.slip) {
