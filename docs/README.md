@@ -256,7 +256,7 @@ On days 2–4 in Quick Game or days 2–11 in 12 Days, each morning has an **80%
 
 A separate flock can attack the **Workbench once per game**. Each dawn from day four in Quick Game or day nine in 12 Days has a **25% chance** until the attack starts. Approaching the bench brings in three crows. The flock hunts throughout the yard. Step under the workshop roof for cover. The birds circle until someone comes back out. Shoot them down or get every standing elf outside the yard to end the raid.
 
-Teammate names stay visible across the valley, even when you hide the guide. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
+Teammate names stay visible across the valley, even when you hide the guide. A health bar sits below each name. Your own appears overhead when hurt and disappears at full health. A hit makes the bar pulse. Arrows at the edge of the screen point toward offscreen teammates to either side or ahead of you. Teammates behind you have no arrows. Beyond 8 metres, the labels also show the distance.
 
 **Ride a horse from day 3.** Find the chestnut horse grazing in the meadow at Holly Hollow. Carry a berry, face the horse and press **E**. Press **Name** to accept the suggested name, or click the text box to enter your own. Press **E** again to ride. Once tame, the horse keeps a horseshoe label and the same direction arrows as teammates, with no map pin.
 

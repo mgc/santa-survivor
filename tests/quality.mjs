@@ -35,12 +35,23 @@ try {
 
   room.pose(0, 0, 8.5)
   room.pose(1, 0, 10)
+  await look(guest, 0)
+  const own = '#labels .own-health .elf-health'
+  const redBar = '#labels .elf-health[aria-label="Red"]'
+  await page.locator(redBar + '[aria-valuenow="100"]').waitFor()
+  assert(!(await host.page.locator(own).isVisible()))
+  assert(!(await page.locator(own).isVisible()))
   room.change((s, [red]) => {
     red.hp = 31
     red.hitAt = s.now
   })
+  await Promise.all([host, guest].map(async (a) => {
+    const meter = a.page.locator(redBar + '.critical.hit[aria-valuenow="31"]')
+    await meter.waitFor({ timeout: 2000 })
+    assert.equal(await meter.evaluate((el) => getComputedStyle(el).animationName), 'health-hit')
+  }))
+  await host.page.locator(own + ':not(.hit)').waitFor()
   await hold('handJam')
-  await look(guest, 0)
   await shown('#prompt', 'Heal Red')
   await shot(guest, 'hand-jam')
   await key(guest, 'e')
@@ -49,7 +60,14 @@ try {
     'guest healed host',
   )
   assert.equal(guest.p.hp, 100)
-  console.log('Both players saw the targeted Hand Jam heal.')
+  await page.locator(redBar + '[aria-valuenow="81"]:not(.hit)').waitFor()
+  await hold('handJam')
+  await until(() => guest.s.now - guest.p.useAt > tune.pickDelay)
+  await key(guest, 'e')
+  await both((a) => a.s.players[host.id].hp === 100, 'heal to full')
+  await host.page.locator(own).waitFor({ state: 'hidden' })
+  await page.locator(redBar + '[aria-valuenow="100"]').waitFor()
+  console.log('Both views pulsed on injury. Two Hand Jam heals removed only the local bar.')
 
   room.pose(0, bench.x + 1, bench.z + 1.6)
   room.pose(1, bench.x, bench.z + 1.6)
@@ -78,10 +96,11 @@ try {
   console.log('The starting Workbench trades four sticks for wood on both clients.')
 
   const q = hangingTargets.find((q) => q.id === 'cone2')
-  room.pose(1, q.x - 5, q.z)
+  // The trunk blocks shotgun pellets from the west on this valley.
+  room.pose(1, q.x, q.z + 5)
   await hold('bow')
-  const pitch = Math.atan2(elevation(q.x, q.z) + q.height - elevation(q.x - 5, q.z) - bowHeight, 5)
-  await look(guest, Math.PI / 2, Math.round((neutralAngle - pitch) / 0.003))
+  const pitch = Math.atan2(elevation(q.x, q.z) + q.height - elevation(q.x, q.z + 5) - bowHeight, 5)
+  await look(guest, 0, Math.round((neutralAngle - pitch) / 0.003))
   await page.keyboard.down('c')
   await until(
     () => guest.p.drawing && guest.s.now - guest.p.drawing.at >= drawTime,
@@ -102,7 +121,7 @@ try {
     'one more from the blast',
   )
   await sleep(800)
-  room.pose(1, q.x - 1.2, q.z)
+  room.pose(1, q.x, q.z + 1.2)
   await shown('#prompt', 'Pick up pinecone')
   await key(guest, 'e')
   await both(

@@ -899,7 +899,7 @@ try {
   await page.locator('[data-pin="cone"]').hover()
   await text('.map-note', 'Q lift')
   await page.locator('[data-pin="switchback"]').hover()
-  await text('.map-note', 'West switchback')
+  await text('.map-note', 'Switchback')
   await page.locator('[data-pin="uphill"]').hover()
   await text('.map-note', 'Uphill trail')
   assert.equal(await page.locator('.map .bough').count(), 4)
@@ -969,7 +969,7 @@ try {
   await hidden('#note')
   await shot('before-dusk')
   t.advance(t.s.deadline - t.s.now - tune.duskStart - 27000)
-  await text('#order', 'Head to Wisp Fen · Dusk in')
+  await text('#order', 'Wisp Fen · Dusk in')
   await text('#guide', 'Wisp Fen')
   // The rotating arrow can extend past its flex box. Measure the
   // visible label and arrow separately against the viewport.

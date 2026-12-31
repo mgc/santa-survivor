@@ -1,5 +1,5 @@
 import { duskDuration, december } from '../game/campaign.ts'
-import { weatherNow } from '../game/snowpack.ts'
+import { actorRise, weatherNow } from '../game/snowpack.ts'
 import {
   cabinElfScale,
   indoors,
@@ -955,6 +955,25 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
 
 const markedGear = new Set<string>([...tools, ...weapons])
 
+function healthBar(q: Elf, now: number) {
+  const fraction = q.hp / tune.maxHealth
+  const level = fraction <= 0.35 ? ' critical' : fraction <= 0.6 ? ' wounded' : ''
+  // Only recent damage pulses. Heals, camera moves and late joins can
+  // all create a new label for an elf who was hurt much earlier.
+  const pulse = q.hitAt && now - q.hitAt < 800 ? ' hit' : ''
+  return (
+    `<span class="health elf-health${level}${pulse}" role="meter" aria-label="${q.name}" ` +
+    `aria-valuenow="${Math.ceil(q.hp)}" aria-valuemax="${tune.maxHealth}">` +
+    `<i style="width:${frames(fraction)}"></i></span>`
+  )
+}
+
+function labelHeight(s: World, q: Elf, stacked: boolean) {
+  const seated = q.slip ? slipPose(q, s.now).down : 0
+  const height = stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : freezing(s, q.id) ? 1.46 : 1.1
+  return q.y + (indoors(q) ? height * cabinElfScale : height + actorRise(s, q))
+}
+
 export function dayView(
   camera: ChaseCamera,
   paper: { readonly current: Finish },
@@ -1025,15 +1044,12 @@ export function dayView(
     const status = cold ? ' · Freezing' : !q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : ''
     const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
-    const health =
-      q.hp < 100 && q.hp
-        ? '<span class="health"><i style="width:' + frames(q.hp / 100) + '"></i></span>'
-        : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const seated = q.slip ? slipPose(q, now).down : 0
-    const height = stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : cold ? 1.46 : 1.1
-    const lift = q.y + height * (indoors(q) ? cabinElfScale : 1)
-    if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
+    const title = name + toy + distance
+    const row = q.hp
+      ? '<span class="elf-vitals"><span>' + title + '</span>' + healthBar(q, now) + '</span>'
+      : title
+    if (tag(q, labelHeight(s, q, stacked), row, cls, stacked)) return
 
     direction(p, q, name + distance, cls, q.y >= p.y)
   }
@@ -1096,11 +1112,18 @@ export function dayView(
     }
     const load = carried(s, p.id)
     const riding = p.horse && riderSlot(s, p.id)
+    if (p.hp > 0 && p.hp < tune.maxHealth) {
+      const stacked = !!p.on || !!above(s, p)
+      tag(p, labelHeight(s, p, stacked), icon('heart') + healthBar(p, s.now), 'own-health', stacked)
+    }
     for (const q of others) {
-      // The active revive or crawl marker already names and points to this elf.
+      // Rescue markers already name their targets. Leave shared handles
+      // and seats clear of duplicate names, but still show health.
       if (!q.connected || q.id === guide?.playerId) continue
-      if (load?.grips[q.id]) continue
-      if (riding && s[riding]?.riders.includes(q.id)) continue
+      if (load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))) {
+        tag(q, labelHeight(s, q, false), healthBar(q, s.now))
+        continue
+      }
       teammate(
         p,
         q,
