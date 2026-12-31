@@ -2,6 +2,7 @@
 // scenarios, then drive the built client through the real inventory, attack,
 // placement, riding, crafting and party controls.
 import { drawTime } from '../src/game/bow.ts'
+import { spawnEnemy } from '../src/game/combat.ts'
 import { angelDuration } from '../src/game/snow-angel.ts'
 import {
   action,
@@ -117,7 +118,18 @@ async function defenses(d, report, t) {
   await make(a, 'turret')
   await go(a, -0.22, 10.14)
   await look(a, 0.689)
-  await pressToPlace(d, a, 'turret')
+  const id = await pressToPlace(d, a, 'turret')
+  const turret = a.s.defenses.find((v) => v.id === id)
+  // One stationary guard in the arc. Both clients must agree on every hit.
+  let guard
+  t.change((s) => {
+    const spot = { x: turret.x + Math.sin(turret.yaw) * 8, z: turret.z - Math.cos(turret.yaw) * 8 }
+    guard = spawnEnemy(s, 'minion', spot, 10_000).id
+  })
+  for (const hp of [28, 8]) {
+    await same(d, (q) => q.s.enemies.some((e) => e.id === guard && e.hp === hp), 'guard HP ' + hp)
+  }
+  await same(d, (q) => !q.s.enemies.some((e) => e.id === guard), 'turret clears the guard')
   const bill = { ...before }
   for (const k of ['trap', 'barricade', 'turret'])
     for (const [item, n] of Object.entries(crafts[k])) bill[item] -= n
@@ -338,7 +350,9 @@ async function sled(d, report, t) {
   const [a, b] = d.crew
   await make(a, 'sled')
   await make(b, 'axe')
-  await positioning(d, t, [12, -81.41, Math.PI], [9.03, -81.53, 0])
+  // Start uphill of the first southbound stretch of the seeded Timber Run.
+  const { x, z } = routes.timber[5]
+  await positioning(d, t, [x, z - 7.28, Math.PI], [x - 2.97, z - 7.4, 0])
   await haul(d, a, b, report)
 }
 
@@ -371,17 +385,20 @@ export async function haul(d, a, b, report) {
   const started = a.s.stock.wood
   const record = (report.haul = { peak: 0 })
   await pressToPlace(d, a, 'sled')
-  const source = patches.find((q) => q.id === 'wood6')
+  const origin = a.s.sleds[0]
+  const source = patches
+    .filter((q) => q.item === 'wood' && q.capacity === 16 && a.s.patches[q.id] >= 16)
+    .sort((u, v) => dist(u, origin) - dist(v, origin))[0]
   const start = b.s.now
   assert(b.s.patches[source.id] >= 16)
   const runner = () => a.s.sleds[0]
   if (report.mode === 'descent') {
-    await go(a, 14.58, -80.46, 0.18)
+    await go(a, origin.x + 2.58, origin.z - 1.33, 0.18)
     // Watch the space between the axe and the sled so even the near
     // end of Blue's walk is clear of Red's hat.
     await look(a, -1.594, 22)
     await shot(a, 'woodcutters')
-  } else await go(a, 14.56, -79)
+  } else await go(a, origin.x + 2.56, origin.z + 0.13)
   for (let i = 0; i < 4; i++) {
     await equip(b, 'axe')
     await collect(b, source)
@@ -411,7 +428,7 @@ export async function haul(d, a, b, report) {
   await until(() => b.input?.z === 0, 1500, 'passenger released W')
   assert(!b.input.coast)
   await keys(a, 'w')
-  await until(() => runner().z > -76.61, 2200, 'motion while pushing')
+  await until(() => runner().z > origin.z + 2.52, 2200, 'motion while pushing')
   await keys(a)
   await same(d, (q) => q.s.sleds[0].gliding, 'downhill glide on both clients')
   const pushing = shots([a, b], 'pushing')
@@ -433,9 +450,15 @@ export async function haul(d, a, b, report) {
   await shot(a, 'side')
   await look(a, Math.PI, 0)
   const departure = a.s.now
-  const points = [...routes.timber.slice(1), ...routes.lane.slice(1, -1)]
+  // Some generated bends have points a few centimetres apart. Look
+  // several metres ahead so the rider never steers back up the hill.
+  const points = []
+  for (const v of [...routes.timber, ...routes.lane.slice(1, -2)])
+    if (v.z > runner().z && dist(points.at(-1) ?? runner(), v) >= 4.5) points.push(v)
+  points.push(routes.lane.at(-2))
+  const photos = []
   for (const [i, q] of points.entries()) {
-    await guide(b, q, i === points.length - 1 ? 0.49 : 0.99, record)
+    await guide(b, q, i === points.length - 1 ? 0.69 : 2.1, record)
     if (report.mode === 'descent') {
       const v = runner()
       const route = (record.route ??= [])
@@ -448,9 +471,10 @@ export async function haul(d, a, b, report) {
         load: cargoSize(v),
       })
     }
-    if ([0, 4, 7, 9].includes(i)) await shot(b, 'ride-' + i)
+    if ([0, 4, 7, 9].includes(i)) photos.push(shot(b, 'ride-' + i))
   }
   await keys(b)
+  await Promise.all(photos)
   await sleep(630)
   if (dist(runner(), chest) > 5.22) {
     await guide(b, { x: -5.33, z: -5.93 }, 0.468, record)
@@ -501,15 +525,21 @@ async function stacking(d, report, t) {
   report.lift = { count: crew.length, height: crew[5].p.y }
   const base = crew[0],
     top = crew[5]
-  const low = patches.find((q) => q.item === 'stick' && q.z < -70)
   const high = patches.find((q) => q.id === 'crown3')
+  const low = patches
+    .filter((q) => q.item === 'stick')
+    .sort((a, b) => dist(a, high) - dist(b, high))[0]
   await mark(t, base, low.x, low.z - 1.65, low)
   await face(top, low)
   await rest()
   assert.match(target(top.p, top.s).blocked, /Climb down/)
+  // Inventory scales to the crew at dawn, before the four late arrivals.
+  const sticks = top.s.patches[low.id]
+  assert(sticks > 0)
   await key(top, 'e')
   await rest()
-  assert(!top.p.hand && top.s.patches[low.id] === low.capacity)
+  assert(!top.p.hand)
+  assert.equal(top.s.patches[low.id], sticks)
   // Lower the top three elves so the remaining stack can pick the upper bough.
   const picker = crew[2]
   await key(picker, 'q')

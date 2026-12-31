@@ -253,7 +253,7 @@ test('a bridge crest occludes a bow and turret until the shooter gains elevation
   assert(clearShot(a, wolf, s))
   t.shoot(yaw, -0.25)
   t.step()
-  assert.equal(wolf.hp, wolf.maxHp - weaponStats.bow.damage - 12)
+  assert.equal(wolf.hp, wolf.maxHp - weaponStats.bow.damage - tune.turretDamage)
 })
 
 test('a crawling elf stays where they fell, can move, and a revive overrides a ready toy', () => {
@@ -363,7 +363,7 @@ test('unplaced defenses stay inert; a trap stuns and a turret fires only in its 
   t.ok('a', 'e', {}, 0)
   t.step()
   assert.equal(s.defenses[0].yaw, 0)
-  assert.equal(forward.hp, forward.maxHp - 12)
+  assert.equal(forward.hp, forward.maxHp - tune.turretDamage)
   assert.equal(back.hp, back.maxHp)
   t.by('a', { x: 10, z: 6 }, 0, 0)
   a.hand = { kind: 'trap', id: ++s.serial }
@@ -378,6 +378,29 @@ test('unplaced defenses stay inert; a trap stuns and a turret fires only in its 
   t.advance(12_000)
   t.step()
   assert.equal(bear.hp, hp - 40)
+})
+
+test('a turret drops a fresh guard on its third shot, 900 ms between hits', () => {
+  const t = new Trial()
+  const { s, a } = t
+  t.by('a', { x: 0, z: 7 }, 0, 0)
+  a.hand = { kind: 'turret', id: ++s.serial }
+  t.ok('a', 'e', {}, 0)
+  const guard = spawnEnemy(s, 'minion', { x: 0, z: -3 }, 10_000)
+  const turret = s.defenses[0]
+  t.step()
+  const first = turret.fireAt
+  assert.equal(guard.hp, 28)
+  t.game.step(first + 899)
+  assert.equal(guard.hp, 28)
+  t.game.step(first + 900)
+  assert.equal(guard.hp, 8)
+  t.game.step(first + 1799)
+  assert.equal(guard.hp, 8)
+  t.game.step(first + 1800)
+  assert.equal(guard.hp, 0)
+  assert.equal(turret.fireAt, first + 1800)
+  assert.equal(s.stats[a.id].damage, 0)
 })
 
 test('a telegraphed wolf strike can be evaded, and a group can repel it with slaps', () => {
