@@ -35,18 +35,16 @@ const explore: Design[] = [
 ]
 
 // Save for the next design in order. On shorter runs a solo fighter can
-// keep orders wooden. A pair on Hard can get a turret by delaying healing.
+// keep orders wooden. Buy each Defense prerequisite before its upgrade.
 function gear({ crew, days, difficulty }: Scenario) {
   const list: Design[] = ['walk', 'pickaxe']
   if (crew > 1 || days === 12) list.push('mechanical', 'electronic')
-  list.push('cane', 'bow', 'grenade', 'barricade')
-  if (days === 5 && crew === 2 && difficulty === 'hard')
-    return list.concat('turret', 'bag', 'fountain')
-  list.push('fountain')
+  list.push('cane', 'bow', 'grenade', 'barricade', 'recorder', 'fountain')
   if (crew === 1) {
     if (days === 12 && difficulty === 'hard') list.push('shotgun')
     return list.concat('shoes', 'bag')
   }
+  list.push('armor')
   if (days === 5 && crew === 2 && difficulty === 'easy') return list.concat('bag', 'turret')
   // After eleven days of electronics these crews have ore for grenades
   // and a shared turret. Use full draws instead of a shotgun per player.
@@ -89,8 +87,10 @@ function lastVote(ledger: World) {
     'cane',
     'bow',
     'barricade',
+    'recorder',
     'fountain',
     'grenade',
+    'armor',
     'turret',
     'shotgun',
     'trap',

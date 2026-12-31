@@ -724,8 +724,11 @@ test('snowflake branches require their inner node and can be undone only from th
     ['walk', 'skis'],
     ['skis', 'millinery', 'walk'],
     ['barricade', 'trap'],
-    ['barricade', 'fountain'],
-    ['barricade', 'turret', 'pickaxe'],
+    ['barricade', 'recorder'],
+    ['recorder', 'fountain', 'barricade'],
+    ['barricade', 'armor'],
+    ['armor', 'turret', 'barricade', 'pickaxe'],
+    ['pickaxe', 'turret', 'barricade', 'armor'],
     ['cane', 'boneKnife'],
     ['boneKnife', 'sword', 'cane', 'pickaxe'],
     ['cane', 'bow'],
@@ -886,7 +889,7 @@ test('a withdrawn vote cancels the countdown and solo planning never times out',
 })
 
 test('the last vote can buy a faster mill or a defense kit and both endings stay open', () => {
-  const kit = ['cane', 'bow', 'barricade', 'fountain'] as const
+  const kit = ['cane', 'bow', 'barricade', 'recorder', 'fountain'] as const
   for (const mill of [true, false])
     for (const clear of [true, false]) {
       const t = new Trial(1, 73)
@@ -897,10 +900,10 @@ test('the last vote can buy a faster mill or a defense kit and both endings stay
       for (let day = 1; day <= 3; day++) t.next()
       for (const o of s.orders) o.done = o.qty
       s.owned.push('pickaxe', 'mechanical', 'electronic', 'walk')
-      s.bank = 18
+      s.bank = 19
       if (mill) t.next('swiftMill')
       else t.next(...kit)
-      assert.equal(s.bank, 2)
+      assert.equal(s.bank, mill ? 3 : 1)
       assert.equal(s.day, 5)
       const queue = 6 * cycle(s, 'car') + 4 * cycle(s, 'robot') + cycle(s, 'console')
       assert.equal(queue, mill ? 99_750 : 133_000)

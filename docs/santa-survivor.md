@@ -363,7 +363,6 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
 | Magic wand | 6 | Pickaxe | 1 stick + 1 ore |
-| Recorder | 2 | Barricade | 4 sticks |
 | Sled | 2 | Nimbleness | 3 wood + 1 stick |
 | Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Nimbleness | 3 sticks per pair |
 | Cross-country skis | 6 | Nimbleness | 2 sticks + 2 wood |
@@ -374,12 +373,13 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Bow | 10 | Sharpened candy cane | 2 sticks + 1 wood |
 | Shotgun | 24 | Bow and Pickaxe | 2 wood + 3 ore |
 | Grenade | 9 | Sharpened candy cane and Pickaxe | 1 icicle + 1 ore |
-| Explosive barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
 | Wooden armor | 4 | Barricade | 8 sticks |
+| Turret | 26 | Wooden armor and Pickaxe | 2 wood + 2 ore |
+| Recorder | 2 | Barricade | 4 sticks |
+| Chocolate fountain | 4 | Recorder | 8 sticks + 4 pinecones + 4 icicles |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
-| Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
-| Chocolate fountain | 4 | Barricade | 8 sticks + 4 pinecones + 4 icicles |
+| Explosive barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
 
 ### Spending together
 

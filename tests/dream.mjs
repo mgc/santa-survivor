@@ -147,7 +147,7 @@ try {
     await a.page.locator('[data-node="sled"].locked .i-lock').waitFor()
     await a.page.locator('[data-node="mechanical"].locked .i-lock').waitFor()
     // Check the permanent snowflake artwork independently of the purchase highlights.
-    for (const id of ['bag', 'bigPresent']) {
+    for (const id of ['bag', 'bigPresent', 'armor', 'turret', 'trap', 'barrel']) {
       const aligned = await a.page.locator(`[data-node="${id}"]`).evaluate((node) => {
         const { x, y, width, height } = node.getBoundingClientRect()
         const center = new DOMPoint(x + width / 2, y + height / 2)
@@ -158,6 +158,19 @@ try {
       })
       assert(aligned, id + ' is centered on a snowflake branch')
     }
+    // Recorder and the fountain continue straight out from Barricade.
+    const middle = await a.page.evaluate(() => {
+      let y = 0
+      return ['barricade', 'recorder', 'fountain'].every((id) => {
+        const line = document.querySelector(`[data-line="${id}"]`)
+        const start = line.getPointAtLength(0)
+        const end = line.getPointAtLength(line.getTotalLength())
+        if (start.x !== 0 || end.x !== 0 || start.y !== y || end.y >= y) return false
+        y = end.y
+        return true
+      })
+    })
+    assert(middle, 'Recorder connects Barricade to Chocolate fountain on the middle branch')
     assert.equal(await a.page.locator('#rates').count(), 0)
     assert.doesNotMatch(await a.page.innerText('#night-go'), /Anyone can undo|reset ready votes/)
     await waitFor(a, '#night-go', 'Ready for dawn')

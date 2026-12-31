@@ -45,14 +45,14 @@ const positions: Record<Design, [number, number]> = {
   grenade: [0, 263],
   shotgun: [103, 263],
   barricade: [0, 104],
-  trap: [-54, 179],
-  // This arm rotates by 240°. An 80-unit gap keeps the vertical span of
-  // each square hit area clear of both neighbours after rotation.
-  barrel: [-120, 273],
-  turret: [54, 179],
-  recorder: [120, 273],
-  armor: [40, 273],
-  fountain: [-40, 273],
+  // Three paths share this arm. Space the middle row far enough apart
+  // for the square buttons to stay separate after the 240° rotation.
+  trap: [-82, 194],
+  recorder: [0, 194],
+  armor: [82, 194],
+  barrel: [-114, 276],
+  fountain: [0, 276],
+  turret: [114, 276],
   walk: [0, 104],
   sled: [-74, 229],
   skis: [0, 183],
@@ -70,6 +70,7 @@ function filigree() {
   const innerRib = (side: number) => `L${side * 62} -210L${side * 85} -246`
   let crystals = ''
   for (let i = 0; i < 6; i++) {
+    const [fork, radius] = arms[i] === 'Defenses' ? positions.armor : [54, 179]
     const tip = '<path d="M0 -324L-8 -295L0 -278L8 -295ZM0 -281V-318" />'
     const ribs = Array.from({ length: 2 }, (_, m) => {
       const twigs = [48, 128, 201, 276]
@@ -83,9 +84,9 @@ function filigree() {
       return (
         '<g transform="scale(' +
         (m ? -1 : 1) +
-        ` 1)"><path d="M0 -105L54 -179L118 -287M0 -155${innerRib(1)}" fill="none" stroke-width="2.5"/>` +
+        ` 1)"><path d="M0 -105L${fork} -${radius}L118 -287M0 -155${innerRib(1)}" fill="none" stroke-width="2.5"/>` +
         twigs +
-        '<g transform="translate(54 -179) rotate(27)">' +
+        `<g transform="translate(${fork} -${radius}) rotate(27)">` +
         twigs.substring(0, twigs.indexOf('<g transform="translate(0 -128)')) +
         '</g>' +
         '<path d="M23 -144L44 -156L38 -144ZM37 -175L40 -207L45 -193ZM54 -184L72 -201L87 -202L73 -192ZM93 -236L102 -257L91 -253ZM118 -287L118 -266L108 -258Z"/></g>'
@@ -111,9 +112,7 @@ function filigree() {
         ? 'V-155' + innerRib(Math.sign(x))
         : y === 229
           ? `V-155L${Math.sign(x) * 62} -210`
-          : Math.abs(x) === 40
-            ? 'V-202'
-            : y === 210 ? 'V-155' : ''
+          : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
       return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })

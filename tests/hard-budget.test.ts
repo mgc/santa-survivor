@@ -101,7 +101,9 @@ const kit: Design[] = [
   'shotgun',
   'grenade',
   'barricade',
+  'armor',
   'turret',
+  'recorder',
   'fountain',
 ]
 for (const days of campaignDays)
@@ -118,7 +120,10 @@ for (const days of campaignDays)
       s.owned.push(design)
     }
     for (s.day = 1; s.day < days; s.day++) {
-      const qty = s.day === 1 ? 8 : days === 12 ? 6 : s.day === 2 ? 14 : 13
+      // One more car with a ribbon on days 2–4 funds the Recorder and
+      // Wooden armor unlocks on the way to the fountain and turret.
+      const base = days === 12 ? 6 : s.day === 2 ? 14 : 13
+      const qty = s.day === 1 ? 8 : base + Number(s.day <= 4)
       const trains = s.day === 1 ? 4 : 0
       s.orders = [{ kind: 'car', day: s.day, qty: qty - trains, done: 0 }]
       if (trains) s.orders.push({ kind: 'train', day: s.day, qty: trains, done: 0 })

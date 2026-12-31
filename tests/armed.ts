@@ -36,7 +36,9 @@ export function armed(
       'shotgun',
       'grenade',
       'barricade',
+      'armor',
       'turret',
+      'recorder',
       'fountain',
     )
   const weapon = s.owned.includes('shotgun') ? 'shotgun' : 'bow'

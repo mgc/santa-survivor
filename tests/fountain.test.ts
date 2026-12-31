@@ -24,8 +24,8 @@ test('a kit costs eight sticks, four pinecones and four icicles and only E turns
   const order = { choice: 'fountain' }
   t.settings('a', 'bench')
   assert.equal(t.send('a', 'craft', order), 'Design not learned')
-  s.made = 4
-  t.next('barricade', 'fountain')
+  s.made = 6
+  t.next('barricade', 'recorder', 'fountain')
   assert.equal(s.bank, 0)
   t.settings('a', 'bench')
   s.stock.stick = 7
@@ -62,8 +62,8 @@ test('a kit costs eight sticks, four pinecones and four icicles and only E turns
 test('a pair can gather the entire recipe and deploy the kit from an empty second-day chest', () => {
   const expedition = new Expedition(2, 43, 'wooden')
   const { t, s } = expedition
-  s.made = 4
-  t.next('barricade', 'fountain')
+  s.made = 6
+  t.next('barricade', 'recorder', 'fountain')
   assert.equal(s.stock.stick + s.stock.cone + s.stock.ice, 0)
   expedition.run(expedition.pine('a', 'b', 4, 0))
   expedition.run(expedition.gather('a', 'ice', 4), expedition.gather('b', 'stick', 8))

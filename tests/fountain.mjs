@@ -36,7 +36,7 @@ try {
   const [red, blue] = await d.pair()
   await ready(d.crew)
   room.change((s) => {
-    s.made = 4
+    s.made = 6
   })
   room.advance(room.s.deadline - room.s.now)
   await phase(d.crew, 'tally')
@@ -45,6 +45,9 @@ try {
   const page = red.page
   await page.locator('[data-node=fountain].locked').waitFor()
   await buy(red, 'barricade')
+  await page.locator('[data-node=fountain].locked').waitFor()
+  await buy(red, 'recorder')
+  await page.locator('[data-node=fountain].available').waitFor()
   await page.click('[data-node=fountain]')
   await page.locator('#plan').filter({ hasText: recipe }).waitFor()
   await fit(red, ['#plan', '[data-buy=fountain]', '[data-node=fountain]'])

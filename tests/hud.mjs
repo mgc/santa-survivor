@@ -584,6 +584,8 @@ try {
       await text('#plan', d === 'armor' ? '8 sticks per unit' : '4 sticks per unit')
       assert.doesNotMatch(await page.innerText('#plan'), /to place/)
     }
+    if (d === 'recorder')
+      await text('#plan p:first-of-type', 'Hold left mouse or C to lure nearby enemies.')
     if (d === 'sled')
       assert.doesNotMatch(await page.innerText('#plan'), /barrel|explosive|ramming|instant blast/i)
     await fit('#plan,#branches,#night-go')
@@ -634,6 +636,27 @@ try {
   ])
     await buy(d)
   await text('#team-points', '39 team points')
+  await visible('[data-node="fountain"].locked')
+  await visible('[data-node="turret"].locked')
+  for (const [parent, child] of [
+    ['recorder', 'fountain'],
+    ['armor', 'turret'],
+  ]) {
+    await click(button('data-node', child))
+    await visible('#plan [data-select="' + parent + '"]')
+    await buy(parent)
+    await visible(button('data-node', child) + '.available')
+    await buy(child)
+    await click(button('data-node', parent))
+    assert(await page.isDisabled(button('data-undo', parent)))
+    await click('#plan [data-select="' + child + '"]')
+    await click(button('data-undo', child))
+    await click(button('data-node', parent))
+    await click(button('data-undo', parent))
+    await visible(button('data-node', child) + '.locked')
+    await text('#team-points', '39 team points')
+  }
+  mark('Recorder opens Chocolate fountain and Wooden armor opens Turret with Pickaxe')
   assert.equal(await page.locator('#rates').count(), 0)
   await click('[data-node="trap"]')
   await text('#plan', 'Unlock · 4 points')

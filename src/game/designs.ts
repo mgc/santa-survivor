@@ -158,7 +158,7 @@ export const designs: Record<Design, Plan> = {
     'Defenses',
     'recorder',
     2,
-    'Hold left mouse or C to lure nearby enemies, even into the cabin.',
+    'Hold left mouse or C to lure nearby enemies.',
     'barricade',
   ),
   armor: bench(
@@ -188,7 +188,7 @@ export const designs: Record<Design, Plan> = {
     'turret',
     26,
     'Shoot enemies in a forward arc. Aim before placing.',
-    'barricade',
+    'armor',
     'pickaxe',
   ),
   fountain: bench(
@@ -198,7 +198,7 @@ export const designs: Record<Design, Plan> = {
     'CHOCOLATE RAIN · Drink for full health. One drink per fountain every ' +
       tune.fountainReset / 1000 +
       's.',
-    'barricade',
+    'recorder',
   ),
   walk: {
     family: 'Mobility',
