@@ -60,7 +60,7 @@ async function hold(context, i) {
     await paper.promise
     await r.continue()
   })
-  await context.route('**/models/{landmarks,grove,cast}.glb', async (r) => {
+  await context.route('**/models/{landmarks,grove,cast}.glb*', async (r) => {
     await models.promise
     await r.continue()
   })

@@ -55,13 +55,19 @@ export class SceneryView {
       this.rates[i] = this.view.planes[i].normal.dot(this.light) + turn
   }
 
-  sees(sphere: T.Sphere) {
-    const radius =
-      sphere.radius + sceneryTravel + this.turn * this.eye.distanceTo(sphere.center)
+  sees(sphere: T.Sphere, halfWidth?: number) {
+    // For a narrow crown also allow for the camera turning past its tip.
+    const reach = this.eye.distanceTo(sphere.center) + (halfWidth === undefined ? 0 : sphere.radius)
+    const pad = sceneryTravel + this.turn * reach
     for (let i = 0; i < 6; i++) {
+      // A vertical crown fits both a sphere and a narrower cylinder. Allow
+      // the full height when the view tilts and the width on a level pan.
+      const plane = this.view.planes[i]
+      let radius = sphere.radius
+      if (halfWidth !== undefined)
+        radius = Math.min(radius, halfWidth + Math.abs(plane.normal.y) * radius)
       // Only the near plane changes when the chase camera passes the porch.
-      if (this.view.planes[i].distanceToPoint(sphere.center) < -radius - (i === 5 ? 1.12 : 0))
-        return false
+      if (plane.distanceToPoint(sphere.center) < -radius - pad - (i === 5 ? 1.12 : 0)) return false
     }
     return true
   }

@@ -41,15 +41,16 @@ import { tracks } from './tracks.ts'
 import { goods, marker } from './goods.ts'
 import { trophy } from './trophy-art.ts'
 import { crewLimbs, elf } from './elf.ts'
-import { compilePass, drawPixel, prepareDraws } from './scene-draw.ts'
+import { compilePass, compileView, drawPixel, prepareDraws, resolvePrograms } from './scene-draw.ts'
 import { finishWarmup } from './canvas.ts'
 import { cabin } from './cabin.ts'
+import { temporaryRoom } from './temporary-room.ts'
 import { holiday } from './holiday.ts'
 import { finales } from './endings.ts'
 
 export async function loadModels(progress: (fraction: number) => void) {
   const models = new Models()
-  await models.load(['kit', 'beasts', 'shore', 'cabin', 'horse'], progress)
+  await models.load(['kit', 'beasts', 'snacks', 'horse'], progress)
   return models
 }
 
@@ -115,6 +116,7 @@ export async function build(
     progress(fraction)
     if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve, 0))
   }
+  if (style === 'original' && !m.meshes.has('Head0')) await m.loadPack('heads')
   renderer.localClippingEnabled = true
   const fx = effects(scene, m)
   const arrivals = arrivalMagic(scene)
@@ -153,19 +155,23 @@ export async function build(
   const horse = horseView(scene, m, trail.hoof, fx.hoof)
   const horses: Partial<Record<HorseSlot, typeof horse>> = { horse }
   const endings = finales(scene, m, [environment.treeLight, assaultFX.spill])
-  const loft = cabin(m)
+  let loft: ReturnType<typeof cabin> | undefined
+  let fallback: ReturnType<typeof temporaryRoom> | undefined
+  let enteredAt: number | undefined
+  let warmedLoft = false
+  const otherScenes = new Set<T.Scene>()
   let intruders: ReturnType<typeof visitor> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  const vacation = holiday(m, style !== 'original')
+  let vacation: ReturnType<typeof holiday> | undefined
   const portraits = resultPortraits(renderer, m)
   const casters = prepareDraws(scene, () => {
     pose()
     patrol.pose()
   })
-  // These animals are hidden during loading. Borrow their buffers for
-  // the High loading pixel, including the mane's moving shadow, without
-  // changing the live poses or culling rules during a context restore.
-  const animals = new T.Group()
+  // Exercise the first draws that otherwise stall Practice and the
+  // opening of the siege. Borrow buffers for the High loading pixel
+  // without moving a live actor during a context restore.
+  const samples = new T.Group()
   const warmed = new Set<T.BufferGeometry>()
   function warmPart(part?: T.Object3D) {
     if (!(part instanceof T.Mesh) || warmed.has(part.geometry)) return
@@ -175,9 +181,12 @@ export async function build(
     sample.receiveShadow = part.receiveShadow
     sample.castShadow = part.castShadow
     sample.customDepthMaterial = part.customDepthMaterial
-    animals.add(sample)
+    samples.add(sample)
   }
+  warmPart(environment.iceTile)
   warmPart(scene.getObjectByName('WolfFur'))
+  warmPart(scene.getObjectByName('WolfMask'))
+  warmPart(scene.getObjectByName('YuleSuit'))
   horse.root.traverse((part) => {
     if (part.name.startsWith('Horse')) warmPart(part)
   })
@@ -218,6 +227,7 @@ export async function build(
     }
   }
   function render(world: T.Scene, eye: T.Camera) {
+    if (world !== scene) otherScenes.add(world)
     if (m.sunlight) m.sunlight.active.value = world === scene
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
@@ -230,8 +240,7 @@ export async function build(
   // Poll one bounded fence while the CPU builds the terrain. The hidden
   // draw in prepare() still resolves any unfinished pipeline on first use.
   if (!startLow) {
-    renderer.compile(scene, camera)
-    renderer.compile(loft.scene, loft.camera)
+    compileView(renderer, scene, camera)
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene)
     m.shadows.compile(renderer)
     m.mirror.compile(renderer)
@@ -261,10 +270,9 @@ export async function build(
       m.reeds.map.dispose()
       const release = releaseDraws(
         scene,
-        animals,
+        samples,
         casters,
-        loft.scene,
-        vacation.scene,
+        ...otherScenes,
         portraits.scene,
         trail.pass,
         m.shadows.pass,
@@ -274,12 +282,15 @@ export async function build(
     },
     // Some drivers defer pipeline setup until the first actual draw, even
     // after linking. Pay that cost during loading on one hidden pixel.
-    prepare(camera: T.Camera) {
+    async prepare(camera: T.Camera, step?: (fraction: number) => Promise<void>) {
       // Creating the multisample target can wait on pending WebGL commands.
       // Allocate it only after the main scene has finished compiling.
       portraits.prepare()
+      if (step) await step(0.25)
       environment.prepare()
+      if (step) await step(0.5)
       trail.prepare()
+      if (step) await step(0.75)
       const { root: sample, ribbon } = avatars[0]
       const visible = sample.visible
       const sweeping = ribbon.visible
@@ -289,17 +300,18 @@ export async function build(
         // to keep the first block and the first stride free of shader links.
         sample.visible = ribbon.visible = true
         if (low) {
-          low.prepare()
+          await low.prepare()
           return
         }
-        scene.add(animals)
+        scene.add(samples)
         powderFX.prepare(camera)
         assaultFX.prepare(camera)
         outlines[0](true)
+        resolvePrograms(renderer)
         drawPixel(renderer, scene, camera)
       } finally {
         m.warmup.visible = false
-        animals.removeFromParent()
+        samples.removeFromParent()
         outlines[0](false)
         sample.visible = visible
         ribbon.visible = sweeping
@@ -336,12 +348,40 @@ export async function build(
     ) {
       if (m.sunlight) m.sunlight.active.value = false
       const age = Math.max(0, now - s.started) / 1000
-      if (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0)
-        vacation.prepare(s.round, people, age, renderer, low?.frame ?? null)
-      // Share the live rigs and item serials with the cabin. Its lens
-      // sees only this room, with individual limbs in place of yard batches.
+      // Downloads may already be complete. Only open the shared cabin
+      // on entry, at a tally leading to upgrades, or on a direct join.
       const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
-      const parent = inside ? loft.occupants : scene
+      const dream = s.phase === 'snowflake'
+      const upgrading = s.phase === 'tally' && s.day < s.days && s.bank > 0
+      if (!loft && (inside || dream || upgrading) && m.request('cabin')) {
+        low?.includeNewModels()
+        loft = cabin(m)
+        otherScenes.add(loft.scene)
+        intruders = undefined
+      }
+      if (!inside) enteredAt = undefined
+      else if (!loft && !fallback) {
+        enteredAt ??= performance.now()
+        if (performance.now() - enteredAt >= 2500) fallback = temporaryRoom()
+      }
+      if (loft && upgrading && !warmedLoft) {
+        compilePass(renderer, low?.frame ?? null, loft.scene, loft.camera)
+        warmedLoft = true
+      }
+      const beach = s.phase === 'vacation'
+      const won = s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0
+      if (!vacation && (won || beach) && m.request('shore')) {
+        low?.includeNewModels()
+        vacation = holiday(m, style !== 'original')
+        otherScenes.add(vacation.scene)
+      }
+      if (won) vacation?.prepare(s.round, people, age, renderer, low?.frame ?? null)
+
+      // No placeholder yard behind a different view. Keep the HUD and
+      // network live while the canvas fades through black.
+      const room = loft ?? fallback
+      if ((inside && !room) || (dream && !loft) || (beach && !vacation)) return
+      const parent = inside && room ? room.occupants : scene
       if (avatars[0].root.parent !== parent) {
         arrivals.reset()
         avatars.forEach((a, i) => {
@@ -350,7 +390,8 @@ export async function build(
         })
         if (inside) pose(false)
       }
-      if (inside) {
+      if (inside && room) {
+        const loft = room
         const lens = loft.enter(reducedMotion.matches ? 2 : age, camera, s, now)
         m.eyeTarget.value.set(0, 0.85, 0).applyMatrix4(lens.matrixWorldInverse)
         props.begin()
@@ -383,12 +424,12 @@ export async function build(
       powderFX.update(s, now, camera)
       // Render the loft through its own lens. Leave the chase camera and
       // the valley's snow and shadow buffers untouched until dawn.
-      if (s.phase === 'snowflake') {
+      if (dream && loft) {
         loft.update(reducedMotion.matches ? 2 : age, s, camera.aspect, innerWidth <= 690)
         render(loft.scene, loft.camera)
         return null
       }
-      if (s.phase === 'vacation') return vacation.update(s, people, age, camera)
+      if (beach && vacation) return vacation.update(s, people, age, camera)
       const { cinema, actors: cast } = endings(s, people, age, camera)
       const actors = emptyLobby
         ? []

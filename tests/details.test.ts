@@ -62,12 +62,49 @@ const { doorSwingMs, millTank } = await import('../src/mill-tank.ts')
 const V = T.Vector3
 const m = new Models()
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-const assets = ['cast', 'kit', 'mill', 'grove', 'outpost', 'cabin', 'beasts', 'landmarks', 'horse']
+const assets = [
+  'cast',
+  'heads',
+  'kit',
+  'mill',
+  'grove',
+  'outpost',
+  'snacks',
+  'cabin',
+  'beasts',
+  'landmarks',
+  'horse',
+]
 for (const name of assets) {
   const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
   const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
   m.register(scene)
 }
+test('optional packs share pending loads, retries and completed work across valleys', async (t) => {
+  const first = new Models()
+  const next = first.forValley()
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(console, 'warn', () => {})
+  const failed = t.mock.method(first, 'loadPack', async () => {
+    throw new Error('offline')
+  })
+  const loaded = t.mock.method(next, 'loadPack', async () => {})
+  assert.equal(first.request('shore'), false)
+  assert.equal(next.request('shore'), false)
+  assert.equal(failed.mock.callCount(), 1)
+  await Promise.resolve()
+  assert.equal(next.request('shore'), false)
+  assert.equal(loaded.mock.callCount(), 0)
+  now += 5000
+  assert.equal(next.request('shore'), false)
+  assert.equal(first.request('shore'), false)
+  await Promise.resolve()
+  assert.equal(first.request('shore'), true)
+  assert.equal(next.request('shore'), true)
+  assert.equal(failed.mock.callCount(), 1)
+  assert.equal(loaded.mock.callCount(), 1)
+})
 test('canopies share shader code while each cutaway keeps its width and anchor', () => {
   const projected = (kind: Parameters<typeof m.canopy>[1]) => {
     const mat = m.canopy(m.painted, kind)
@@ -2216,6 +2253,9 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   scene.fog = mist
   const models = new Models()
   models.meshes = new Map(m.meshes)
+  const late = models.geometry('DreamLoft')
+  const fullRoom = late.index!
+  models.meshes.delete('DreamLoft')
   models.sun.castShadow = true
   visitor(scene, models)
   const suit = scene.getObjectByName('YuleSuit') as T.Mesh
@@ -2246,6 +2286,12 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   })
   try {
     mode.select(true)
+    models.meshes.set('DreamLoft', late)
+    mode.includeNewModels()
+    const reducedRoom = late.index!
+    assert(reducedRoom.count < fullRoom.count)
+    mode.includeNewModels()
+    assert.strictEqual(late.index, reducedRoom)
     assert(!renderer.shadowMap.enabled && !models.sun.castShadow)
     assert(camera.far < 60)
     assert.strictEqual(scene.fog!.color, mist.color)
@@ -2304,6 +2350,7 @@ test('Low reduces the shipped meshes without crossing live suit joints and resto
   assert(renderer.shadowMap.enabled && models.sun.castShadow)
   assert.equal(camera.far, 295)
   assert.strictEqual(scene.fog, mist)
+  assert.strictEqual(late.index, fullRoom)
   assert.strictEqual(suit.geometry.index, original)
   for (const { geometry, full } of firs) assert.strictEqual(geometry.index, full)
   for (const [key, index] of indices) assert.strictEqual(models.geometry(key).index, index)

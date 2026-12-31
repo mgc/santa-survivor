@@ -369,6 +369,10 @@ Run `pnpm test` for the game rules and Automerge merge tests. Install Chromium w
 
 See the [ten-player playthrough profile](playthrough-performance.md) for traffic, worker CPU and frame timings in the yard, Wisp Fen, a loaded sled ride and Santa’s siege. Run `pnpm build` and then `pnpm profile:playthrough` for a fresh local campaign.
 
+Run `pnpm profile:startup` to [measure the loading bar](startup-performance.md), including transfers, GPU waits, the first room snapshot and early frames.
+
+[The Hard siege profile](siege-performance.md) covers geometry, shaders, a recorded fight and ten-player rooms. Run `pnpm profile:siege` for deterministic simulation timings, or `DIFFICULTY=hard SEATS=10 STRESS=1 DRAWS=1 GPU_TIMERS=1 pnpm profile:playthrough` for a crowded live campaign.
+
 Run `pnpm profile:worker` to [measure local snapshot and garbage collection costs](worker.md) in Chromium. The profiler builds its own test bundle.
 
 For a longer live check, `pnpm test:open-house` plays five full shifts with a changing crew. It takes about 34 minutes. These multiplayer reports default to `.work/`. The [seeded balance simulations](balance-playtest.md) (`pnpm test:balance`, `pnpm test:balance:12` and `pnpm test:balance:gates`) and asset validation (`pnpm validate`) also run independently of the site.
@@ -384,6 +388,7 @@ Run `pnpm build` before these suites. They use Playwright Chromium, Xvfb, xauth 
 | `pnpm test:hrtf` | Compare HRTF and stereo in ten Low graphics clients with simulated open mics, 90 incoming voice paths and a running mill |
 | `pnpm test:voice` | Three browsers check WebRTC audio, microphone permission, mute, reconnect, distance, the cabin, snow damping, tree reflections and Walkie Talkies |
 | `pnpm test:tuning` | Edit shared difficulty presets, simulate a season, verify Dream prices and refunds and join a room with a pending draft |
+| `pnpm test:deferred-views` | Delay cabin, Dream Upgrades and beach downloads, check fades, sound requests and recovery |
 | `pnpm test:results` | Compare two browsers’ personal bests on both victories, check shared leaders, replay and the ten-elf layout |
 | `RATE=1 PROGRAMS=1 pnpm profile:results fen fen` | [Profile the first solo fall at dusk and its replay](results-performance.md#solo-fall-at-wisp-fen), including shader compiles and first uses |
 | `pnpm profile:results` | [Measure the final tally, ending, awards and replay vote](results-performance.md) in one foreground Chromium tab with nine peers at 6× CPU slowdown |
@@ -491,7 +496,7 @@ Run `pnpm test:art` to rebuild the models, textures and audio in a fresh tempora
 
 [The graphics notes](graphics.md) describe the texture channels and bakes. The game calculates the [horizon grid](../src/horizon.ts) from the terrain and obstacles as each valley loads. The outpost build bakes the [workshop reflection probe](../art/reflection.py). The landmarks build generates the [stone, bridge and gravel atlas](../art/water.py) used at the water’s edge. Rebuild both with `bash scripts/art.sh outpost landmarks`.
 
-[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs each of ten models with Meshopt, then decodes and validates them. To rebuild [the horse](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
+[The art script](../scripts/art.sh) runs background Blender with a private configuration, packs ten source scenes into twelve Meshopt GLBs, then decodes and validates them. To rebuild [the horse](../art/horse.py) alone, run `bash scripts/art.sh horse`. [Foley](../art/foley.py) trims, levels and encodes the new effects, field recordings and music. The five foundation effects are already edited. See [credits and licenses](../THIRD_PARTY.md). Run `pnpm test:art` to generate `.work/evidence/checks/assets.sha256`.
 
 The sun moves with the player at a fixed angle. [Shadow baking](../art/shadows.mjs) keeps the cabin, deck, eaves, garland, mill and delivery tree at full detail on screen and packs a shorter list of triangle indices for each shadow. Only use this for scenery that stays at the same orientation. After changing [the sun direction](../art/sun.json), rebuild the affected packs with `bash scripts/art.sh grove outpost mill`. Check the snow beside the cabin porch and the fine branches around the delivery tree for light leaks.
 
@@ -507,6 +512,7 @@ pnpm build:static
 Publish the **contents of `dist/`** or use `santa-survivor.zip` with a host that extracts uploads. The same files work at the site root or a directory such as `/games/santa/`. Serve `index.html` as the directory index and redirect directory URLs to a trailing slash. Room IDs live in the URL fragment so no routing rules are needed.
 
 - Use HTTPS. Serve `.wasm` as `application/wasm`, `.js` as `text/javascript` and `.webmanifest` as `application/manifest+json`. Enable Brotli or gzip for JavaScript, CSS and WebAssembly.
+- Serve `models/*.glb.gz` as ordinary binary files or with `Content-Encoding: gzip`. The loader accepts either form. Keep the compressed files in the published directory.
 - Cache hashed files in `assets/` as immutable. Revalidate `index.html` and unversioned files, including models, images and sounds.
 - Serve the mobile trailer as `video/mp4` with byte-range support. If you set a Content Security Policy, allow `media-src 'self'` and include hashes for the inline startup script and styles from the built HTML.
 - Link previews use the same 720p MP4 and fall back to `face-santa.jpg`. The [Discord component embed](https://docs.discord.com/developers/link-previews/component-embeds) adds the description and a **Play Now** button. The button opens the game homepage. To join a specific room, follow the original invite link with its room ID.

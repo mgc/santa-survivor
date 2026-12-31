@@ -138,11 +138,13 @@ export function createTour(canvas: HTMLCanvasElement) {
     const view = art.update(frame, people, now, dt, camera, ears)
     s.deadline = s.now + 180000
     if (view) art.render(view, camera)
+    canvas.classList.toggle('loading-view', view === undefined)
   }
   return {
     pause() {
       active = false
       renderer.setAnimationLoop(null)
+      canvas.classList.remove('loading-view')
       art?.silence()
       clear()
     },
@@ -174,8 +176,8 @@ export function createTour(canvas: HTMLCanvasElement) {
             low,
           )
           if (low) await art.setLow(true)
-          art.prepare(camera)
-          if (!low) await finishWarmup(renderer)
+          await art.prepare(camera)
+          await finishWarmup(renderer)
           seed = target
         } finally {
           release?.()

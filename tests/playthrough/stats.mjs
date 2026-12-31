@@ -46,6 +46,9 @@ export function analyze({ frames, snapshots, segments }) {
       crew: Math.min(...s.map((v) => v.crew)),
       moving: mean(s.map((v) => v.moving)),
       enemies: stats(s.map((v) => v.enemies)),
+      minions: stats(s.map((v) => v.minions).filter(Number.isFinite)),
+      draws: stats(f.map((v) => v.draws).filter(Number.isFinite)),
+      triangles: stats(f.map((v) => v.triangles).filter(Number.isFinite)),
       minStanding: Math.min(...s.map((v) => v.alive)),
       bodies: Math.max(...s.map((v) => v.corpses)),
       peakFlashes: Math.max(...s.map((v) => v.flashes)),
@@ -71,18 +74,18 @@ export function analyze({ frames, snapshots, segments }) {
   return out
 }
 
-export function transitions({ frames, snapshots, resultAt }) {
+export function transitions({ frames, snapshots, resultAt, days = 5 }) {
   const rows = {}
   for (const [name, phase, day] of [
     ['opening', 'working', 1],
     ['night', 'tally', 1],
     ['upgrades', 'snowflake', 1],
     ['dawn', 'working', 2],
-    ['lastBell', 'tally', 5],
-    ['siege', 'siege', 5],
-    ['freedom', 'freedom', 5],
-    ['score', 'freedom', 5],
-    ['defeat', 'defeat', 5],
+    ['lastBell', 'tally', days],
+    ['siege', 'siege', days],
+    ['freedom', 'freedom', days],
+    ['score', 'freedom', days],
+    ['defeat', 'defeat', days],
   ]) {
     const first = snapshots.find((v) => v.phase === phase && v.day === day)
     if (!first) continue

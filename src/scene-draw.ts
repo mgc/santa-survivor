@@ -20,6 +20,34 @@ export function forInstances<M extends T.Material>(base: M) {
   return result
 }
 
+// Three's compile walks every object, including sun-only copies. Those
+// only need the depth pass. Keep hidden actors on the camera's layers so
+// bringing them on screen later won't require another program. Passing
+// the real scene as the target supplies its lights and fog exactly once.
+export function compileView(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  camera: T.Camera,
+  visibleOnly = false,
+) {
+  const view = new T.Group()
+  view.traverse = (visit) => {
+    const include = (object: T.Object3D) => {
+      if (camera.layers.test(object.layers)) visit(object)
+    }
+    if (visibleOnly) scene.traverseVisible(include)
+    else scene.traverse(include)
+  }
+  renderer.compile(view, camera, scene)
+}
+
+// Resolve Three's lazy uniform/attribute locations in one batch. Asking
+// for them during the first draw repeatedly blocks behind GPU commands.
+export function resolvePrograms(renderer: T.WebGLRenderer) {
+  if (renderer.getContext().isContextLost()) return
+  for (const program of renderer.info.programs ?? []) program.getUniforms()
+}
+
 // Shader keys depend on the output color space. Request the program
 // with its real target bound. The caller can fence an entire batch.
 export function compilePass(

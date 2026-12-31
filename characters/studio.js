@@ -9,10 +9,10 @@ import { finishSurface } from '../src/surface.ts'
 import { acting } from './acting.js'
 import { stepLength } from '../src/stride.ts'
 
-export async function stock(bytes, paintUrl) {
+export async function stock(packs, paintUrl) {
   const models = new Models()
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '')
-  models.register(gltf.scene)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  for (const bytes of packs) models.register((await loader.parseAsync(bytes, '')).scene)
   // Both subjects use the same lights and surface shader. The lab stage
   // omits the outdoor air, contact atlas and workshop light field.
   const paint = await new T.TextureLoader().loadAsync(paintUrl)

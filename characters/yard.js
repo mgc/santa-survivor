@@ -34,7 +34,7 @@ async function start() {
     light ? 'light' : trial ? 'portrait' : 'original',
   )
   const faces = trial ? art.avatars.map((a) => a.face) : []
-  art.prepare(camera)
+  await art.prepare(camera)
   const game = new Shift(8127)
   const time = 1734999236000
   const ids = Array.from({ length: 6 }, (_, i) => 'player' + i)

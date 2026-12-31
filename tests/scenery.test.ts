@@ -11,6 +11,7 @@ import {
   spruceFar,
   spruceRanges,
   spruceReach,
+  timberReach,
 } from '../src/scenery-lod.ts'
 
 function setup() {
@@ -100,6 +101,22 @@ test('a hidden tree can throw a shadow across the camera, but only down-sun', ()
   assert(view.sees(ball(0, 0, -90)), 'visible beyond the shadow map')
 })
 
+test('a tall crown can miss a side plane while its tip still reaches a tilted view', () => {
+  const { view, camera, sun } = setup()
+  const crown = new T.Sphere(new T.Vector3(15, 0, -20), 6)
+  assert(view.sees(crown))
+  assert(!view.sees(crown, 1))
+  camera.rotation.x = 0.31
+  camera.rotation.z = 0.45
+  view.refresh(camera, sun, 0.03)
+  for (const side of [-1, 1]) {
+    const tip = new T.Vector3(side, 0.93, 0.996).unproject(camera)
+    crown.center.copy(tip)
+    crown.center.y -= 5.8
+    assert(view.sees(crown, 1))
+  }
+})
+
 test('the sun drops individual casters only when the entire shadow misses the view', () => {
   const { view, sun } = setup()
   const scene = new T.Scene()
@@ -165,7 +182,10 @@ test('both tree programs cover the cut during cached travel, without duplicating
     for (const density of [0.0113, 0.028, 0.039, 0.051]) {
       const edge = Math.min(spruceFar[1], 2.18 / density) / scale
       assert(spruceReach(density) > edge + sceneryTravel)
+      assert(timberReach(density) > 2.18 / (density * scale))
     }
   }
+  assert.equal(timberReach(0), Infinity)
+  assert(timberReach(0.051) < 46)
   assert(spruceReach(0.051) < spruceReach(0) - 15)
 })

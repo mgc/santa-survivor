@@ -1,6 +1,6 @@
 // Installed before the game loads. Keep samples on the measured page until
 // the end of the run. No canvas readbacks, screenshots or full-world polling.
-export function probe({ relay, gpu, ice }) {
+export function probe({ relay, gpu, ice, draws }) {
   const frames = []
   const snapshots = []
   const queries = []
@@ -17,6 +17,29 @@ export function probe({ relay, gpu, ice }) {
     reveal.observe(outcome, { attributeFilter: ['hidden'] })
   })
   let gl, ext, id, corpses, flashes, patches
+  // Optional draw accounting. Keep it out of the uninstrumented timings.
+  if (draws) {
+    const proto = WebGL2RenderingContext.prototype
+    for (const [name, count, instances] of [
+      ['drawElements', 1],
+      ['drawArrays', 2],
+      ['drawElementsInstanced', 1, 4],
+      ['drawArraysInstanced', 2, 3],
+    ]) {
+      const draw = proto[name]
+      proto[name] = function (...args) {
+        const row = frames.at(-1)
+        if (row && this.canvas.id === 'yard') {
+          row.draws = (row.draws ?? 0) + 1
+          if (args[0] === this.TRIANGLES)
+            row.triangles =
+              (row.triangles ?? 0) +
+              (args[count] * (instances === undefined ? 1 : args[instances])) / 3
+        }
+        return draw.apply(this, args)
+      }
+    }
+  }
   const raf = requestAnimationFrame.bind(window)
   window.requestAnimationFrame = (fn) =>
     raf((t) => {
@@ -109,6 +132,7 @@ export function probe({ relay, gpu, ice }) {
           z: me.z,
           fire: me.fireAt,
           enemies: s.enemies.length,
+          minions: s.enemies.filter((e) => e.kind === 'minion' && e.hp > 0).length,
           corpses: corpses.length,
           flashes: flashes.length,
           moving: crew.filter((p) => Math.hypot(p.vx, p.vz) > 1).length,
@@ -125,6 +149,7 @@ export function probe({ relay, gpu, ice }) {
             type: 'snap',
             data: {
               phase: s.phase,
+              difficulty: s.difficulty,
               day: s.day,
               round: s.round,
               now: s.now,
@@ -139,6 +164,7 @@ export function probe({ relay, gpu, ice }) {
     }
   }
   window.results = () => ({
+    timeOrigin: performance.timeOrigin,
     frames,
     snapshots,
     resultAt,

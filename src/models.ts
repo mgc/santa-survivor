@@ -26,6 +26,22 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 export { random } from './random.ts'
 export const sunLayer = 1
 export type Model = T.Mesh<T.BufferGeometry, T.Material>
+const later = ['cabin', 'shore'] as const
+type ViewPack = (typeof later)[number]
+function modelURL(name: string) {
+  const path = import.meta.env.BASE_URL + 'models/' + name + '.glb'
+  return import.meta.env.COMPRESSED_MODELS ? path + '.gz' : path
+}
+
+async function download(url: string, priority: RequestPriority) {
+  const response = await fetch(T.DefaultLoadingManager.resolveURL(url), {
+    priority,
+    signal: AbortSignal.timeout?.(30000),
+  })
+  if (!response.ok) throw Error('Model unavailable: ' + response.status)
+  return response.blob()
+}
+
 export class Models {
   low = false
   readonly shadows = movingShadows()
@@ -180,8 +196,76 @@ export class Models {
       this.meshes.set(o.name, geo)
     })
   }
-  async load(extra: string[], progress: (fraction: number) => void) {
+  // Keep prefetched files as blobs. Only a view asking for the pack
+  // allocates the array buffer, inflates gzip and builds Three geometries.
+  private downloads = new Map<string, Promise<Blob>>()
+  async prefetchViews() {
+    for (const name of later) {
+      if (this.extras.has(name) || this.downloads.has(name)) continue
+      const pending = download(modelURL(name), 'low')
+      this.downloads.set(name, pending)
+      try {
+        await pending
+      } catch {
+        // A speculative fetch can fail silently. Demand gets a fresh try.
+        this.downloads.delete(name)
+      }
+    }
+  }
+
+  async loadPack(name: string, progress?: (event: ProgressEvent) => void) {
+    const url = modelURL(name)
+    let bytes: ArrayBuffer
+    if (progress) {
+      const file = new T.FileLoader().setResponseType('arraybuffer')
+      bytes = (await file.loadAsync(url, progress)) as ArrayBuffer
+    } else {
+      const pending = this.downloads.get(name) ?? download(url, 'auto')
+      this.downloads.delete(name)
+      bytes = await (await pending).arrayBuffer()
+    }
+    // A host may have already delivered the gzip as Content-Encoding.
+    // Keep progress tied to actual transfers in either case.
+    const magic = new Uint8Array(bytes, 0, 2)
+    if (magic[0] === 0x1f && magic[1] === 0x8b) {
+      if (typeof DecompressionStream === 'function') {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+        bytes = await new Response(stream).arrayBuffer()
+      } else {
+        const { gunzipSync } = await import('fflate')
+        bytes = gunzipSync(new Uint8Array(bytes)).buffer as ArrayBuffer
+      }
+    }
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const { scene } = await loader.parseAsync(bytes, '')
+    this.register(scene)
+  }
+
+  // These requests can outlive a valley or an entire campaign. Share the
+  // result with the decoded meshes, without capturing a particular scene.
+  private extras = new Map<ViewPack, { ready: boolean; retryAt: number }>()
+  request(name: ViewPack) {
+    let state = this.extras.get(name)
+    if (!state) {
+      state = { ready: false, retryAt: 0 }
+      this.extras.set(name, state)
+    }
+    if (!state.ready && performance.now() >= state.retryAt) {
+      state.retryAt = Infinity
+      this.loadPack(name).then(
+        () => {
+          state.ready = true
+        },
+        (error) => {
+          console.warn('Could not load ' + name, error)
+          state.retryAt = performance.now() + 5000
+        },
+      )
+    }
+    return state.ready
+  }
+
+  async load(extra: string[], progress: (fraction: number) => void) {
     const files = ['mill', 'outpost', 'landmarks', 'grove', 'cast', ...extra]
     // One share per model or texture. A server without
     // Content-Length still advances the meter as each mesh finishes decoding.
@@ -206,14 +290,10 @@ export class Models {
       tile('banks', 5),
       tile('bark', 6),
       ...files.map(async (name, index) => {
-        const { scene } = await loader.loadAsync(
-          import.meta.env.BASE_URL + 'models/' + name + '.glb',
-          (event) => {
-            if (event.lengthComputable && event.total > 0)
-              mark(index, 0.9 * Math.min(1, event.loaded / event.total))
-          },
-        )
-        this.register(scene)
+        await this.loadPack(name, (event) => {
+          if (event.lengthComputable && event.total > 0)
+            mark(index, 0.9 * Math.min(1, event.loaded / event.total))
+        })
         mark(index)
       }),
     ])
@@ -245,6 +325,8 @@ export class Models {
   forValley() {
     const next = new Models()
     next.meshes = this.meshes
+    next.extras = this.extras
+    next.downloads = this.downloads
     next.sunFaces = this.sunFaces
     for (const key of [
       'paint',

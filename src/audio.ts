@@ -80,6 +80,28 @@ const compressed = [
   'snowdrift',
 ] as const
 type Clip = (typeof names)[number] | (typeof compressed)[number]
+// The waiting room has footsteps, ice slides, slaps, knockouts and
+// weather. Keep the opening bells and howl ready for an immediate start.
+const lobbyClips = new Set<Clip>([
+  'forest',
+  'gust',
+  'birds',
+  'raven',
+  'snowfall',
+  'snowdrift',
+  'flake',
+  'step',
+  'slap',
+  'wallop',
+  'sled',
+  'ice-creak',
+  'ice-break',
+  'wings',
+  'chime',
+  'cowbells',
+  'howl',
+  ...screams,
+])
 type Lane = { vol: GainNode; source: AudioBufferSourceNode; gain: number; pitch: number }
 
 // step.wav contains eight equal-length snow contacts, each with 16 ms of lead-in.
@@ -188,6 +210,8 @@ export function audio() {
   function prefetch(name?: Cue) {
     if (
       !name ||
+      noMusic ||
+      silent ||
       !ctx ||
       pending.has(name) ||
       scores.has(name) ||
@@ -215,7 +239,14 @@ export function audio() {
       .finally(() => pending.delete(name))
   }
   let triedAutoplay = false
-  let requestedClips = false
+  let requestedLobby = false
+  let requestedPlay = false
+  let requestedSurf = false
+  function loadClip(name: Clip, extension: string) {
+    void read(name, extension)
+      .then((clip) => cache.set(name, clip))
+      .catch(() => console.warn('Unable to load effect', name))
+  }
   function prepare() {
     if (!ctx && window.AudioContext && window.OfflineAudioContext) {
       ctx = new AudioContext()
@@ -447,18 +478,27 @@ export function audio() {
     }
     if (!ctx) return
     const cue = scoreAt(s, now)
-    if (!requestedClips) {
-      requestedClips = true
-      // Wait for the yard to load before competing for bandwidth. Let the
-      // lobby music and winter air decode even while waiting for a gesture.
+    // The lobby can be open long before anybody starts a shift. Fetch
+    // the rest on a ready vote or a direct join, once across replays.
+    const play =
+      !requestedPlay && (s.phase !== 'waiting' || Object.values(s.players).some((p) => p.ready))
+    if (!silent && (!requestedLobby || play)) {
+      const needed = (name: Clip) => (lobbyClips.has(name) ? !requestedLobby : play)
       prefetch(cue?.name)
-      const load = (name: Clip, extension: string) =>
-        read(name, extension)
-          .then((clip) => cache.set(name, clip))
-          .catch(() => console.warn('Unable to load effect', name))
-      for (const name of compressed) void load(name, 'mp3')
+      for (const name of compressed) if (needed(name)) loadClip(name, 'mp3')
       prefetch(upcoming(s))
-      for (const name of names) void load(name, 'wav')
+      for (const name of names) if (name !== 'surf' && needed(name)) loadClip(name, 'wav')
+      requestedLobby = true
+      requestedPlay ||= play
+    }
+    if (
+      !silent &&
+      !requestedSurf &&
+      (s.phase === 'vacation' ||
+        (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0))
+    ) {
+      requestedSurf = true
+      loadClip('surf', 'wav')
     }
     if (ctx.state !== 'running') return
     const time = ctx.currentTime

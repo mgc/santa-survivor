@@ -184,7 +184,7 @@ export function results(send: Send, portrait: (look: Profile) => Promise<ImageBi
         }
       }
     },
-    update(s: World, p: Elf, now: number) {
+    update(s: World, p: Elf, now: number, waitingForView: boolean) {
       const endingMs = victory(s) ? 5000 : 2000
       if (round !== s.round) {
         // Start timing after the first frame of the ending has rendered.
@@ -197,7 +197,11 @@ export function results(send: Send, portrait: (look: Profile) => Promise<ImageBi
         celebrating = false
         finish.className = s.phase
         el('#closing-score').innerHTML = summary(s, caption)
-      } else firstFrame ??= now
+      } else if (!waitingForView || now - s.started >= endingMs) {
+        // A late shore download can span several frames. Give it at most
+        // one extra caption interval so a missing file never blocks replay.
+        firstFrame ??= now
+      }
       const age = now - (firstFrame ?? now)
       const holding = age < endingMs
       const faded = age >= endingMs + 450

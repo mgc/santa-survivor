@@ -318,10 +318,12 @@ def robe(i):
             5,
         )
 
+    # Keep the long hem dense where it crosses every fold. The vertical
+    # seams follow a gentle arc and the short embroidery spans one fold.
     for t in [0.968, 0.811]:
         stitch((t, -1), (t, 1), 0.012 if t > 0.9 else 0.0052, "ffe0a9", 52)
     for s in [-1, 1]:
-        stitch((0.04, 0.968 * s), (0.971, 0.968 * s), 0.006, "efad76", 26)
+        stitch((0.04, 0.968 * s), (0.971, 0.968 * s), 0.006, "efad76", 13)
     for k in range(7):
         u = (k - 3) * 0.261
         for j in range(3):
@@ -331,7 +333,7 @@ def robe(i):
                 (0.89 + 0.065 * cos(a), u + 0.115 * sin(a)),
                 0.0092,
                 trim,
-                4,
+                3,
             )
         if k < 6:
             D.ball(cape(0.89, u + 0.128, 0.012), 0.011, ivory, 5, 3)
@@ -344,7 +346,7 @@ def robe(i):
             return (.49 + .218*(r*cos(a)-w*sin(a)), .466*(r*sin(a)+w*cos(a)))
         for sign in (-1, 1):
             stitch(petal(.12), petal(.42, .114*sign), .007, "ffd385", 3)
-            stitch(petal(.42, .114*sign), petal(1 if long else .73), .007, trim, 4)
+            stitch(petal(.42, .114*sign), petal(1 if long else .73), .007, trim, 3)
         if long:
             D.ball(cape(*petal(1.12), .011), .014, brass, 6, 4)
     D.ball(cape(.49, 0, .013), .024, brass, 8, 5)

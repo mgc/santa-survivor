@@ -1,9 +1,28 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import wasm from 'vite-plugin-wasm'
 import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [
+    {
+      // Plain static hosts often serve GLBs without Content-Encoding.
+      // Compress the build copies once, including for the offline zip.
+      // Dev and the stand-alone art tools keep using the source GLBs.
+      name: 'compressed-models',
+      apply: 'build',
+      config: () => ({ define: { 'import.meta.env.COMPRESSED_MODELS': 'true' } }),
+      writeBundle({ dir }) {
+        if (!dir) return
+        const models = join(dir, 'models')
+        for (const file of readdirSync(models)) {
+          if (!file.endsWith('.glb')) continue
+          const path = join(models, file)
+          writeFileSync(path + '.gz', gzipSync(readFileSync(path), { level: 9 }))
+          unlinkSync(path)
+        }
+      },
+    },
     {
       name: 'release-notices',
       apply: 'build',

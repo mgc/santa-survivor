@@ -37,7 +37,14 @@ for (const file of await readdir('public/models')) {
     for (const primitive of node.getMesh().listPrimitives()) {
       assert(primitive.getAttribute('COLOR_0'), name + ' has no vertex paint')
       const mask = /^(YuleHood|YuleJaw|YuleGlove|YuleArm|YuleMantle|YuleBoot)$/.test(name)
-      const finished = ['cast.glb', 'mill.glb', 'outpost.glb', 'kit.glb', 'horse.glb'].includes(file)
+      const finished = [
+        'cast.glb',
+        'heads.glb',
+        'mill.glb',
+        'outpost.glb',
+        'kit.glb',
+        'horse.glb',
+      ].includes(file)
       if (!source && (mask || name.startsWith('Guard') || finished)) {
         const surface = primitive.getAttribute('_SURFACE')
         assert(surface && surface.getNormalized(), name + ' missing normalized surface data')

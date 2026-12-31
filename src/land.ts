@@ -4,6 +4,7 @@ import { cabinOffset } from './game/outpost.ts'
 import { guideposts } from './guideposts.ts'
 import { batchStock } from './stock.ts'
 import { fixedInstances } from './scenery-view.ts'
+import { windPadding } from './tree-wind.ts'
 import { woodMaterial } from './tree-surface.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
@@ -98,6 +99,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     matrix: T.Matrix4
     tint: T.Color
     bounds: T.Sphere
+    halfWidth: number
     distance2: number
     nearEnd: number
     midStart: number
@@ -109,6 +111,16 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const dummy = new T.Object3D()
   const full = solidFirst(m.geometry('BlueSpruce'))
   const bounds = full.boundingSphere!
+  // The tallest spruces have a much wider bounding sphere than their
+  // crown. Measure its horizontal extent once, including sway at the tips.
+  const positions = full.attributes.position
+  let radius = 0
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i) - bounds.center.x
+    const z = positions.getZ(i) - bounds.center.z
+    radius = Math.max(radius, x * x + z * z)
+  }
+  radius = Math.sqrt(radius) + windPadding
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
     const exterior = frameRadius(x, z) > 72
@@ -133,6 +145,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       z,
       matrix: dummy.matrix.clone(),
       distance2: 0,
+      halfWidth: radius * scale,
       tint: new T.Color().setScalar(tint),
       bounds: bounds.clone().applyMatrix4(dummy.matrix),
       ...spruceRanges(x, z),
@@ -409,7 +422,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       if (d > f.midEnd || d > reach * reach) continue
       // Trees behind us can still throw shadows into view.
       if (!m.sunlight && d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
-      if (!view.sees(f.bounds)) continue
+      if (!view.sees(f.bounds, f.halfWidth)) continue
       f.distance2 = d
       onscreen.push(f)
     }

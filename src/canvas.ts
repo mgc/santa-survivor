@@ -31,7 +31,9 @@ export async function finishWarmup(renderer: WebGLRenderer) {
   gl.flush()
   // A busy driver can leave a fence unsignalled across many frames.
   // Fall back to the ordinary draw, even if animation frames are paused.
-  const limit = performance.now() + 2500
+  // Cold links and the first draw can each take 3–4s on ANGLE.
+  // A premature timeout turns the next WebGL query into a blocking wait.
+  const limit = performance.now() + 4500
   while (performance.now() < limit && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED)
     await new Promise((resolve) => setTimeout(resolve, 16))
   gl.deleteSync(done)

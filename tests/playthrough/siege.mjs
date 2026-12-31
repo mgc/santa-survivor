@@ -35,6 +35,14 @@ export async function siege(
     })
   }
   room.advance(room.s.deadline - room.s.now + 1)
+  // The movement script does not fight the evening raid. If enemies
+  // entered the square during the dusk sample, skip that cleanup fight
+  // along with the rest of the shift. Siege spawns and damage stay live.
+  if (room.s.phase === 'clearing')
+    room.change((s) => {
+      s.enemies = []
+      s.crows = []
+    })
   await phase('tally')
   if (quick) room.advance(room.s.deadline - room.s.now + 1)
   else

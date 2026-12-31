@@ -703,6 +703,7 @@ export function createHud(
     now: number,
     time: number,
     preview?: LobbyPreview,
+    waitingForView = false,
   ) {
     if (!fps.hidden) updateFps(time)
     // Keep the final hit alive when the siege HUD gives way to the ending.
@@ -800,7 +801,7 @@ export function createHud(
       return
     }
     shipment.hidden = s.phase !== 'tally'
-    if (ended(s)) finale.update(s, p, now)
+    if (ended(s)) finale.update(s, p, now, waitingForView)
     else review(s, now)
   }
   return {

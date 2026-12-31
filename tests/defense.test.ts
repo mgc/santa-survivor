@@ -64,7 +64,7 @@ async function loadModels() {
   )
   const m = new Models()
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  for (const name of ['cast', 'kit', 'cabin', 'beasts']) {
+  for (const name of ['cast', 'kit', 'snacks', 'beasts']) {
     const bytes = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
     const { scene } = await loader.parseAsync(new Uint8Array(bytes).buffer, '')
     m.register(scene)

@@ -316,6 +316,19 @@ export function snow(
        #endif
        #include <opaque_fragment>`,
         )
+    // The yard stops at 72 m on each axis. Radial haze starts beyond it,
+    // so the foothills can use the same snow program as the flat tiles.
+    s.vertexShader = s.vertexShader.replace(
+      '#include <fog_vertex>',
+      `
+        #include <fog_vertex>
+        #if defined(USE_FOG) && !defined(YARD_ICE)
+          vec2 radial=abs(position.xz-mapCenter);
+          float high=smoothstep(76.,101.,max(radial.x,radial.y));
+          float mist=mix(.963,.431,smoothstep(15.,47.,position.y));
+          vFogDepth=mix(vFogDepth,length(mvPosition.xyz)*mist,high);
+        #endif`,
+    )
     winterAir(s)
     winterShadows(s, models.sunlight)
     lightFen(s, models.marsh)
@@ -341,29 +354,14 @@ export function snow(
       s.fragmentShader
   }
   const grid = snowGrid(scene, surface, icy)
+  // Grid tiles stay hidden until the camera selects them. The foothills
+  // exercise the dry material, but an icy tile needs its own first draw.
+  const iceTile = grid.rows.flatMap(({ tiles }) => tiles).find(({ mesh }) => mesh.material === icy)
   // The last bootprint can be just two metres from the edge of the
   // heightfield. Join the hills to its exact vertices with the same painted
   // snow and shadow receiver. Thin successive rings away from the player.
-  // Height-dependent haze leaves the peaks catching the last light.
-  // Use radial distance in the high country so the rock keeps the same
-  // tone as the player turns the camera past it.
-  const highland = surface.clone()
-  highland.onBeforeCompile = (s, renderer) => {
-    surface.onBeforeCompile(s, renderer)
-    s.vertexShader = s.vertexShader.replace(
-      '#include <fog_vertex>',
-      `
-        #include <fog_vertex>
-        #ifdef USE_FOG
-          vec2 radial=abs(position.xz-mapCenter);
-          float high=smoothstep(76.,101.,max(radial.x,radial.y));
-          float mist=mix(.963,.431,smoothstep(15.,47.,position.y));
-          vFogDepth=mix(vFogDepth,length(mvPosition.xyz)*mist,high);
-        #endif`,
-    )
-  }
   const full = foothills()
-  const hills = new T.Mesh(full.geometry, highland)
+  const hills = new T.Mesh(full.geometry, surface)
   let sparse: typeof full | undefined
   // A new campaign retires the scene with High restored. Its optional Low mesh
   // is no longer attached when the scene disposes the active geometry.
@@ -417,6 +415,7 @@ export function snow(
   }
   return {
     shape,
+    iceTile: iceTile?.mesh,
     update(camera: T.Camera, cover: number, focus: Vec) {
       layer.cover.value = cover
       skyline.update(grid.update(camera, cover, focus))
@@ -427,7 +426,7 @@ export function snow(
       // Sample the same outer rings at the spacing of the valley's edge.
       skyline = materials ? (sparse ??= foothills(true)) : full
       hills.geometry = skyline.geometry
-      hills.material = materials?.snow ?? highland
+      hills.material = materials?.snow ?? surface
     },
   }
 }

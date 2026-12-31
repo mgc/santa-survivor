@@ -85,12 +85,15 @@ const combined = /* glsl */ `
   uniform bool inValley;
   float winterShadow(sampler2DShadow live, vec2 size, float power, float bias,
                      float radius, vec4 coord) {
-    if (!inValley) return getShadow(live,size,power,bias,radius,coord);
-    vec4 fixedCoord=liveToMap*coord;
-    float still=getShadow(valleyMap,vec2(textureSize(valleyMap,0)),power,-.00017,1.,fixedCoord);
-    vec2 edge=abs(coord.xy-.5);
-    float fade=1.-smoothstep(.415,.5,max(edge.x,edge.y));
-    if(still<=0. || fade<=0.) return still;
+    // Share the four live depth reads between the yard and other views.
+    float fade=1., still=1.;
+    if (inValley) {
+      vec4 fixedCoord=liveToMap*coord;
+      still=getShadow(valleyMap,vec2(textureSize(valleyMap,0)),power,-.00017,1.,fixedCoord);
+      vec2 edge=abs(coord.xy-.5);
+      fade=1.-smoothstep(.415,.5,max(edge.x,edge.y));
+      if(still<=0. || fade<=0.) return still;
+    }
     return min(still,getShadow(live,size,power*fade,bias,radius,coord));
   }
 #else

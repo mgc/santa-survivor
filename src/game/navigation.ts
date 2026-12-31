@@ -68,6 +68,15 @@ export function pathTo(a: Vec, b: Vec, r: number, avoid?: Avoid): Vec[] {
   const start = nearest(a, r, avoid),
     goal = nearest(b, r, avoid)
   if (!start || !goal) return []
+  if (start.x === goal.x && start.z === goal.z) return [start]
+  // A large attacker can fit in a gap between a tree and a fence while
+  // every incoming step clips a corner. Rule out an isolated goal before
+  // searching the whole valley. Use the same direction and radius as A*.
+  const hasEntry = dirs.some(([dx, dz]) => {
+    const from = { x: goal.x - dx, z: goal.z - dz }
+    return free(from, r) && clear(from, goal, undefined, undefined, undefined, r)
+  })
+  if (!hasEntry) return []
   const open: Node[] = [{ ...start, cost: 0, rank: 0 }]
   const costs = new Map<number, number>([[key(start), 0]])
   while (open.length) {

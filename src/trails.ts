@@ -53,6 +53,7 @@ import {
   groveDetail,
   groveMaterial,
   timberDetail,
+  timberReach,
   treeMaterial,
 } from './scenery-lod.ts'
 
@@ -1093,6 +1094,7 @@ export function resources(scene: T.Scene, m: Models) {
   scene.add(gems)
   return (s: World, me: Elf, now: number, eye: Vec = me) => {
     wisps(s, me, now, eye)
+    const reach = scene.fog instanceof T.FogExp2 ? timberReach(scene.fog.density) : Infinity
     let n = 0
     for (const { p, mesh, spent, height, crown, timber } of views) {
       const d = dist(me, p)
@@ -1112,7 +1114,7 @@ export function resources(scene: T.Scene, m: Models) {
         const intact = p.tool === 'saw' || !tree || now < tree.at
         const near = !!remaining && range < furthest(timberDetail)
         mesh.visible = near && intact
-        crown.visible = !!remaining && range > nearest(timberDetail)
+        crown.visible = !!remaining && range > nearest(timberDetail) && range < reach
         if (!near) continue
       } else {
         mesh.visible = !!remaining && d < 38

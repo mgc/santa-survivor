@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { createServer } from 'node:http'
 import { unzipSync } from 'fflate'
 import { chromium, devices } from 'playwright'
@@ -14,6 +15,11 @@ assert.ok(files['index.html'])
 assert((await readFile('LICENSE')).equals(files['LICENSE.txt']))
 for (const [name, bytes] of Object.entries(files)) {
   assert.ok((await readFile('dist/' + name)).equals(bytes), name)
+  if (name.startsWith('models/')) {
+    assert(name.endsWith('.glb.gz'), name)
+    const source = await readFile('public/' + name.slice(0, -3))
+    assert(gunzipSync(bytes).equals(source), name)
+  }
 }
 const manifest = JSON.parse(new TextDecoder().decode(files['manifest.webmanifest']))
 assert.equal(manifest.display, 'fullscreen')
@@ -51,6 +57,9 @@ const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname
   const name = path.slice(path.startsWith(prefix) ? prefix.length : 1) || 'index.html'
   if (!Object.hasOwn(files, name)) return res.writeHead(404).end()
+  // One host treats .gz as a static file. The other decodes at the HTTP
+  // layer, so the model loader must accept a plain GLB payload as well.
+  if (path.startsWith(prefix) && name.endsWith('.glb.gz')) res.setHeader('Content-Encoding', 'gzip')
   res.setHeader('Content-Type', types[extname(name)] ?? 'application/octet-stream')
   res.end(files[name])
 })
@@ -208,6 +217,11 @@ try {
   }
   for (const path of ['/', prefix + '?practice']) {
     const page = await context.newPage()
+    // Exercise the fallback decoder in addition to the regular browser suites.
+    if (path === '/')
+      await page.addInitScript(() => {
+        delete window.DecompressionStream
+      })
     page.setDefaultTimeout(90000)
     const errors = []
     const paths = []
@@ -236,7 +250,7 @@ try {
           super(...args)
           const models = performance
             .getEntriesByType('resource')
-            .filter((r) => new URL(r.name).pathname.endsWith('.glb'))
+            .filter((r) => new URL(r.name).pathname.endsWith('.glb.gz'))
           stages.push(['start', progress(), models.length])
           this.addEventListener('message', ({ data }) => {
             if (data.type === 'ready') stages.push(['ready', progress()])
@@ -244,7 +258,11 @@ try {
         }
         postMessage(message, ...args) {
           if (message?.url && 'practice' in message) {
-            stages.push(['join', progress()])
+            const initial = performance
+              .getEntriesByType('resource')
+              .map((r) => new URL(r.name).pathname.split('/').pop())
+              .filter((name) => name.endsWith('.glb.gz'))
+            stages.push(['join', progress(), initial])
             message = { ...message, url }
           }
           super.postMessage(message, ...args)
@@ -274,6 +292,13 @@ try {
       ['start', 'ready', 'join'],
     )
     assert.equal(paths.filter((p) => /\/worker-.*\.js$/.test(p)).length, 1)
+    const initial = stages[2][2]
+    assert.deepEqual(
+      initial.sort(),
+      ['beasts', 'cast', 'grove', 'horse', 'kit', 'landmarks', 'mill', 'outpost', 'snacks'].map(
+        (name) => name + '.glb.gz',
+      ),
+    )
     assert.equal(stages[0][2], 0, 'worker starts in parallel with the model downloads')
     assert.ok(stages[0][1] < 61, 'worker starts before the scene is built')
     assert.ok(stages[2][1] >= 92, 'room opens after the scene is prepared')
@@ -292,7 +317,7 @@ try {
     for (const pattern of [
       /\/worker-.*\.js$/,
       /\.wasm$/,
-      /\/models\/.*\.glb$/,
+      /\/models\/.*\.glb\.gz$/,
       ...['paint', 'ripples', 'banks', 'workshop', 'needles', 'relief', 'bark'].map(
         (name) => new RegExp('/' + name + '\\.webp$'),
       ),

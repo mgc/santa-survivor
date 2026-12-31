@@ -140,6 +140,7 @@ function warn(issue: 'software' | 'slow') {
 let room: Session | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
 let preview: LobbyPreview | undefined
 let yardReady = false
+let waitingForView = false
 const interactive = () => (connected && yardReady) || !!preview
 let last = performance.now(),
   received = 0,
@@ -274,7 +275,7 @@ function loose() {
   drawingWith = undefined
 }
 function control() {
-  if (performance.now() < readyAt) return movement(follow.yaw, 0, 0, false, false)
+  if (waitingForView || performance.now() < readyAt) return movement(follow.yaw, 0, 0, false, false)
   const f = down('W') - down('S')
   const r = down('D') - down('A')
   const input = movement(
@@ -337,6 +338,7 @@ function press(action: Press) {
     !connected ||
     !yardReady ||
     !interruption.hidden ||
+    (waitingForView && live(state)) ||
     performance.now() < readyAt
   )
     return
@@ -1159,6 +1161,9 @@ function snapshot(s: World) {
     syncMouse()
   } else if (prev && live(prev) && !live(s)) syncMouse()
   if (live(s) && indoors(prediction.local) !== indoors(me)) {
+    // Begin decoding on the confirmed crossing. The previous camera
+    // stays on screen for the first half of the existing door fade.
+    if (indoors(me)) art.models.request('cabin')
     crossThreshold()
     follow.reset(me)
     follow.resize(innerWidth, innerHeight)
@@ -1272,12 +1277,16 @@ function frame(time: number) {
     }
   }
   voice.update(people, s, ears, time)
-  hud.update(s, local, people.slice(1), now, time, preview)
+  hud.update(s, local, people.slice(1), now, time, preview, waitingForView)
   updateHorseNaming(s, local.id)
   if (s.drill) drill(s, local, now)
   // The preview is a camera reference only. Reveal the actual seat first.
   const active = art.update(view, people, now, dt, camera, ears, hud.guide, !!preview, prediction.paths)
   if (active) art.render(active, camera)
+  if (waitingForView !== (active === undefined)) {
+    waitingForView = active === undefined
+    canvas.classList.toggle('loading-view', waitingForView)
+  }
   if (editor.dialog.open && s.phase !== 'waiting' && !hud.modal) editor.dialog.close()
   editor.draw(time, dt)
   // Reveal the yard behind the controls after its first complete frame.
@@ -1285,6 +1294,9 @@ function frame(time: number) {
     canvas.hidden = false
     progress.value = progress.max
     el('#loading').hidden = true
+    // Give the first room snapshot, controls and lobby audio a head start.
+    // Fetch later views one at a time, at low priority, after first paint.
+    setTimeout(() => void art.models.prefetchViews(), 3000)
     if (preview) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 160)
   }
   if (!preview && !whiteout.hidden) whiteout.hidden = true
@@ -1485,9 +1497,9 @@ async function boot() {
   el('#interrupted button').onclick = () => location.reload()
   // Three restores its context first. Our footprints are a separate GPU
   // target, so clear and bind it again before sampling the snow shader.
-  canvas.addEventListener('webglcontextrestored', () => {
+  canvas.addEventListener('webglcontextrestored', async () => {
     resize()
-    art?.prepare(camera)
+    await art?.prepare(camera)
     last = performance.now()
     el('main').inert = false
     interruption.hidden = true
@@ -1568,12 +1580,18 @@ async function prepareYard(models: Awaited<ReturnType<typeof loadModels>>) {
   // The warning is interactive while the models load.
   await applyGraphics()
   progress.value = 84
-  art.prepare(camera)
-  if (!graphics.low) renderer.render(scene, camera)
+  // Yield between the portrait, environment, trail and yard passes.
+  // Never depend on animation frames while a tab is in the background.
+  await art.prepare(camera, async (fraction) => {
+    progress.value = 84 + Math.round(8 * fraction)
+    if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  })
   progress.value = 92
   // Practice skips the lobby. Its first wolf and yard buffers can
   // otherwise wait synchronously behind the same queue on the first input.
-  if (!graphics.low) await finishWarmup(renderer)
+  await finishWarmup(renderer)
+  // The player can change the setting during any of the warm-up yields.
+  if (graphics.low !== art.models.low) await applyGraphics()
   if (preview) art.reset(true)
 }
 function bootError(error: unknown) {

@@ -58,6 +58,15 @@ main {
   width: 100%;
   height: 100%;
 }
+/* The overlay menus remain usable during a late scene download. */
+#yard.loading-view {
+  filter: brightness(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #yard {
+    transition: filter 350ms;
+  }
+}
 main {
   pointer-events: none;
   text-shadow: var(--shadow);

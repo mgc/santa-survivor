@@ -50,6 +50,7 @@ export async function createEnvironment(
       if (!m.low) m.sunlight?.prepare(renderer)
     },
     maps: ground.maps,
+    iceTile: ground.iceTile,
     treeLight: tree.light,
     setLow(materials?: Parameters<typeof ground.setLow>[0]) {
       const low = !!materials

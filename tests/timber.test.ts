@@ -177,6 +177,16 @@ test('tall trees overlap in the blend band and survive the former 103 m cutoff u
   Object.assign(t.a, pose(120))
   render(t.s, t.a, t.s.now)
   assert(!near.visible && farCopy())
+  const previous = scene.fog
+  try {
+    scene.fog = new T.FogExp2(0xffffff, 0.051)
+    render(t.s, t.a, t.s.now)
+    assert(!farCopy(), 'the far shader has fully dissolved into the storm')
+  } finally {
+    scene.fog = previous
+  }
+  render(t.s, t.a, t.s.now)
+  assert(farCopy())
   t.s.patches[site.id] = 0
   render(t.s, t.a, t.s.now)
   assert(!near.visible && !farCopy())

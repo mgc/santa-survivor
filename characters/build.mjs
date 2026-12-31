@@ -26,7 +26,10 @@ assert.equal(chunks.length, 1)
 const license = await readFile('LICENSE', 'utf8')
 const notices = files.find((f) => f.fileName === 'notices.txt')
 const safe = (code) => code.replace(/<\/script/gi, '<\\/script')
-const cast = await readFile('public/models/cast.glb', 'base64')
+// The live rig sets up a snack for its bite animation, even in the studio.
+const cast = await Promise.all(
+  ['cast', 'heads', 'snacks'].map((name) => readFile('public/models/' + name + '.glb', 'base64')),
+)
 const paint = await readFile('public/paint.webp', 'base64')
 const [page, style] = await Promise.all(
   ['index.html', 'style.css'].map((p) => readFile('characters/' + p, 'utf8')),
@@ -39,7 +42,7 @@ const html = page
     '<!-- sources -->',
     () =>
       '<script id="cast" type="text/plain">' +
-      cast +
+      JSON.stringify(cast) +
       '</script><script id="paint" type="text/plain">' +
       paint +
       '</script>',

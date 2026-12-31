@@ -4,7 +4,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { get } from 'node:http'
 import { join, relative } from 'node:path'
+import { buffer } from 'node:stream/consumers'
 const url = 'http://127.0.0.1:' + (process.env.PORT || 4210) + '/'
 
 async function files(folder) {
@@ -48,15 +50,14 @@ try {
   for (const path of paths) {
     const local = await readFile(join(built, path))
     assert(local.equals(await readFile(join(independent, path))), 'New build differs at ' + path)
-    const response = await fetch(url + path.replace(/index\.html$/, ''), {
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
+    // Vite serves .glb.gz with Content-Encoding. Compare the exact bytes
+    // on the wire before fetch's transparent decompression.
+    const response = await new Promise((resolve, reject) => {
+      const options = { signal: AbortSignal.timeout(15000) }
+      get(url + path.replace(/index\.html$/, ''), options, resolve).on('error', reject)
     })
-    assert.equal(response.status, 200, path)
-    assert(
-      local.equals(Buffer.from(await response.arrayBuffer())),
-      'Served file differs at ' + path,
-    )
+    assert.equal(response.statusCode, 200, path)
+    assert(local.equals(await buffer(response)), 'Served file differs at ' + path)
     manifest.push({
       path,
       bytes: local.length,

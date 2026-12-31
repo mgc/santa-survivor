@@ -56,7 +56,7 @@ const server = await preview({
 })
 const browser = await chromium.launch({ args: ['--disable-background-timer-throttling'] })
 
-function scenes() {
+async function scenes() {
   const shift = new Trial(2, 553)
   const siege = new Trial(6, 553)
   siege.siege()
@@ -82,6 +82,10 @@ function scenes() {
     // Keep clock and serial in the same numeric range as a live peer.
     s.now += 1_800_000_000_000
     s.serial += 800_000_000_000_000
+  }
+  if (process.env.DIFFICULTY === 'hard') {
+    const { siegeView } = await import('./siege-view.mjs')
+    worlds.hard = siegeView('limit').s
   }
   return worlds
 }
@@ -125,7 +129,7 @@ try {
     paced,
     scenes: {},
   }
-  for (const [name, world] of Object.entries(scenes())) {
+  for (const [name, world] of Object.entries(await scenes())) {
     const page = await browser.newPage()
     page.on('pageerror', console.error)
     const cdp = await page.context().newCDPSession(page)

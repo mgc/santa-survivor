@@ -69,7 +69,7 @@ export async function helpers(browser, url, config) {
 }
 
 export function controls(room, host, bots, localId) {
-  let sequence = 0
+  let sequence = host?.seq ?? 0
   const commands = []
   const emit = (id, type, data) => {
     if (id === localId) return

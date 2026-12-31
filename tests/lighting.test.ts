@@ -13,6 +13,7 @@ import {
 } from '../src/scenery-lod.ts'
 import {
   compilePass,
+  compileView,
   drawPixel,
   forInstances,
   prepareDraws,
@@ -435,6 +436,42 @@ test('shadow warmup uses the offscreen cache key and restores the fog and target
   assert.strictEqual(scene.fog, fog)
 })
 
+test('colour warm-up includes hidden actors but leaves sun-only geometry for depth', () => {
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  const sun = new T.DirectionalLight()
+  const actor = new T.Mesh()
+  actor.visible = false
+  const shadow = new T.Mesh()
+  shadow.layers.set(1)
+  const child = new T.Mesh()
+  shadow.add(child)
+  scene.add(actor, shadow, sun)
+  const colour: T.Mesh[] = []
+  const lights: T.Light[] = []
+  const renderer = {
+    compile(view: T.Object3D, eye: T.Camera, target: T.Scene) {
+      assert.equal(eye, camera)
+      assert.equal(target, scene)
+      for (const root of [view, target])
+        root.traverseVisible((o) => {
+          if (o instanceof T.Light) lights.push(o)
+        })
+      view.traverse((o) => {
+        if (o instanceof T.Mesh) colour.push(o)
+      })
+    },
+  } as unknown as T.WebGLRenderer
+  compileView(renderer, scene, camera)
+  assert.deepEqual(colour, [actor, child])
+  assert.deepEqual(lights, [sun])
+  assert.equal(child.parent, shadow)
+  assert(!actor.visible)
+  colour.length = 0
+  compileView(renderer, scene, camera, true)
+  assert.deepEqual(colour, [child])
+})
+
 test('a warm-up fence that never signals still lets the yard open', async (t) => {
   let now = 0
   t.mock.method(performance, 'now', () => now)
@@ -465,7 +502,9 @@ test('a warm-up fence that never signals still lets the yard open', async (t) =>
     },
   }
   await finishWarmup({ getContext: () => gl } as unknown as T.WebGLRenderer)
-  assert.deepEqual(calls, ['flush', 'check', 'release'])
+  // Keep polling through 2.5 s of normal cold-driver latency, but
+  // give up before the third check at 5 s even without animation frames.
+  assert.deepEqual(calls, ['flush', 'check', 'check', 'release'])
 })
 
 test('software renderers can prepare the beach without parallel shader compilation', () => {

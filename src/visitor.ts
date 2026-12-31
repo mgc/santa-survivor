@@ -700,22 +700,32 @@ export function visitor(
       scene.add(batch)
       parts.push({ source, batch, list: fixedInstances(batch) })
     })
-    const poses = new WeakMap<Corpse, (T.Matrix4 | null)[]>()
+    const sphere = new T.Sphere()
+    const poses = new WeakMap<Corpse, { matrices: (T.Matrix4 | null)[]; bounds: T.Sphere }>()
     return {
       add(v: Corpse) {
         let pose = poses.get(v)
         if (!pose) {
           sample.fall(v, fallTime, v.x, v.z)
           sample.root.updateMatrixWorld()
-          pose = parts.map(({ source, batch }) => {
+          const bounds = new T.Sphere()
+          const matrices = parts.map(({ source, batch }) => {
             if (!source.visible) return null
+            const g = source.geometry
+            if (!g.boundingSphere) g.computeBoundingSphere()
+            bounds.union(sphere.copy(g.boundingSphere!).applyMatrix4(source.matrixWorld))
             const matrix = source.matrixWorld.clone()
             return batch.scale.x < 0 ? matrix.premultiply(mirror) : matrix
           })
+          pose = { matrices, bounds }
           poses.set(v, pose)
         }
-        for (let i = 0; i < pose.length; i++) {
-          const matrix = pose[i]
+        const { bounds, matrices } = pose
+        // Only the outdoor patrol uses the yard camera. Keep bodies that
+        // can still project a shadow into view, even behind the camera.
+        if (patrol && !m.view.sees(bounds) && (m.low || !m.view.casts(bounds))) return
+        for (let i = 0; i < matrices.length; i++) {
+          const matrix = matrices[i]
           if (matrix) parts[i].list.add(matrix)
         }
       },

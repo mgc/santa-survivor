@@ -715,19 +715,75 @@ test('Fallen guards keep the last pose, reflections and slope in a bounded set o
   assert(!scene.children.some((b) => b instanceof T.InstancedMesh && b.visible))
 })
 
+test('settled guard batches follow the eye and keep offscreen casters on High', async () => {
+  const { guardRanks } = await import('../src/guard-ranks.ts')
+  const m = await loadVisitors()
+  const scene = new T.Scene()
+  const patrol = guardRanks(scene, m)
+  const draw = visitor(scene, m, undefined, patrol)
+  const s = newWorld()
+  s.corpses = [-12, 12].map((z, i) => ({
+    id: i + 1,
+    kind: 'minion',
+    at: 200,
+    x: 0,
+    z,
+    yaw: 0,
+    side: 1,
+    dx: 0,
+    dz: 0,
+  }))
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 60)
+  camera.position.y = 1
+  const sun = new T.DirectionalLight()
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, { top: 30, bottom: -30, left: -30, right: 30, far: 160 })
+  sun.shadow.camera.updateProjectionMatrix()
+  const sample = (yaw: number, z: number, low: boolean) => {
+    camera.rotation.y = yaw
+    sun.position.set(0, 30, z)
+    m.view.refresh(camera, sun, 0.03)
+    m.low = low
+    draw(s, 3000, 1 / 60, { x: 0, z: 0 })
+    return scene.children.filter(
+      (o): o is T.InstancedMesh =>
+        o instanceof T.InstancedMesh && o.material === patrol.material && o.visible,
+    )
+  }
+  for (const yaw of [0, Math.PI]) {
+    const batches = sample(yaw, 0, false)
+    assert.equal(batches.length, 5)
+    for (const batch of batches) {
+      assert.equal(batch.count, 1)
+      const matrix = new T.Matrix4()
+      batch.getMatrixAt(0, matrix)
+      assert(Math.cos(yaw) * matrix.elements[14] < -10)
+    }
+  }
+  // A low sun can cast the rear guard's shadow in front of us.
+  assert.deepEqual(
+    sample(0, 80, false).map((b) => b.count),
+    [2, 2, 2, 2, 2],
+  )
+  assert.deepEqual(
+    sample(0, 80, true).map((b) => b.count),
+    [1, 1, 1, 1, 1],
+  )
+})
+
 test('marching guards keep hand, boot, eye and shadow transforms when batched or recycled', async () => {
   const { guardRanks } = await import('../src/guard-ranks.ts')
   const scene = new T.Scene()
   const patrol = guardRanks(scene, models)
   const render = visitor(scene, models, undefined, patrol)
   const state = newWorld()
-  const guards = Array.from({ length: 20 }, (_, i) => {
-    const e = spawnEnemy(state, 'minion', { x: i * 0.86 - 7, z: 7 - i * 0.17 })
+  const guards = Array.from({ length: 68 }, (_, i) => {
+    const e = spawnEnemy(state, 'minion', { x: (i % 20) * 0.86 - 7, z: 7 - i * 0.17 })
     e.yaw = i * 0.433
     return e
   })
   let time = 100_000
-  function verify(n: number, ordinary: number) {
+  function verify(n: number) {
     state.enemies = guards.slice(0, n)
     state.now = time += 61
     models.shadows.begin(0, 3)
@@ -744,7 +800,7 @@ test('marching guards keep hand, boot, eye and shadow transforms when batched or
     })
     assert.equal(eyes, n * 2)
     assert.equal(sources.length, n * 5)
-    assert.equal(sources.filter((p) => p.layers.isEnabled(0)).length, ordinary * 5)
+    assert.equal(sources.filter((p) => p.layers.isEnabled(0)).length, 0)
     assert.equal(draws.length, n ? 4 : 0)
     const unpaired = sources.filter((p) => !p.layers.isEnabled(0))
     for (const draw of draws) {
@@ -768,9 +824,10 @@ test('marching guards keep hand, boot, eye and shadow transforms when batched or
     }
     assert.equal(unpaired.length, 0)
   }
-  verify(12, 0)
-  verify(20, 4)
-  verify(3, 0)
-  verify(0, 0)
-  verify(20, 4)
+  verify(12)
+  verify(20)
+  verify(68)
+  verify(3)
+  verify(0)
+  verify(20)
 })

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Shift } from '../src/game/shift.ts'
 import { bearing, dist, type Vec } from '../src/game/geometry.ts'
 import { clear, free } from '../src/game/movement.ts'
+import { pathTo } from '../src/game/navigation.ts'
 import { landing } from '../src/game/slap.ts'
 import { target } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
@@ -387,6 +388,35 @@ test('the snatch exchange preserves identity and rejects full hands, range and h
   b.x = 10
   assert.match(t.send('a', 'snatch')!, /reach/)
   assert.equal(s.dropped.length, 1)
+})
+
+test('a fenced goal can fit Santa but have no incoming step at his radius', () => {
+  const santa = { x: 18, z: 1 }
+  const gap = { x: 22, z: -2 }
+  const radius = 0.94
+  assert(free(gap, radius))
+  assert.deepEqual(pathTo(gap, gap, radius), [gap])
+  let checks = 0
+  const route = pathTo(santa, gap, radius, () => {
+    checks++
+    return false
+  })
+  assert.deepEqual(route, [])
+  assert(checks <= 50, 'only the two 5 × 5 endpoint searches should run')
+  assert(pathTo(santa, gap, 0.32).length > 1)
+})
+
+test('long sight lines still catch grazing contacts on both axes with and without clearance', () => {
+  for (const { x, z, w, d } of obstacles) {
+    for (const pad of [0, 0.32]) {
+      const a = { x: x - 8, z: z + d + pad - 1e-6 }
+      const b = { x: x + 8, z: a.z }
+      const c = { x: x - w - pad + 1e-6, z: z + 8 }
+      const e = { x: c.x, z: z - 8 }
+      assert(!clear(a, b, undefined, undefined, undefined, pad))
+      assert(!clear(c, e, undefined, undefined, undefined, pad))
+    }
+  }
 })
 
 test('landing stays clear at the south fence, gate post, tree, corner and chute', () => {

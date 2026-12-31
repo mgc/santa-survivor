@@ -66,7 +66,7 @@ export async function start(name, camera, resize) {
     $('progress').value = 60 + 30 * fraction
   })
   $('progress').value = 95
-  art.prepare(camera)
+  await art.prepare(camera)
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
   let query = null,
     n = 0,

@@ -33,7 +33,10 @@ if (trace) assert(!quick, 'Tracing requires the opening shift and the first vote
 assert(Number.isInteger(count) && count >= 2 && count <= 10)
 if (field || scenario === 'ice') assert.equal(count, 10)
 assert(['playthrough', 'battle', 'field', 'ice', 'transitions'].includes(scenario))
-const game = await browserGame({ seed: 628 })
+const difficulty = process.env.DIFFICULTY ?? 'easy'
+assert(['easy', 'medium', 'hard'].includes(difficulty))
+const draws = process.env.DRAWS === '1'
+const game = await browserGame({ seed: 628, mapSeed: Number(process.env.MAP_SEED ?? 1) })
 const { room } = game
 game.attach = async (page, observe) => {
   const cdp = await page.context().newCDPSession(page)
@@ -45,7 +48,7 @@ game.attach = async (page, observe) => {
   if (process.env.GRAPHICS_LOW === '1')
     await page.addInitScript(() => localStorage.setItem('santa-survivor:low-graphics', 'yes'))
   if (process.env.STILLS === '1') await page.addInitScript(checkWisps)
-  await page.addInitScript(probe, { relay: room.url, gpu: timers, ice: scenario === 'ice' })
+  await page.addInitScript(probe, { relay: room.url, gpu: timers, draws, ice: scenario === 'ice' })
 }
 const d = await driver(game)
 let march,
@@ -121,6 +124,10 @@ try {
         return { width, height }
       })
     console.log(name, Math.round(end - start), room.s.phase, room.s.enemies[0]?.hp)
+  }
+  if (room.s.difficulty !== difficulty) {
+    host.send('difficulty', { choice: difficulty })
+    await until(() => room.s.difficulty === difficulty && a.s.difficulty === difficulty)
   }
   const controlsForPeers = controls(room, host, bots, a.id)
   console.log(count, view)
@@ -201,8 +208,13 @@ try {
   if (battle) await siege(a, room, sample, phase, { count, quick, traces, duration, width, height })
   await sleep(600)
   const expected = santaStats(rulesFor(room.s), count)
+  assert.equal(room.s.difficulty, difficulty)
   const report = {
     scenario,
+    difficulty,
+    days: room.s.days,
+    mapSeed: room.s.mapSeed,
+    draws,
     stress: process.env.STRESS === '1',
     rate,
     timers,
@@ -239,6 +251,9 @@ try {
           net: v.clientInKBs,
           moving: v.moving,
           hp: v.santa[1],
+          minions: v.minions?.max,
+          draws: v.draws?.p50,
+          triangles: v.triangles?.p50,
           shots: v.shots,
         },
       ]),

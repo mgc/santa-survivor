@@ -154,12 +154,11 @@ function frame(now) {
 }
 async function open() {
   const data = $('cast')
-  const bytes = Uint8Array.from(atob(data.textContent), (c) => c.charCodeAt(0))
-  data.remove()
-  lab = studio(
-    canvas,
-    await stock(bytes.buffer, 'data:image/webp;base64,' + $('paint').textContent),
+  const packs = JSON.parse(data.textContent).map(
+    (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer,
   )
+  data.remove()
+  lab = studio(canvas, await stock(packs, 'data:image/webp;base64,' + $('paint').textContent))
   $('paint').remove()
   $('reference').disabled = !lab.hasPrevious
   new ResizeObserver(resize).observe(canvas)

@@ -1,4 +1,6 @@
 import { toyMeshes } from './mill-preview.ts'
+import { finishWarmup } from './canvas.ts'
+import { compileView, resolvePrograms } from './scene-draw.ts'
 import { lightFen } from './marshfire.ts'
 import { snowSpace } from './snow-frame.ts'
 import { layerShader, lightBeacon } from './snow-layer.ts'
@@ -93,12 +95,16 @@ const reductions = new WeakMap<T.BufferGeometry, Faces>()
 // This module (including the simplifier) is loaded only on the first request
 // for Low. Keep the original vertices, paint, rigging and bounds. Swap just
 // the triangle lists so a live room can return to High without a scene rebuild.
-function reducedFaces(m: Models, scene: T.Scene) {
+function reducedFaces(m: Models, known: Set<T.BufferGeometry>, scene?: T.Scene) {
   const shapes = new Map<T.BufferGeometry, string>()
-  for (const [name, geometry] of m.meshes) shapes.set(geometry, name)
+  for (const [name, geometry] of m.meshes)
+    if (!known.has(geometry)) {
+      known.add(geometry)
+      shapes.set(geometry, name)
+    }
   // These use reordered needles, a cut crown or a joined costume in the
   // live scene. Don't simplify procedural faces or other dynamic buffers.
-  scene.traverse((item) => {
+  scene?.traverse((item) => {
     if (
       item instanceof T.Mesh &&
       ['FlagFir', 'Yule', 'FallingCrown', 'FenRedwood', 'ConeSpruce', 'YuleSuit'].includes(item.name)
@@ -111,12 +117,8 @@ function reducedFaces(m: Models, scene: T.Scene) {
     if (!full || full.count < 300 || name.endsWith('Shadow')) continue
     // The atlas and lazy timber sections need the original topology even
     // after a context restore or an axe strike while playing on Low.
-    if (['BlueSpruce', 'TimberBole', 'TimberNotch', 'BirchPair'].includes(name)) continue
-    if (
-      (name === 'FlagFir' || name === 'Yule') &&
-      geometry === m.geometry(name)
-    )
-      continue
+    if (['BlueSpruce', 'TimberBole', 'BirchPair'].includes(name)) continue
+    if ((name === 'FlagFir' || name === 'Yule') && geometry === m.geometry(name)) continue
     const positions = geometry.getAttribute('position').array
     if (!(positions instanceof Float32Array)) continue
     // Preserve the chisel rims on copper and the thin snow lip where the
@@ -223,7 +225,15 @@ export async function lowGraphics(
   environment: Pick<Environment, 'maps' | 'setLow'>,
 ) {
   await MeshoptSimplifier.ready
-  const levels = reducedFaces(m, scene)
+  const known = new Set<T.BufferGeometry>()
+  const levels = reducedFaces(m, known, scene)
+  // Optional interiors and the beach can arrive while Low is active.
+  // Only simplify new meshes. Existing indices may already be reduced.
+  function includeNewModels() {
+    const extra = reducedFaces(m, known)
+    levels.push(...extra)
+    if (m.low) for (const { geometry, reduced } of extra) geometry.setIndex(reduced)
+  }
   const materials = {
     snow: snowMaterial(m, environment.maps, false),
     ice: snowMaterial(m, environment.maps, true),
@@ -259,19 +269,28 @@ export async function lowGraphics(
     frame,
     // Low skips the full shader warm-up. Draw the lane on one pixel so
     // its trees and gate are ready even if the fight faces the other way.
-    prepare() {
+    async prepare() {
+      const eye = new T.PerspectiveCamera(75, 2, 0.055, camera.far)
+      eye.position.set(-6.2, 1.2, 8)
       const saved = renderer.getRenderTarget()
       try {
         frame.setSize(1, 1)
         renderer.setRenderTarget(frame)
-        const eye = new T.PerspectiveCamera(75, 2, 0.055, camera.far)
-        eye.position.set(-6.2, 1.2, 8)
+        // Batch the visible Low programs against the linear target. Avoid
+        // a multi-second stall on the first draw, especially in software.
+        compileView(renderer, scene, eye, true)
+        renderer.setRenderTarget(saved)
+        await finishWarmup(renderer)
+        resolvePrograms(renderer)
+        renderer.setRenderTarget(frame)
         renderer.render(scene, eye)
       } finally {
         renderer.setRenderTarget(saved)
       }
     },
+    includeNewModels,
     select(low: boolean) {
+      if (low) includeNewModels()
       for (const { geometry, full, reduced } of levels) geometry.setIndex(low ? reduced : full)
       renderer.shadowMap.enabled = m.sun.castShadow = !low
       m.low = low

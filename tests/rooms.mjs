@@ -101,7 +101,7 @@ try {
   // The worker must reach the relay even when the first model is stalled.
   // The lobby is usable during downloads and the guest still has no seat.
   const assets = Promise.withResolvers()
-  await tab.route('**/models/*.glb', async (route) => {
+  await tab.route('**/models/*.glb*', async (route) => {
     await assets.promise
     await route.continue()
   })

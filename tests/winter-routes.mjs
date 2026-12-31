@@ -105,7 +105,7 @@ export function winterRoutes(route) {
 // Six separate cuts, then a close pack encounter. Simulate the actual
 // movement, attacks and recoveries before profiling the rendering cost.
 export function winterCrew() {
-  const game = new Shift(8127)
+  const game = new Shift(8127, 1)
   const start = 1734999236000
   const ids = ['me', 'friend', 'green', 'gold', 'violet', 'teal']
   for (const id of ids) game.join(id, start)

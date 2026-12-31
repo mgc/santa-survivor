@@ -1,7 +1,7 @@
 import { bakeShadows } from './shadows.mjs'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
-import { dedup, weld, meshopt } from '@gltf-transform/functions'
+import { cloneDocument, dedup, weld, meshopt, prune } from '@gltf-transform/functions'
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -95,5 +95,48 @@ for (const name of process.argv.slice(2)) {
     attr.setType('VEC4').setArray(data).setNormalized(true)
   }
   bakeShadows(doc)
-  await io.write('public/models/' + name + '.glb', doc)
+  // Preserve random sequences in the art generators. The spruce atlas,
+  // live timber cuts, particle wisps and new defeat scene replaced these.
+  const retired = {
+    grove: ['Fir', 'Copse', 'Rune', 'Tuft'],
+    landmarks: ['TimberNotch'],
+    kit: ['Lanternbug', 'FallenCap', 'CapThread'],
+  }[name]
+  if (retired) {
+    for (const node of doc.getRoot().listNodes())
+      if (retired.includes(node.getName())) node.dispose()
+    await doc.transform(prune())
+  }
+  // Keep the original heads for comparisons. Daytime and the dream
+  // share one interior. Only meals leave that pack for the outdoor game.
+  // Split after quantization to preserve pivots and shared bounds.
+  if (name === 'cast' || name === 'cabin') {
+    const food = new Set([
+      'BerryPop',
+      'IceCream',
+      'Hotdog',
+      'HandJam',
+      'WolfMeat',
+      'BearMeat',
+      'Bearrito',
+      'WispCocktail',
+    ])
+    function packFor(mesh) {
+      if (name === 'cast') return /^Head\d+$/.test(mesh) ? 'heads' : 'cast'
+      return food.has(mesh) ? 'snacks' : 'cabin'
+    }
+    const packs = new Set(
+      doc
+        .getRoot()
+        .listNodes()
+        .map((node) => packFor(node.getName())),
+    )
+    for (const file of packs) {
+      const part = cloneDocument(doc)
+      for (const node of part.getRoot().listNodes())
+        if (packFor(node.getName()) !== file) node.dispose()
+      await part.transform(prune())
+      await io.write('public/models/' + file + '.glb', part)
+    }
+  } else await io.write('public/models/' + name + '.glb', doc)
 }

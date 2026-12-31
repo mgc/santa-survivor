@@ -55,6 +55,12 @@ export function groundRangeSquared([, end]: Band, x: number, z: number) {
   return (end / distanceScale(x, z) + slack) ** 2
 }
 
+// Harvestable crowns have no distant card. Skip the entire crown only
+// after even the last staggered tree has disappeared into the fog.
+export function timberReach(density: number) {
+  return density > 0 ? fogEnd / (density * (1 - stagger)) + 0.12 : Infinity
+}
+
 export function spruceRanges(x: number, z: number) {
   const scale = distanceScale(x, z)
   // Both meshes have the same silhouette. Only the near shader runs
@@ -177,6 +183,12 @@ export function treeMaterial(
     (tied ? '-tied' : foliage ? '-needles' : '')
   mat.onBeforeCompile = (s, renderer) => {
     base.onBeforeCompile(s, renderer)
+    // Every incoming batch is outside its shadow-receiving band.
+    // Drop the bias transforms, shadow varyings and both PCF samplers.
+    if (enter) {
+      s.vertexShader = '#undef USE_SHADOWMAP\n' + s.vertexShader
+      s.fragmentShader = '#undef USE_SHADOWMAP\n' + s.fragmentShader
+    }
     const msaa = multisampled(renderer)
     // The distant impostor has a different silhouette. Hand off at the
     // centre of its band with both the card and the crown fully covered.

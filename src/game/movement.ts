@@ -409,10 +409,18 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   if (indoors(a) !== indoors(b)) return false
   const dx = b.x - a.x,
     dz = b.z - a.z
+  // Beyond six metres nearby() returns the whole valley. Reject bounds
+  // disjoint from the padded segment before looking up a tree's state.
+  // Leave grazing contacts and floating-point ties to the exact tests.
+  const x = a.x + dx / 2,
+    z = a.z + dz / 2,
+    w = Math.abs(dx) / 2 + pad + 1e-7,
+    d = Math.abs(dz) / 2 + pad + 1e-7
   const obstacles = indoors(a)
     ? furniture
     : nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)
   for (const o of obstacles) {
+    if (Math.abs(o.x - x) > o.w + w || Math.abs(o.z - z) > o.d + d) continue
     if (
       !pad &&
       o.site &&

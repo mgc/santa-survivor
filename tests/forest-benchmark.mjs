@@ -15,6 +15,15 @@ import { routes } from '../src/game/terrain.ts'
 import { isSoftwareRenderer } from '../src/graphics.ts'
 
 export function replay() {
+  // Match the fixed snapshots. A different seed triggers a full async
+  // valley rebuild in the middle of the synchronous benchmark.
+  const random = crypto.getRandomValues.bind(crypto)
+  crypto.getRandomValues = (out) => {
+    if (!(out instanceof Uint32Array) || out.length !== 1) return random(out)
+    delete crypto.getRandomValues
+    out[0] = 1
+    return out
+  }
   let seed = 4711
   Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const raf = window.requestAnimationFrame.bind(window)
@@ -39,7 +48,17 @@ export function replay() {
     terminate() {}
   }
   window.booted = () => !!frame
-  window.measure = async ({ s, poses, capture, slot, smoke, walk, frameOnly, fight }) => {
+  window.measure = async ({
+    s,
+    poses,
+    capture,
+    slot,
+    smoke,
+    walk,
+    frameOnly,
+    fight,
+    repeatFalls,
+  }) => {
     const gl = document.querySelector('#yard').getContext('webgl2')
     const ext = !frameOnly && gl.getExtension('EXT_disjoint_timer_query_webgl2')
     if (!capture && !frameOnly && !ext)
@@ -159,6 +178,10 @@ export function replay() {
         if (fight) {
           Object.assign(s, fight[(i + 60) / 2])
         } else {
+          // Repeat the animated half of a mass knockout so the timed
+          // frames exercise moving rigs, separate from the settled pile.
+          if (repeatFalls)
+            for (const body of s.corpses) body.at = s.now - 100 - ((i + 60) % 40) * (1000 / 60)
           const pose = poses[Math.max(i, 0)]
           Object.assign(s.players.me, pose)
           if (s.sleds[0]) Object.assign(s.sleds[0], pose)
@@ -209,7 +232,7 @@ export function replay() {
 }
 
 export function route(points, yaw, sled, round) {
-  const game = new Shift(8127),
+  const game = new Shift(8127, 1),
     now = 1734999236000
   for (const id of ['me', 'friend']) game.join(id, now)
   for (const id of ['me', 'friend'])
@@ -322,6 +345,11 @@ const allCases =
         ascent: route(routes.timber.slice().reverse(), 0, false, 104),
         descent: route([...routes.timber, ...routes.lane.slice(1)], Math.PI, true, 103),
       }
+if (selected?.some((name) => name.startsWith('siege-'))) {
+  const { siegeView } = await import('./siege-view.mjs')
+  for (const key of selected.filter((name) => name.startsWith('siege-')))
+    allCases[key] = siegeView(key.slice(6))
+}
 if (selected?.some((name) => name.startsWith('winter-')))
   Object.assign(allCases, winterRoutes(route))
 if (selected?.includes('winter-crew')) allCases['winter-crew'] = winterCrew()
@@ -380,11 +408,7 @@ if (import.meta.main) {
   const engines = { firefox, webkit, chromium }
   if (smoke) assert(capture && !pair && Object.hasOwn(engines, smoke))
   const height = Number(process.env.GRAPHICS_HEIGHT ?? 1080)
-  assert(
-    height === 1080 ||
-      (uncapped && height === 720) ||
-      (height === 2160 && !pair && !smoke && !pngs),
-  )
+  assert(height === 1080 || (uncapped && height === 720) || (height === 2160 && !smoke && !pngs))
   // Cap the viewport at Low's starting resolution. The automatic scaler
   // then holds both clients at the same size throughout a matched replay.
   const low = software || process.env.GRAPHICS_LOW === '1'
