@@ -1,3 +1,4 @@
+import { carols, type Carol } from './carols.ts'
 import type { HorseSlot } from './mounts.ts'
 import { tune } from './rules.ts'
 import { wornHat, type World } from './world.ts'
@@ -73,7 +74,7 @@ export type Elf = Vec & {
   dodgeAt: number
   dodgeYaw: number
   drawing: { at: number; item: number; crow?: number } | null
-  playingRecorder: { at: number; item: number } | null
+  playingRecorder: { at: number; item: number; carol?: Carol } | null
   angle: number
   shotPower: number
   fireAt: number
@@ -126,9 +127,10 @@ function canPlayRecorder(p: Elf, item: number) {
   )
 }
 
-export function playRecorder(p: Elf, item: number | undefined, now: number) {
+export function playRecorder(p: Elf, item: number | undefined, now: number, carol?: Carol) {
   if (item === undefined || !canPlayRecorder(p, item)) p.playingRecorder = null
-  else if (p.playingRecorder?.item !== item) p.playingRecorder = { at: now, item }
+  else if (p.playingRecorder?.item !== item)
+    p.playingRecorder = { at: now, item, carol: carol && carols.includes(carol) ? carol : carols[0] }
 }
 
 // A pose and its inventory change can arrive in either order in co-op.
@@ -190,6 +192,7 @@ export type Control = Vec & {
   angle?: number
   coast?: boolean
   recorder?: number
+  carol?: Carol
 }
 export type Input = Control & { round: number; seq: number; useHeld?: boolean }
 export const keys = [

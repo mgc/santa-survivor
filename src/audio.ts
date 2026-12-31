@@ -1,3 +1,4 @@
+import { carols, type Carol } from './game/carols.ts'
 import { Matrix4 } from 'three'
 import { soundPosition, type SoundPoint } from './client/spatial.ts'
 import type { Vec } from './game/geometry.ts'
@@ -65,7 +66,8 @@ const names = [
   'cinder',
 ] as const
 const compressed = [
-  'recorder',
+  ...carols,
+  'recorder-squeak',
   'forest',
   'gust',
   'powder',
@@ -166,7 +168,7 @@ export function gameOutput(ctx: BaseAudioContext) {
 }
 
 export function audio() {
-  const loops = new Map<Clip, Lane & { pan?: PannerNode }>()
+  const loops = new Map<Clip | number, Lane & { pan?: PannerNode }>()
   let ctx: AudioContext | undefined
   let decoder: OfflineAudioContext
   let previousStep = Math.floor(Math.random() * snowTakes)
@@ -248,6 +250,7 @@ export function audio() {
     const clip = cache.get(name)
     if (!clip || offset >= clip.duration) return
     const priority =
+      name === 'recorder-squeak' ||
       name === 'howl' ||
       name.startsWith('ice-') ||
       name.startsWith('timber-') ||
@@ -334,38 +337,46 @@ export function audio() {
   // Reuse one lane per sound. The two parts of the mill turn at
   // different rates so a long queue never repeats as one short loop.
   function ambience(
-    name: 'forest' | 'gust' | 'surf' | 'sled' | 'ski-glide' | 'clockwork' | 'flywheel' | 'paper' | 'recorder',
+    name: 'forest' | 'gust' | 'surf' | 'sled' | 'ski-glide' | 'clockwork' | 'flywheel' | 'paper' | Carol,
     gain: number,
     pitch = 1,
     direction?: SoundPoint,
+    instrument?: number,
   ) {
     const clip = cache.get(name)
     if (!ctx || !clip || ctx.state !== 'running') return
-    let lane = loops.get(name)
+    const key = instrument ?? name
+    let lane = loops.get(key)
+    // A peer may receive two presses without an intervening release pose.
+    if (lane && instrument !== undefined && lane.source.buffer !== clip) {
+      recorder(instrument, 0)
+      lane = undefined
+    }
     if (!lane && gain > 0.001) {
       const source = ctx.createBufferSource(),
         vol = ctx.createGain()
       source.buffer = clip
       source.loop = true
       vol.gain.value = 0
-      const pan = direction || name === 'recorder' ? spatialPanner(ctx) : undefined
+      const pan = direction || instrument !== undefined ? spatialPanner(ctx) : undefined
       // Only sustained scenery, machinery and the score yield to calls.
       // Keep moving sleds, the recorder and one-shot warnings independent.
-      const output = name === 'sled' || name === 'ski-glide' || name === 'recorder' ? master! : background!
+      const output =
+        name === 'sled' || name === 'ski-glide' || instrument !== undefined ? master! : background!
       if (pan) {
         positionSound(pan, view, direction, 0)
         source.connect(vol).connect(pan).connect(output)
       } else source.connect(vol).connect(output)
       source.start(0, name === 'gust' ? Math.random() * clip.duration : 0)
       lane = { source, vol, pan, gain: 0, pitch: 1 }
-      loops.set(name, lane)
+      loops.set(key, lane)
     }
     if (!lane) return
     if (lane.pan && gain > 0.001) positionSound(lane.pan, view, direction, 0.066)
     glide(
       lane,
       gain,
-      name === 'recorder' ? 0.004 : lane.pan ? 0.061 : name === 'sled' ? 0.124 : 0.49,
+      instrument !== undefined ? 0.004 : lane.pan ? 0.061 : name === 'sled' ? 0.124 : 0.49,
     )
     if (Math.abs(pitch - lane.pitch) > 0.01) {
       lane.pitch = pitch
@@ -373,14 +384,19 @@ export function audio() {
     }
   }
 
-  function recorder(level: number, direction?: SoundPoint) {
-    if (level) return ambience('recorder', 0.31 * level, 1, direction)
-    const lane = loops.get('recorder')
+  function recorder(id: number, level: number, carol: Carol = carols[0], direction?: SoundPoint) {
+    if (level)
+      return ambience(carols.includes(carol) ? carol : carols[0], 0.31 * level, 1, direction, id)
+    const lane = loops.get(id)
     if (!lane) return
     // Stop the source after a short de-click ramp. Each new breath starts on beat one.
     glide(lane, 0, 0.003)
     lane.source.stop(lane.source.context.currentTime + 0.018)
-    loops.delete('recorder')
+    loops.delete(id)
+  }
+  function stopRecordersExcept(active?: Set<number>) {
+    for (const key of loops.keys())
+      if (typeof key === 'number' && !active?.has(key)) recorder(key, 0)
   }
 
   // The wick follows the authoritative countdown. A player entering
@@ -474,8 +490,9 @@ export function audio() {
     fuse,
     ambience,
     recorder,
+    stopRecordersExcept,
     reset(stopEffects = true) {
-      recorder(0)
+      stopRecordersExcept()
       fade()
       for (const wick of wicks.values()) wick.source.stop()
       wicks.clear()

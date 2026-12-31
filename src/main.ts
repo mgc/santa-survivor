@@ -1,3 +1,4 @@
+import { shuffleCarols, type Carol } from './game/carols.ts'
 import { indoors, yardYaw } from './game/interior.ts'
 import { neutralAngle, minAngle, maxAngle } from './game/bow.ts'
 import { Anticipation, practice } from './client/duel.ts'
@@ -228,7 +229,8 @@ function stopFreeLook(source?: Source) {
   camera.freeLook.active = false
 }
 let drawingWith: Source | undefined
-let playingWith: { source: Source; id: number } | undefined
+const nextCarol = shuffleCarols()
+let playingWith: { source: Source; id: number; carol: Carol } | undefined
 let chopping:
   { source: Source; item: number; site: string; next: number; pending: boolean } | undefined
 function stopChopping(source: Source) {
@@ -237,8 +239,8 @@ function stopChopping(source: Source) {
 function stopRecorder(source?: Source) {
   if (!playingWith || (source && playingWith.source !== source)) return
   if (!source && playingWith.source === 'mouse') drag = false
+  art.recorder(playingWith.id, 0)
   playingWith = undefined
-  art.recorder(0)
   send()
 }
 function bowAngle() {
@@ -267,7 +269,7 @@ function control() {
     !!(prediction?.local.sled || prediction?.local.horse),
     coast,
   )
-  if (playingWith) return { ...input, recorder: playingWith.id }
+  if (playingWith) return { ...input, recorder: playingWith.id, carol: playingWith.carol }
   return holdingBow() ? { ...input, angle: bowAngle() } : input
 }
 function inControl(s: World) {
@@ -400,8 +402,8 @@ function stroke(source: Source = 'mouse') {
   const p = state.players[room.sessionId]
   if (p.hand?.kind === 'recorder') {
     if (!playingWith && p.hp && !p.slip && !p.pushing && performance.now() >= readyAt) {
-      playingWith = { source, id: p.hand.id }
-      art.recorder(1)
+      playingWith = { source, id: p.hand.id, carol: nextCarol() }
+      art.recorder(playingWith.id, 1, playingWith.carol)
       send()
     }
     return

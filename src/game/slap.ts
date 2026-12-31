@@ -4,7 +4,7 @@ import { bearing, dist } from './geometry.ts'
 import { clear, near } from './movement.ts'
 import { releaseHand } from './inventory.ts'
 import { lower } from './hauling.ts'
-import { bodyRadius, ignite, strike, flash } from './damage.ts'
+import { bodyRadius, ignite, strike, flash, squeak } from './damage.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { online, type World, type Enemy, type Barrel } from './world.ts'
@@ -98,6 +98,7 @@ export function impact(p: Elf, id: string | number | undefined, s: World, coordi
       return
     }
     credit(s, p.id, 'slaps')
+    squeak(s, q)
     q.hitAt = s.now
     releaseHand(s, q, p)
     lower(s, q)

@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { carols, shuffleCarols } from '../src/game/carols.ts'
+import { playRecorder } from '../src/game/player.ts'
 import { beforeStep, MotionStream } from '../src/coop/motion.ts'
 import { fenWolves, spawnEnemy } from '../src/game/combat.ts'
 import { crowPosition } from '../src/game/crow-flight.ts'
 import { perched } from '../src/game/crows.ts'
-import { strike } from '../src/game/damage.ts'
+import { hurt, strike } from '../src/game/damage.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
 import { bed, bedside, doorstep, entry, exitMat, indoors } from '../src/game/interior.ts'
@@ -16,6 +18,34 @@ import { Trial, trialMap } from './simulation.ts'
 
 // The fen is east of camp and Split Crown is beyond the recorder's reach.
 trialMap(32)
+
+test('each run of three presses plays the whole repertoire without adjacent repeats', () => {
+  for (const roll of [0, 0.4, 0.6, 0.999]) {
+    const next = shuffleCarols(() => roll)
+    const picks = Array.from({ length: 30 }, next)
+    assert.equal(picks[0], carols[Math.floor(carols.length * roll)])
+    for (let i = 0; i < picks.length; i++) {
+      assert.notEqual(picks[i], picks[i - 1])
+      if (i % carols.length === 0)
+        assert.deepEqual(new Set(picks.slice(i, i + carols.length)), new Set(carols))
+    }
+  }
+})
+
+test('the first input selects the tune and a held control preserves both tune and lure clock', () => {
+  const t = new Trial()
+  const p = t.a
+  p.hand = { id: 30, kind: 'recorder' }
+  playRecorder(p, 30, 100, carols[1])
+  playRecorder(p, 30, 900, carols[2])
+  assert.deepEqual(p.playingRecorder, { at: 100, item: 30, carol: carols[1] })
+  playRecorder(p, undefined, 910)
+  playRecorder(p, 30, 920, carols[2])
+  assert.equal(p.playingRecorder?.carol, carols[2])
+  playRecorder(p, undefined, 950)
+  playRecorder(p, 30, 980)
+  assert.equal(p.playingRecorder?.carol, carols[0])
+})
 
 function pickup(t: Trial) {
   t.by('a', bedside, 1.48, 1.25)
@@ -49,6 +79,43 @@ function hold(t: Trial, recorder?: number, x = 0) {
 function play(t: Trial, id: number, ticks = tune.hz + 1) {
   for (let i = 0; i < ticks; i++) hold(t, id)
 }
+
+test('a real hit squeaks once per blow, including a knockout that drops the recorder', () => {
+  const t = new Trial()
+  const { a, s } = t
+  const id = pickup(t)
+  const sounds = () => s.flashes.filter((f) => f.kind === 'recorderSqueak')
+  hurt(s, a, 1)
+  assert.equal(sounds().length, 0)
+  hold(t, id)
+  const at = a.playingRecorder?.at
+  hurt(s, a, 0)
+  assert.equal(sounds().length, 0)
+  hurt(s, a, 20)
+  assert.equal(sounds().length, 1)
+  assert.equal(sounds()[0].victimId, a.id)
+  assert.equal(a.playingRecorder?.at, at)
+  hold(t, id)
+  hurt(s, a, 100)
+  assert.equal(sounds().length, 2)
+  assert.equal(a.hand, null)
+  assert.equal(a.playingRecorder, null)
+  hurt(s, a, 100)
+  assert.equal(sounds().length, 2)
+})
+
+test('a mitten slap squeaks before the instrument drops', () => {
+  const t = new Trial()
+  const id = pickup(t)
+  t.by('a', spawn[0], 0, 0)
+  t.by('b', t.a, 0, 1.3)
+  hold(t, id)
+  t.ok('b', 'f')
+  t.advance(tune.windup)
+  assert.equal(t.a.hand, null)
+  assert.equal(t.s.flashes.filter((f) => f.kind === 'recorderSqueak').length, 1)
+  assert.equal(t.a.hp, 100)
+})
 
 test('one bedside recorder shares ordinary belt slots, drops and ownership without masking sleep', () => {
   const t = new Trial()

@@ -1,5 +1,7 @@
 import { browserGame } from './browser-game.mjs'
 import { agree, assert, driver, ready, shot, sleep, tune, until } from './driver.mjs'
+import { carols } from '../src/game/carols.ts'
+import { outsideGate } from '../src/game/terrain.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 import { bedside, indoors } from '../src/game/interior.ts'
 import { east, spawn } from '../src/game/yard.ts'
@@ -20,15 +22,19 @@ try {
   await shot(guest, 'bedside')
   const id = guest.s.bedsideRecorder
   const both = (fn) => agree(d.crew, (a) => fn(a.s.players[guest.id]), 3500, 'recorder pose')
-  const audio = (active) =>
+  const audio = (active, song) =>
     Promise.all(
       d.crew.map((a) =>
-        a.page.waitForFunction((active) => {
-          const source = window.playing('recorder')
-          return (
-            source?.loop && (active ? source.rms > 0.001 : source.rms === 0 && source.level < 0.002)
-          )
-        }, active),
+        a.page.waitForFunction(
+          ([active, song]) => {
+            const source = window.playing(song)
+            return (
+              source?.loop &&
+              (active ? source.rms > 0.001 : source.rms === 0 && source.level < 0.002)
+            )
+          },
+          [active, song],
+        ),
       ),
     )
   await page.keyboard.press('e')
@@ -38,26 +44,45 @@ try {
   await page.keyboard.press('2')
   await both((p) => p.hand?.id === id)
   await page.mouse.move(640, 360)
-  await page.mouse.down()
-  await both((p) => p.playingRecorder)
-  await audio(true)
-  await shot(guest, 'playing')
-  await page.mouse.up()
-  await both((p) => !p.playingRecorder)
-  await audio(false)
-  game.room.change((s) => spawnEnemy(s, 'wolf', { x: -46, z: -16 }, 0))
+  const heard = []
+  for (let i = 0; i < carols.length; i++) {
+    await page.mouse.down()
+    await both((p) => p.playingRecorder)
+    const song = guest.p.playingRecorder.carol
+    heard.push(song)
+    await both((p) => p.playingRecorder?.carol === song)
+    await audio(true, song)
+    if (!i) await shot(guest, 'playing')
+    await page.mouse.up()
+    await both((p) => !p.playingRecorder)
+    await audio(false, song)
+  }
+  assert.deepEqual(new Set(heard), new Set(carols))
+  // Start on the approach trail. A wolf crossing the Fen can now freeze before it reaches the door.
+  game.room.change((s) => spawnEnemy(s, 'wolf', outsideGate('west', 15), 0))
   await until(() => host.s.enemies.length === 1)
   await page.mouse.down()
   await until(() => host.s.enemies.some(indoors), 14000, 'wolf entered cabin')
-  await audio(true)
+  heard.push(guest.p.playingRecorder.carol)
+  await audio(true, heard.at(-1))
+  await both((p) => p.hp < 100 && p.playingRecorder)
+  for (const a of d.crew)
+    await a.page.waitForFunction(() =>
+      window.readCues().some((c) => c.name === 'recorder-squeak' && !c.loop),
+    )
   await page.keyboard.press('1')
   await both((p) => !p.playingRecorder && p.pack[0]?.id === id)
   await page.mouse.up()
-  await audio(false)
+  await audio(false, heard.at(-1))
   await until(() => !host.s.enemies.some(indoors), 3000, 'wolf returned outside')
   for (const a of d.crew) {
-    const cues = await a.page.evaluate(() => window.readCues().filter((c) => c.name === 'recorder'))
-    assert.equal(cues.length, 2)
+    const cues = await a.page.evaluate(() =>
+      window.readCues().filter((c) => c.name.startsWith('recorder') && c.loop),
+    )
+    assert.deepEqual(
+      cues.map((c) => c.name),
+      heard,
+    )
     assert(cues.every((c) => c.offset === 0 && c.loop))
     assert.equal(a.s.recorderHunt, null)
     const heardHowl = await a.page.evaluate(() => window.readCues().some((c) => c.name === 'howl'))
@@ -75,6 +100,7 @@ try {
   await sleep(tune.bedtimeMs + 300) // Allow belt controls after the door fade.
   await page.keyboard.press('1')
   await both((p) => p.hand?.id === id)
+  const before = guest.p.hp
   await page.mouse.click(640, 360)
   await agree(
     d.crew,
@@ -101,7 +127,7 @@ try {
   await page.mouse.click(640, 360)
   await page.keyboard.press('1')
   await both((p) => p.pack[0]?.id === id)
-  await agree(d.crew, (a) => a.s.players[guest.id].hp < 100, 14000, 'wolf caught guest')
+  await agree(d.crew, (a) => a.s.players[guest.id].hp < before, 14000, 'wolf caught guest')
   for (const a of d.crew) {
     assert.equal(a.s.enemies.length, 1)
     assert.equal(a.s.players[host.id].hp, 100)

@@ -123,7 +123,7 @@ export class Prediction {
     // at its initial speed would teleport the elf ahead on a slow link.
     if ((live(s) || (s.phase === 'waiting' && me.roaming)) && !dodging(me, s.now))
       for (const u of this.pending) {
-        playRecorder(corrected, u.recorder, s.now)
+        playRecorder(corrected, u.recorder, s.now, u.carol)
         walk(corrected, u, 1 / tune.hz, others, s, s.now, this.paths)
       }
     const blend = fresh || dist(local, corrected) > 1 || changedSupport(local, me) ? 1 : 0.28
@@ -189,7 +189,7 @@ export class Prediction {
       smooth(local, s.players[local.id], local.sled ? riding : walking)
     }
     if (live(s) || (s.phase === 'waiting' && local.roaming)) {
-      playRecorder(local, control.recorder, this.now)
+      playRecorder(local, control.recorder, this.now, control.carol)
       walk(local, control, dt, this.people.slice(1), s, this.now, this.paths)
     }
     local.yaw = control.yaw

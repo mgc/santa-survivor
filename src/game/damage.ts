@@ -18,7 +18,7 @@ import { actorRise, snowCover, snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import { logRise } from './timber.ts'
 import type { Weapon } from './items.ts'
-import { stopAt, type Elf } from './player.ts'
+import { playingRecorder, stopAt, type Elf } from './player.ts'
 import {
   online,
   recordFall,
@@ -118,8 +118,15 @@ export function vulnerable(p: Elf, now: number) {
   return p.hp > 0 && p.connected && (!p.healAt || now - p.healAt >= 2_000)
 }
 
+// Capture the contact before a knockout or a mitten knocks the instrument
+// out of the musician's hands. Silent carriers and blocked hits stay quiet.
+export function squeak(s: World, p: Elf) {
+  if (playingRecorder(p)) flash(s, 'recorderSqueak', p, p, { victimId: p.id })
+}
+
 export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = true) {
   if (damage <= 0 || !vulnerable(p, s.now)) return false
+  squeak(s, p)
   if (spray) spill(s, p, damage, from)
   p.hp = Math.max(0, p.hp - damage)
   p.hitAt = s.now

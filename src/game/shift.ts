@@ -694,7 +694,7 @@ export class Shift {
     )
       p.revive = null
     if (now - u.at > tune.inputTimeout) p.playingRecorder = null
-    playRecorder(p, m.recorder, now)
+    playRecorder(p, m.recorder, now, m.carol)
     this.startHunt(p)
     u.at = now
     u.latest = u.seq = m.seq

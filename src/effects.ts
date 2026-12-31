@@ -28,6 +28,7 @@ import { tune } from './game/rules.ts'
 let mixer: ReturnType<typeof audio> | undefined
 export function effects(s: T.Scene) {
   const sounds = (mixer ??= audio())
+  const instruments = new Set<number>()
   const timber = timberEffects(s, sounds)
   const shotgun = shotgunEffects(s)
   // Use the short crack at the start of the coal recording and the tearing
@@ -220,8 +221,18 @@ export function effects(s: T.Scene) {
       const storm = weather === 'storm'
       const elapsed = now - state.started
       sounds.music(state, now)
-      const musician = playing && people.find(playingRecorder)
-      sounds.recorder(musician ? close(musician) : 0, musician ? pan(musician) : undefined)
+      instruments.clear()
+      if (playing)
+        for (const p of people) {
+          const song = p.playingRecorder
+          if (!song || !playingRecorder(p)) continue
+          instruments.add(song.item)
+          // Duck the sustained note under the involuntary squeak, keeping the
+          // loop and the lure on their original clock while the button is held.
+          const breath = p.hitAt >= song.at ? T.MathUtils.smoothstep(now - p.hitAt, 235, 385) : 1
+          sounds.recorder(song.item, close(p) * (0.04 + 0.96 * breath), song.carol, pan(p))
+        }
+      sounds.stopRecordersExcept(instruments)
       prizes(state, elapsed)
       // Share one loop, following the loudest sled or ice scrape.
       let slide = 0,
@@ -701,6 +712,9 @@ export function effects(s: T.Scene) {
             // Just the crack, before the splash in the frozen pond recording.
             sounds.play('ice-break', 0.67 * vol, 1.26 * jitter, side, 0, 0, 0.19)
             burst(f.x, y + (f.height ?? 3.5), f.z, 24, 1.35)
+            break
+          case 'recorderSqueak':
+            sounds.play('recorder-squeak', 0.49 * vol, jitter, side)
             break
           case 'wolfHowl': {
             // Keep the lone opening call anchored to the trail as the listener turns.

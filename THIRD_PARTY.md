@@ -14,7 +14,7 @@ The bear and crown are a Potzer original creation. The banded horns, long tongue
 
 All game clips are local. Five original OpenAI Sound effects come from the supplied project. They are chime, clack, mill, slap and step. The last file has eight 250 ms boot contacts. Web Audio varies the contact, playback speed and envelope.
 
-[The recorder](art/recorder.py) synthesizes the chorus of J. Pierpont’s [Jingle Bells, arranged by G. W. Bemis](https://files.hawaii.gov/dags/archives/M93/M93-17-135_o.pdf#page=112) from the 1888 O. Ditson & Co. edition, page 109.
+[The recorder](art/recorder.py) synthesizes the chorus of J. Pierpont’s [Jingle Bells, arranged by G. W. Bemis](https://files.hawaii.gov/dags/archives/M93/M93-17-135_o.pdf#page=112) from the 1888 O. Ditson & Co. edition, page 109. It also plays the soprano melodies of **Good King Wenceslas** and **The First Nowell** from [L. Edna Walter, *Christmas Carols*](https://www.gutenberg.org/files/72492/72492-h/72492-h.htm), harmonised by Lucy E. Broadwood (Macmillan, 1922), pages 13 and 20. The game renders these public-domain scores locally with its own recorder synthesis.
 
 OpenAI Sound supplied the recordings for 54 more effects and six original instrumental cues. The source WAVs live in `art/sound/` and `art/music/`. The cannon crew uses short, staggered breaths from elf-haul, an original eight-second Sound recording.
 
