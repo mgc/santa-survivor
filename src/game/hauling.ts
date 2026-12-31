@@ -23,7 +23,10 @@ export function closestElf(
 ) {
   const score = (q: Elf) => dist(p, q) - 0.84 * Math.cos(bearing(p, q) - p.yaw)
   return Object.values(s.players)
-    .filter((q) => q.id !== p.id && q.connected && accept(q) && near(p, q, r, undefined, s))
+    .filter(
+      (q) =>
+        q.id !== p.id && q.connected && !q.sleepRound && accept(q) && near(p, q, r, undefined, s),
+    )
     .sort((a, b) => score(a) - score(b))[0]
 }
 

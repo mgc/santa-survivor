@@ -435,7 +435,7 @@ async function campaign() {
     await tap(0)
     await until(() => red.p.ready)
     assert.deepEqual(d.errors, [])
-    console.log('✓ Controller navigation through Dream Upgrades and the ready vote')
+    console.log('✓ Controller navigation through Slumber and the ready vote')
   } catch (error) {
     await d.debug().catch(() => {})
     throw error

@@ -10,7 +10,7 @@ import { hurt, strike } from '../src/game/damage.ts'
 import { designs } from '../src/game/designs.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed, bedside, doorstep, entry, exitMat, indoors } from '../src/game/interior.ts'
+import { bedStep, bedside, doorstep, entry, exitMat, indoors } from '../src/game/interior.ts'
 import { speed } from '../src/game/movement.ts'
 import { tune } from '../src/game/rules.ts'
 import { east, spawn, split } from '../src/game/yard.ts'
@@ -58,12 +58,12 @@ function makeRecorder(t: Trial) {
   return t.a.hand!.id
 }
 
-function input(t: Trial, recorder?: number, x = 0) {
+function input(t: Trial, recorder?: number, x = 0, z = 0) {
   t.game.input(
     'a',
     {
       x,
-      z: 0,
+      z,
       yaw: 0,
       round: t.s.round,
       seq: ++t.sequence,
@@ -140,7 +140,7 @@ test('a recorder is learned under Defenses and costs exactly four sticks at the 
 test('no free cabin recorder, crafted instruments share belt slots, drops and ownership', () => {
   const t = new Trial()
   const view = replica(t.game)
-  t.by('a', bed, 0, 0.66)
+  t.by('a', bedStep(0), 0, 0)
   assert.equal(target(t.a, t.s)?.kind, 'bed')
   t.by('a', bedside, 1.48, 1.25)
   assert(!('bedsideRecorder' in t.s))
@@ -247,7 +247,8 @@ test('crossing the threshold while playing starts the hunt and retreating indoor
   const id = makeRecorder(t)
   play(t, id)
   t.by('a', exitMat, 0, 0)
-  t.ok('a', 'e')
+  input(t, id, 0, 1)
+  t.step()
   assert(!indoors(t.a))
   hold(t)
   assert.equal(t.s.enemies.length, 1)
@@ -400,12 +401,12 @@ test('a wolf can enter the cabin, bite the musician and return through the door 
   t.ok('a', 'solo')
   const id = makeRecorder(t)
   const wolf = spawnEnemy(t.s, 'wolf', doorstep, 0)
-  for (let i = 0; i < 3 * tune.hz && t.a.hp === 100; i++) hold(t, id)
+  for (let i = 0; i < 6 * tune.hz && t.a.hp === 100; i++) hold(t, id)
   assert(indoors(wolf))
   assert(t.a.hp < 100)
   const hp = t.a.hp
   hold(t)
-  t.step(2 * tune.hz)
+  t.step(5 * tune.hz)
   assert(!indoors(wolf))
   assert(!wolf.attackAt)
   assert.equal(t.a.hp, hp)

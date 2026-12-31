@@ -131,11 +131,11 @@ try {
     console.log(label, next, expected)
   }
   // The Axe is already available. A missed shift still earns one point.
-  await bell('Dream Upgrades')
+  await bell('Slumber')
   const firstOrder = red.s.tally.target
   await phase(d.crew, 'snowflake', tune.tally)
   for (const a of d.crew) {
-    await waitFor(a, '.night-head h1', 'Dream Upgrades')
+    await waitFor(a, '.night-head h1', 'Slumber')
     await waitFor(a, '#tomorrow', 'Up to 6 new toys')
     await waitFor(a, '#planning', `Plus ${firstOrder} unfinished toys`)
     await waitFor(a, '#planning [data-select="walk"]', '4 points')
@@ -190,7 +190,7 @@ try {
     await fit(a, ['.night-head h1', '#planning', '#plan', '#night-go'])
   }
   await sleep(1420)
-  await shot(red, 'dream-upgrades')
+  await shot(red, 'slumber')
 
   // Sample the actual WebGL room without the animated frost UI. The view
   // through the window should only move for players who allow motion.
@@ -246,7 +246,7 @@ try {
       assert(stage(s, { kind, id: ++s.serial }, box))
     for (let i = 0; i < 4; ++i) assert(stage(s, { kind: 'car', id: ++s.serial, wrap: 'ribbon' }))
   })
-  await bell('Dream Upgrades')
+  await bell('Slumber')
   assert.equal(red.s.tally.earned, 30)
   assert.equal(red.s.tally.giftBonus, 3)
   assert.equal(red.s.tally.bigPresentBonus, 14)

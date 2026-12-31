@@ -150,6 +150,7 @@ export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = tr
   if (spray) spill(s, p, damage, from)
   p.hp = Math.max(0, p.hp - damage)
   p.hitAt = s.now
+  p.sleepRound = null
   if (!p.hp) {
     credit(s, p.id, 'nearDeaths')
     flash(s, 'down', p, from, { victimId: p.id })

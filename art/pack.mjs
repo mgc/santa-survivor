@@ -76,22 +76,22 @@ for (const name of process.argv.slice(2)) {
     }),
   )
   // Keep the sculptor's AO / roughness / metalness in one normalized,
-  // four-byte vertex fetch. No second UV set, material split or draw.
+  // four-byte vertex fetch. The spare byte can carry a deformation weight.
   for (const primitive of doc
     .getRoot()
     .listMeshes()
     .flatMap((mesh) => mesh.listPrimitives())) {
     const attr = primitive.getAttribute('_SURFACE')
     if (!attr || attr.getType() === 'VEC4') continue
-    const hair = primitive.getAttribute('_HAIR')
+    const weight = primitive.getAttribute('_HAIR') ?? primitive.getAttribute('_BREATH')
     const data = new Uint8Array(4 * attr.getCount())
     const v = []
     for (let i = 0; i < attr.getCount(); i++) {
       attr.getElement(i, v)
       for (let j = 0; j < 3; j++) data[4 * i + j] = Math.round(v[j] * 255)
-      if (hair) data[4 * i + 3] = Math.round(hair.getScalar(i) * 255)
+      if (weight) data[4 * i + 3] = Math.round(weight.getScalar(i) * 255)
     }
-    hair?.dispose()
+    weight?.dispose()
     attr.setType('VEC4').setArray(data).setNormalized(true)
   }
   bakeShadows(doc)

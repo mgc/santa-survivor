@@ -2,7 +2,7 @@
 
 ![The red elf approaches the workshop while a teammate unloads the sled and another delivers a parcel.](third-person.png)
 
-The sleeping cabin on the left and open-front workshop on the right frame the sled lane. From the [raised camera](../../../art-direction/04-the-longest-night/third-person-raised.png), keep the route to the fir visible past the mill. The cabin interior appears during [Dream Upgrades](../../frost-on-glass.md).
+The sleeping cabin on the left and open-front workshop on the right frame the sled lane. From the [raised camera](../../../art-direction/04-the-longest-night/third-person-raised.png), keep the route to the fir visible past the mill. The cabin interior appears during [Slumber](../../frost-on-glass.md).
 
 ## The workshop deck
 

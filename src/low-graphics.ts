@@ -50,6 +50,12 @@ function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Flo
   // between panels or the glowing rim streaks across the whole toy.
   if (toys.has(name))
     return MeshoptSimplifier.simplify(source, positions, 3, 3 * 500, 0.032, ['Sparse'])[0]
+  // In the dream close-up the narrow gable boards must still cover the
+  // sky plane, and the candles must reach their separately drawn flames.
+  if (['DreamGable', 'DreamLoft', 'DreamShelf', 'Stocking'].includes(name))
+    return simplify(source, positions, 0.4)
+  if (name === 'DayQuilt' || name === 'DreamQuilt') return simplify(source, positions, 0.1)
+  if (name.startsWith('Dream')) return simplify(source, positions, 0.2)
   // Retain more of the features seen close up. At the default fraction
   // the cabin roof develops gaps and adjoining deck boards lose edges.
   const ratio = /^(Cape|FittedCap|Head|YuleSuit|Deck|Floorboards|MagicMill|VeinRock)/.test(name)

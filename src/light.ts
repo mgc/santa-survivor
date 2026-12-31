@@ -14,6 +14,29 @@ import { ValleyShadows } from './valley-shadows.ts'
 import { shadowSize } from './scene-draw.ts'
 import { highPixelRatio } from './graphics.ts'
 
+// The valley sky and both cabin windows follow the same clock and storm.
+export function skyConditions(world: World, now: number) {
+  // Keep the light at the moment of a wipe while the replay vote is open.
+  const early = world.phase === 'defeat' && world.deadline > 0
+  const remaining = world.deadline - (early ? world.started : now)
+  const duskMs = duskDuration(world.days, world)
+  const night =
+    world.phase === 'waiting'
+      ? 0
+      : world.phase === 'working' || early
+        ? T.MathUtils.smoothstep(duskMs - remaining, -25000, duskMs * 0.73)
+        : world.phase === 'freedom'
+          ? 0.73
+          : 1
+  const weather = weatherNow(world, now)
+  const storm = weather === 'storm',
+    fog = weather === 'fog',
+    snow = weather === 'snow'
+  const intensity = squall(world, now)
+  const cloud = storm ? 0.36 + 0.61 * intensity : fog ? 0.76 : snow ? 0.28 : 0
+  return { night, storm, snow, fog, intensity, cloud }
+}
+
 // Intersect a direction in world space with a shallow layer of clouds.
 // Wind moves this horizontal field over the valley. Longitude is used
 // only for the periodic waves in the aurora so there is no south seam.
@@ -383,25 +406,7 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     v = new T.Vector3().crossVectors(azimuth, u)
   function update(world: World, me: Elf, now: number, camera: T.Camera) {
     const t = (now * 0.001) % 10000
-    // A team wipe can happen while the sun is still high. Hold the light
-    // at the moment they fell, even while the replay vote is open.
-    const early = world.phase === 'defeat' && world.deadline > 0
-    const remaining = world.deadline - (early ? world.started : now)
-    const duskMs = duskDuration(world.days, world)
-    const n =
-      world.phase === 'waiting'
-        ? 0
-        : world.phase === 'working' || early
-          ? T.MathUtils.smoothstep(duskMs - remaining, -25000, duskMs * 0.73)
-          : world.phase === 'freedom'
-            ? 0.73
-            : 1
-    const weather = weatherNow(world, now)
-    const storm = weather === 'storm',
-      fog = weather === 'fog',
-      snow = weather === 'snow'
-    const intensity = squall(world, now)
-    const cloud = storm ? 0.36 + 0.61 * intensity : fog ? 0.76 : snow ? 0.28 : 0
+    const { night: n, storm, fog, snow, intensity, cloud } = skyConditions(world, now)
     const dusk = 4 * n * (1 - n)
     halo.position.copy(camera.position).addScaledVector(horizon, 34)
     ember.position.copy(camera.position).addScaledVector(horizon, 50)

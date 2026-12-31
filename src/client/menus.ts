@@ -219,7 +219,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         const hint =
           s.day === s.days
             ? 'No upgrades left. Prepare to fight Santa.'
-            : `Unlock ${designs[r.requires].name} in Dream Upgrades.`
+            : `Unlock ${designs[r.requires].name} during Slumber.`
         return `<article class="entry">${icon(k)}<div><h4>${products[k].name} <small>Locked</small></h4>
           <p>${hint}</p></div></article>`
       }
@@ -689,7 +689,7 @@ function controls(s: World) {
     row('N/K', 'Mute all sound with N or just music with K') +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
-    'Cook at the Snack bar in the workshop. Sleep early in the cabin’s blue bed.</p></section>' +
+    `Cook at the Snack bar in the workshop. In the cabin, press ${keyName('E')} at your bed to get in or out. The day ends when everyone is in bed.</p></section>` +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row(

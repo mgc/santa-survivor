@@ -6,7 +6,7 @@ import { neutralAngle } from './bow.ts'
 import type { SawDirection } from './cannon-body.ts'
 import type { Swing } from './duel.ts'
 import { dist, type Vec } from './geometry.ts'
-import { doorstep, entry, indoors } from './interior.ts'
+import { doorstep, entry, indoors, porchReach } from './interior.ts'
 import { isToy, type BeltItem, type Footwear, type Item } from './items.ts'
 import { laterSpawn, spawn } from './yard.ts'
 import type { TuningView } from './tuning.ts'
@@ -25,6 +25,8 @@ export type Elf = Vec & {
   roaming?: boolean
   connected: boolean
   ready: boolean
+  // A reliable, per-seat choice. A late vote cannot count on a later day.
+  sleepRound: number | null
   ack: number
   vx: number
   vz: number
@@ -123,6 +125,7 @@ export function trapped(p: Elf, now: number) {
 function canPlayRecorder(p: Elf, item: number) {
   return (
     p.connected &&
+    !p.sleepRound &&
     p.hp > 0 &&
     !p.slip &&
     !p.pushing &&
@@ -146,6 +149,20 @@ export function recorderLure(crew: Elf[], now: number) {
   return crew.find(
     (p) =>
       p.playingRecorder && now - p.playingRecorder.at >= tune.recorderDelay && playingRecorder(p),
+  )
+}
+
+// Hold the exit pose and camera until the elf moves, turns or takes aim.
+// A carried bow or building kit would otherwise point straight at the door.
+export function facingOut(p: Vec & Partial<Elf>) {
+  return (
+    p.useCue === 'door' &&
+    p.yaw === 0 &&
+    p.face === Math.PI &&
+    !p.drawing &&
+    !p.vx &&
+    !p.vz &&
+    dist(p, doorstep) < porchReach
   )
 }
 
@@ -276,6 +293,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     name: names[i],
     connected: true,
     ready: false,
+    sleepRound: null,
     ack: 0,
     vx: 0,
     vz: 0,

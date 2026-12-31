@@ -1,5 +1,5 @@
 import { horseSlots } from './mounts.ts'
-import { indoors, floor } from './interior.ts'
+import { indoors, floor, furniture } from './interior.ts'
 import { carried, outsideLoads } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
 import {
@@ -61,7 +61,7 @@ export function free(p: Vec, r: number, s?: World, through?: string) {
     p.x < bounds.right - r &&
     p.z > bounds.north + r &&
     p.z < bounds.south - r &&
-    nearby(p.x, p.z, r).every(
+    (bounds === floor ? furniture : nearby(p.x, p.z, r)).every(
       (b) => (through && b.site === through) || !solid(b, s) || gap(p, b) > r,
     ) &&
     !s?.defenses.some((b) => isBarrier(b) && barrierGap(p, b) <= r)
@@ -85,7 +85,7 @@ export function resolve(p: Vec, r: number = tune.radius, s?: World, sliding?: Ve
   const x0 = p.x,
     z0 = p.z
   for (let pass = 0; pass < 2; pass++) {
-    for (const b of nearby(p.x, p.z, r)) {
+    for (const b of bounds === floor ? furniture : nearby(p.x, p.z, r)) {
       const dx = p.x - b.x,
         dz = p.z - b.z
       if (Math.abs(dx) > b.w + r || Math.abs(dz) > b.d + r || !solid(b, s)) continue
@@ -239,7 +239,7 @@ export function walk(
   p.skiGlide = false
   if (snowAngel(p, now)) return
   if (trapped(p, now) || (p.knock && now < p.knock.at + tune.knockTime)) return
-  if (!p.connected || p.on || p.sled || p.horse || carried(s, p.id)) return
+  if (!p.connected || p.sleepRound || p.on || p.sled || p.horse || carried(s, p.id)) return
   const hole = s && nearbyHole(s, p)
   if (hole?.victim) {
     if (hole.victim === p.id) return
@@ -323,6 +323,7 @@ export function walk(
     if (
       other === p ||
       other.i === p.i ||
+      other.sleepRound ||
       other.on ||
       other.sled ||
       other.horse ||
@@ -408,7 +409,10 @@ export function clear(a: Vec, b: Vec, ignore?: string, s?: World, ignoreDefense?
   if (indoors(a) !== indoors(b)) return false
   const dx = b.x - a.x,
     dz = b.z - a.z
-  for (const o of nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)) {
+  const obstacles = indoors(a)
+    ? furniture
+    : nearby(a.x, a.z, Math.max(Math.abs(dx), Math.abs(dz)) + pad)
+  for (const o of obstacles) {
     if (
       !pad &&
       o.site &&

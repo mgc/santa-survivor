@@ -10,7 +10,7 @@ import { flightTime } from '../src/game/drops.ts'
 import { swings } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed } from '../src/game/interior.ts'
+import { bedStep } from '../src/game/interior.ts'
 import { benchSupplies } from '../src/game/machine.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { capacity } from '../src/game/player.ts'
@@ -452,7 +452,10 @@ test('early sleep preserves a wolf and separates yesterday’s crow from the nex
   const bird = perched(0)
   const place = { x: 5, z: 6 }
   s.corpses.push({ ...crowFall(s, bird, spot), ...place })
-  t.by('b', bed, 0, 0.66)
+  t.by('a', bedStep(a.i), 0, 0)
+  t.ok('a', 'e')
+  assert(!s.bedtime)
+  t.by('b', bedStep(t.b.i), 0, 0)
   t.ok('b', 'e')
   assert(s.bedtime)
   t.reveal()

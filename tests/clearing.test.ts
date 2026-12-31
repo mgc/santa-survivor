@@ -5,7 +5,7 @@ import { spawnEnemy, squareThreats } from '../src/game/combat.ts'
 import { perched } from '../src/game/crows.ts'
 import { strike } from '../src/game/damage.ts'
 import { target } from '../src/game/interaction.ts'
-import { bed } from '../src/game/interior.ts'
+import { bedStep } from '../src/game/interior.ts'
 import { stage } from '../src/game/orders.ts'
 import { tune } from '../src/game/rules.ts'
 import { live } from '../src/game/world.ts'
@@ -36,7 +36,9 @@ test('the square ends at the gates and ignores defeated enemies and distant roos
 test('the bed cannot skip a threat, including a request that races a wolf at the gate', () => {
   const t = new Trial()
   const { a, s } = t
-  t.by('a', bed, 0, 0.66)
+  t.by('b', bedStep(1), 0, 0)
+  t.ok('b', 'e')
+  t.by('a', bedStep(0), 0, 0)
   const wolf = spawnEnemy(s, 'wolf', { x: 22, z: 1 })
   assert.equal(target(a, s)?.blocked, 'Clear the square first')
   assert.equal(t.send('a', 'e'), 'Clear the square first')

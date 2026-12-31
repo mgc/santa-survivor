@@ -1,6 +1,16 @@
 import { duskDuration, december } from '../game/campaign.ts'
 import { actorRise, weatherNow } from '../game/snowpack.ts'
-import { cabinElfScale, indoors, porchDoor, porchReach, exitMat, bed } from '../game/interior.ts'
+import {
+  bedDirection,
+  beds,
+  cabinElfScale,
+  indoors,
+  loftScale,
+  loftX,
+  porchDoor,
+  porchReach,
+  runnerEnd,
+} from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { carriedRadio } from './radio.ts'
@@ -71,7 +81,7 @@ import { elevation, openFlank } from '../game/terrain.ts'
 import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
-import { maxHealth, wornHat, type Sled, type World } from '../game/world.ts'
+import { maxHealth, online, wornHat, type Sled, type World } from '../game/world.ts'
 import { bowMat, chest, mill, paperMat, snackbar, spawn, tree, wrap } from '../game/yard.ts'
 import { departure, fenLead, places, soloConeTip, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
@@ -204,7 +214,7 @@ function inventory(s: World, p: Elf, now: number) {
       itemName(h) +
       (h.kind === 'bundle' ? ' · ' + h.items.length + '/' + capacity(p, s, now) : '') +
       '</span>' +
-      (p.slip ? '' : key('X', 'Drop')) +
+      (p.slip || p.sleepRound ? '' : key('X', 'Drop')) +
       '</div>'
     : ''
   const pack = p.pack
@@ -308,17 +318,20 @@ function directions(
           p.playingRecorder ? 'Release to stop' : 'Hold to lure enemies',
         )
       : ''
-  if (indoors(p))
+  if (p.sleepRound) return radio + line(key('M', 'Map'))
+  if (indoors(p)) {
+    const direction = s.phase === 'working' && s.day < s.days && bedDirection(p)
     return (
       radio +
       line(
         play,
-        s.phase === 'working' ? key('A', 'Bed') : '',
-        key('S', 'Exit'),
+        direction ? key(direction, 'Your bed') : '',
+        direction === 'S' ? '' : key('S', 'Exit'),
         canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
         key('M', 'Map'),
       )
     )
+  }
   const sled = q?.sled ? undefined : nearestSled(s, p)
   const h = p.hand
   const stacked = above(s, p)
@@ -695,14 +708,23 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${foodEffect[t.kind]}</small></span>`
   if (q.kind === 'bed' && q.blocked)
     return '<span>' + q.blocked + '<small>Enemies are inside the gates</small></span>'
-  if (q.kind === 'bed')
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
   if (q.kind === 'bell')
     return q.blocked
       ? '<span>' + q.blocked + '</span>'
       : `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Everyone in the valley can hear it</small></span>`
-  if (q.kind === 'door' && !indoors(p))
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Bed and stove</small></span>`
+  if (q.kind === 'bed') {
+    const crew = online(s)
+    const count = crew.filter((elf) => elf.sleepRound === s.round).length
+    const hint = crew.length > 1 ? `${count} of ${crew.length} in bed` : 'Ends the day early'
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>${hint}</small></span>`
+  }
+  if (q.kind === 'door' && !indoors(p)) {
+    const hint =
+      s.day < s.days && s.phase === 'working'
+        ? '<small>The day ends when everyone is in bed</small>'
+        : ''
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}${hint}</span>`
+  }
   if (q.kind === 'revive') {
     const progress =
       p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
@@ -1068,7 +1090,16 @@ export function dayView(
   }
   const flashedAt: number[] = []
   function elfTag(s: World, q: Elf, title: string, cls = '', stacked = false) {
-    const node = tag(q, labelHeight(s, q, stacked), title, cls, stacked)
+    // A sleeper's walking position is the step beside their bed. Anchor
+    // their name and health to the pillow until they get back up.
+    let node
+    if (q.sleepRound) {
+      const { pillowX, pillowZ, side, end } = beds[q.i]
+      // Keep the two names by the window over the caps, clear of the stockings.
+      const x = pillowX + (end ? side * 0.37 : 0)
+      const pillow = { x: loftX + x / loftScale, z: pillowZ / loftScale }
+      node = tag(pillow, end ? 3.2 : 3.03, title, cls)
+    } else node = tag(q, labelHeight(s, q, stacked), title, cls, stacked)
     // Changing distance or equipment rebuilds the label. Only the first
     // visible meter for a given hit gets the flash.
     if (node && q.hitAt && s.now - q.hitAt < healthFlashMs && flashedAt[q.i] !== q.hitAt) {
@@ -1083,6 +1114,11 @@ export function dayView(
   }
   function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, s: World) {
     if (speaking.has(q.id)) cls += ' speaking'
+    const health = injured(s, q) ? healthBar(s, q) : ''
+    if (q.sleepRound) {
+      elfTag(s, q, icon('moon') + q.name + health, cls)
+      return
+    }
     const now = s.now
     const d = dist(p, q)
     const cold = freezing(s, q.id)
@@ -1090,7 +1126,7 @@ export function dayView(
     const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const title = name + toy + distance + (injured(s, q) ? healthBar(s, q) : '')
+    const title = name + toy + distance + health
     if (elfTag(s, q, title, cls, stacked)) return
 
     direction(p, q, name + distance, cls, q.y >= p.y)
@@ -1145,11 +1181,22 @@ export function dayView(
     // Keep the indoor signs clear of the larger elves' hats.
     if (indoors(p)) {
       for (const elf of [p, ...others]) {
-        if (!elf.connected) continue
+        if (!elf.connected || !indoors(elf) || elf.sleepRound) continue
         const top = project(elf, elf.y + 2 * cabinElfScale)
         const feet = project(elf, elf.y)
         const h = feet.y - top.y
         reserve({ x: top.x, y: top.y + h / 2, w: h * 0.56, h })
+      }
+      if (s.phase === 'working' && s.day < s.days && !p.sleepRound) {
+        const b = beds[p.i]
+        // A portrait crop may only show the foot of the last bed. Keep
+        // the marker on its own quilt even when the player stands beside it.
+        const foot = project(b, 1.95)
+        if (!foot.behind && foot.x >= 0 && foot.x <= innerWidth && foot.y <= innerHeight) {
+          const x = b.x + b.side * (b.end ? 0.72 : 1.14) / loftScale
+          const pt = project({ x, z: b.z }, 1.95)
+          put(label(swatch(p) + 'Your bed', 'gear bunk'), pt.x, pt.y, true)
+        }
       }
     }
     const load = carried(s, p.id)
@@ -1162,6 +1209,7 @@ export function dayView(
       // Rescue markers already name their targets. Keep shared handles and
       // seats clear unless an injury needs a name and a health bar.
       if (!q.connected || q.id === guide?.playerId) continue
+      if (indoors(q) !== indoors(p)) continue
       const sharing = load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))
       if (sharing && !injured(s, q)) continue
       teammate(
@@ -1272,8 +1320,7 @@ export function dayView(
       if (tag(b, height, icon(b.kind) + caption, 'defense') && ++placed >= 3) break
     }
     if (indoors(p)) {
-      if (s.phase === 'working') tag(bed, 2.4, icon('bed') + 'Bed', 'defense')
-      if (tip.hidden && p.z >= 2.5) tag(exitMat, 0.64, 'Yard ↓', 'defense')
+      if (tip.hidden && p.z >= 2.5) tag(runnerEnd, 1.46, 'Yard ↓', 'defense')
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
       tag(porchDoor, 3.55, icon('bed') + 'Cabin', 'defense')
     if (!indoors(p) && !s.drill) {
@@ -1495,6 +1542,12 @@ export function dayView(
       const atFeet = project(p, 0)
       const above = project(p, p.y + 2.5 * cabinElfScale)
       const bottom = atFeet.y + innerHeight * 0.117
+      // At the near end, place the prompt on the rug beside the elf.
+      // The camera follows their coat and the next bed is above their hat.
+      if (q?.kind === 'bed' && bottom >= innerHeight * 0.88) {
+        put(tip, atFeet.x, innerHeight * 0.81, false, -beds[p.i].side * innerHeight * 0.14)
+        return
+      }
       const y = bottom < innerHeight * 0.88 ? bottom : above.y - 24
       put(tip, clamp(atFeet.x, innerWidth * 0.23, innerWidth * 0.77), y)
     } else if (q?.cannon || q?.present || q?.saw) put(tip, innerWidth * 0.5, innerHeight * 0.85)

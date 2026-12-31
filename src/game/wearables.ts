@@ -29,6 +29,7 @@ export function canUnstrap(s: World, p: Elf) {
   return (
     !!p.footwear &&
     p.hp > 0 &&
+    !p.sleepRound &&
     !p.tryOn &&
     !p.slip &&
     !trapped(p, s.now) &&

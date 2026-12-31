@@ -8,14 +8,11 @@ import {
   bellCooldown,
   porchDoor,
   porchReach,
-  yardYaw,
   doorstep,
   entry,
-  exitMat,
-  onExitMat,
   atBed,
-  bed,
-  sideDoor,
+  beds,
+  bedStep,
 } from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
@@ -52,6 +49,7 @@ import {
   capacity,
   hasHighJump,
   markUse,
+  stopAt,
   pickupCue,
   trapped,
   type Action,
@@ -400,7 +398,14 @@ function jamTarget(p: Elf, s: World) {
   let best: Elf | undefined
   let score = Infinity
   for (const q of online(s)) {
-    if (q.id === p.id || !q.hp || q.hp >= maxHealth(s, q) || Math.abs(p.y - q.y) >= 1.9) continue
+    if (
+      q.id === p.id ||
+      q.sleepRound ||
+      !q.hp ||
+      q.hp >= maxHealth(s, q) ||
+      Math.abs(p.y - q.y) >= 1.9
+    )
+      continue
     const d = dist(p, q)
     const dot = Math.cos(bearing(p, q) - yaw)
     if (d > tune.reach.elf || dot < 0.89 || !clear(p, q, undefined, s)) continue
@@ -523,8 +528,6 @@ export function settleDrink(s: World, p: Elf) {
 
 function porchTarget(p: Elf, s: World): Target | undefined {
   if (s.drill || p.on || p.sled || p.y || p.vy) return
-  if (onExitMat(p))
-    return { kind: 'door', pos: p.z < 4.02 ? sideDoor : exitMat, label: 'Return to yard' }
   const door =
     s.phase !== 'siege' &&
     Math.abs(p.x - porchDoor.x) < 1.75 &&
@@ -546,22 +549,24 @@ function porchTarget(p: Elf, s: World): Target | undefined {
   if (door) return { kind: 'door', pos: porchDoor, label: 'Enter cabin' }
 }
 
-function crossThreshold(p: Elf, s: World) {
+export function crossThreshold(p: Elf, s: World) {
   const leaving = indoors(p)
   const to = leaving ? doorstep : entry
   // Spread out arrivals. Exact overlap gives the normal player repulsion
   // no direction to push, especially when a party enters together.
   const crew = online(s)
-  const spots = [0, 0.8, -0.8].flatMap((dx) =>
-    [0, 0.8].map((dz) => ({ x: to.x + dx, z: to.z + (leaving ? dz : -dz) })),
+  const spots = [0, 0.8, 1.6, 2.4].flatMap((dz) =>
+    [0, 0.8, -0.8].map((dx) => ({ x: to.x + dx, z: to.z + (leaving ? dz : -dz) })),
   )
   const open = spots.filter((q) => free(q, tune.radius, s))
   if (!open.length) return 'Doorway blocked'
   const spot = open.find((q) => crew.every((other) => dist(other, q) > 0.7))
   Object.assign(p, spot ?? open[0])
-  p.yaw = p.face = p.aim = leaving ? yardYaw : 0
+  // Both views look north. On the porch the elf faces down the steps.
+  p.yaw = 0
+  p.face = p.aim = leaving ? Math.PI : 0
   p.vx = p.vz = p.iceSteps = 0
-  p.useCue = 'door'
+  markUse(p, s.now, 'door')
 }
 
 // E toggles the hitch and also mounts a newly tamed horse. Remember the
@@ -581,6 +586,7 @@ export function horsePress(s: World, id: string, yaw: number) {
 // its latest hands, inventory and phase when the player acts.
 export function target(p: Elf, s: World): Target | undefined {
   if (!canInteract(p, s)) return
+  if (p.sleepRound) return { kind: 'bed', pos: beds[p.i], label: 'Get out of bed' }
   if (p.horse) return horseTarget(s, p)
   const load = carried(s, p.id)
   if (load && 'toys' in load)
@@ -608,13 +614,23 @@ export function target(p: Elf, s: World): Target | undefined {
     return { kind: 'revive', pos: friend, elf: friend, label }
   }
   if (above(s, p)) return
-  if (p.hand?.kind === 'handJam') {
+  const sleep = s.phase === 'working' && s.day < s.days && atBed(p) && !p.y && !p.vy
+  if (!sleep && p.hand?.kind === 'handJam') {
     const patient = jamTarget(p, s)
     if (patient) return { kind: 'heal', pos: patient, elf: patient, label: 'Heal ' + patient.name }
   }
   const horse = horseTarget(s, p)
   if (horse?.action === 'hitch' || horse?.action === 'unhitch') return horse
   let other = nearbyTarget(p, s, cannon)
+  // A player can still retrieve something at their feet in the narrow
+  // gap between two beds. Further away, keep E on their own quilt.
+  if (sleep && !(other?.kind === 'drop' && dist(p, other.pos) < 1.08))
+    return {
+      kind: 'bed',
+      pos: beds[p.i],
+      label: 'Go to bed',
+      blocked: squareThreats(s).length ? 'Clear the square first' : undefined,
+    }
   const present = presentTarget(s, p)
   if (present) {
     const { box, slot } = present
@@ -695,17 +711,8 @@ function nearbyTarget(
   if (v && p.sled) return sledTarget(s, p, v)
   const inside = indoors(p)
   const porch = porchTarget(p, s)
-  const sleep: Target | undefined =
-    s.phase === 'working' && s.day < s.days && atBed(p) && !p.y && !p.vy
-      ? {
-          kind: 'bed',
-          pos: bed,
-          label: 'Go to bed',
-          blocked: squareThreats(s).length ? 'Clear the square first' : undefined,
-        }
-      : undefined
   if (p.hand && isFood(p.hand.kind)) {
-    if (porch || sleep) return porch ?? sleep
+    if (porch) return porch
     if (stationAt(p, s) === 'chest') return atStation(p, s, 'chest')
     if (v && !p.on) return sledTarget(s, p, v)
     return {
@@ -774,7 +781,6 @@ function nearbyTarget(
   }
   // A drop on the sill is still retrievable, including after a disconnect.
   if (porch) return porch
-  if (sleep) return sleep
   if (grip && (!grip.blocked || (!cut && !stationAt(p, s) && !v)))
     return {
       kind: 'saw',
@@ -941,6 +947,13 @@ export function use(
     p.face = p.aim = bearing(p, friend)
     return
   }
+  if (q.kind === 'bed') {
+    if (action?.key && action.key !== 'e') return
+    stopAt(p, bedStep(p.i))
+    p.sleepRound = p.sleepRound ? null : s.round
+    markUse(p, s.now, null)
+    return
+  }
   if (p.useAt && s.now - p.useAt < tune.pickDelay) return
   // E must never start a swing, even if a teammate just took the last
   // drop. Leave the next click or pickup available immediately.
@@ -965,10 +978,6 @@ export function use(
     p.hand = null
     p.aim = p.face
     p.useCue = 'bite'
-    return
-  }
-  if (q.kind === 'bed') {
-    s.bedtime = true
     return
   }
   if (q.kind === 'door') return crossThreshold(p, s)

@@ -83,7 +83,7 @@ const landmarks = () => ({
   fen: mark(fen, 'wisp', 'Wisp Fen'),
   redwoods: mark(valley.nodes.grove, 'saw', 'Redwoods'),
   ...(valley.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
-  cabin: mark(porchDoor, 'bed', 'Cabin', 'Rest in the blue bed.'),
+  cabin: mark(porchDoor, 'bed', 'Cabin', 'Rest in the bed that matches your color.'),
   kitchen: mark(snackbar, 'iceCream', 'Snack bar', 'Make treats at the right end of the workshop.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),

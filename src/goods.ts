@@ -26,7 +26,7 @@ import { slotScale, toyMeshes } from './mill-preview.ts'
 import { doorSwingMs } from './mill-tank.ts'
 import { addBow, folding } from './folding.ts'
 import { live, type Drop, type World, type Sled } from './game/world.ts'
-import type { Elf } from './game/player.ts'
+import { facingOut, type Elf } from './game/player.ts'
 import { flightTime, placement } from './game/inventory.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { weakIce } from './game/ice.ts'
@@ -637,7 +637,7 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec, turrets?: TurretEffe
   fan.rotation.x = -Math.PI / 2
   scene.add(preview)
   function previewPlacement(s: World, p: Elf) {
-    const q = placement(p, s)
+    const q = facingOut(p) ? undefined : placement(p, s)
     const item = p.hand
     preview.visible = !!q && !!item && !!p.hp && live(s)
     if (!preview.visible || !q || !item) return
