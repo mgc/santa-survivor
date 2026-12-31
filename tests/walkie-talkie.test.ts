@@ -27,7 +27,7 @@ test('each Walkie Talkie spends 4 ore, 4 sticks and 1 wisp and keeps its tag thr
   assert.equal(names(s.orders), '2 walkie talkies')
   assert.equal(wispNeed(s), 2)
   assert.deepEqual(recipes[kind].inputs, { ore: 4, stick: 4, wisp: 1 })
-  assert.equal(recipes[kind].tool, 'iron')
+  assert.equal(recipes[kind].tool, 'wand')
   Object.assign(s.stock, { ore: 8, stick: 3 })
   t.ok('a', 'queue', { choice: kind, qty: 2 })
   assert.equal(s.mill.running, null)

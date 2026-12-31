@@ -52,6 +52,7 @@ import {
   settleBow,
   pauseJobs,
   finishJobs,
+  updateWand,
   fold,
   queue,
   start,
@@ -578,6 +579,7 @@ export class Shift {
         this.outcome()
         return
       }
+      updateWand(s)
       finishJobs(s, now)
       if (now >= s.deadline || s.bedtime) {
         this.closeWorkshop()

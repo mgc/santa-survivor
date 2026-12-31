@@ -20,6 +20,7 @@ import {
   type Item,
 } from './game/items.ts'
 import { emergenceMs } from './game/machine.ts'
+import { wandLight } from './wand.ts'
 import { doorSwingMs } from './mill-tank.ts'
 import { addBow, folding } from './folding.ts'
 import { live, type Drop, type World, type Sled } from './game/world.ts'
@@ -64,8 +65,7 @@ const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife' | 'recorder'>, string>
   axe: 'KitAxe',
   pickaxe: 'KitPick',
   saw: 'KitSaw',
-  iron: 'KitIron',
-  screwdriver: 'KitDriver',
+  wand: 'KitWand',
   scissors: 'KitSnips',
   sword: 'KitSword',
   cane: 'KitCane',
@@ -277,12 +277,13 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
     const o = get(item.id, parent.name === 'runner' ? 'cargo-' + key : key, parent, (g) =>
       part(item, g),
     )
+    if (o.userData.wand) o.userData.wand.visible = false
     o.position.set(x, y, z)
     o.scale.setScalar(size)
     o.rotation.set(0, yaw, 0)
     return o
   }
-  function inHand(item: Item, parent: T.Group) {
+  function inHand(item: Item, parent: T.Group, wavingAt = 0) {
     if (item.kind === 'barrel') {
       show(item, parent, 0, -0.448, 0, 0.88)
       return
@@ -304,6 +305,11 @@ export function goods(scene: T.Scene, m: Models, eye?: Vec) {
       0,
       size,
     )
+    if (wavingAt && item.kind === 'wand') {
+      const light = (o.userData.wand ??= wandLight(o))
+      light.visible = true
+      light.animate(wavingAt)
+    }
     if (item.kind === 'hotdog' || item.kind === 'bearMeat' || item.kind === 'bearrito')
       o.rotation.y = Math.PI
     if (isToy(item) && item.wrap) paper.receive(item, o, parent)

@@ -128,7 +128,7 @@ For example, a guest crafting an axe with a stick and a stone can consume a help
 
 ### Concurrent completion at the chute
 
-A guest can race the coordinator’s timer by pressing E during emergence or finishing a toy with a screwdriver or soldering iron. Two identical serials would share one rendered model while leaving a second pickup target.
+A guest can race the coordinator’s timer by pressing E during emergence or accelerating production with the wand. Two identical serials would share one rendered model while leaving a second pickup target.
 
 A guest publishes an early hand claim while retaining the document’s running-job baseline, or publishes a shortened deadline for a boost. The coordinator settles timed output and promotion of the next job. During reconciliation, prefer a serial already outside the mill or staged for delivery, discard duplicate chute entries without reordering unrelated toys, clear already delivered folds and account for a claimed running toy once. Persist repairs so late joins see the same result. [coop-mill.test.ts](../tests/coop-mill.test.ts) exercises both races, takeover, late joins and previously duplicated output.
 

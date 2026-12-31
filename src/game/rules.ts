@@ -78,6 +78,8 @@ export const tune = {
   highJump: 8.8,
   liftHeight: 1.76,
   gravity: 16,
+  wandSpeed: 1.3,
+  wandWave: 440,
   clickDelay: 220,
   clickGain: 320,
   fold: 3_200,

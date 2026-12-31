@@ -46,11 +46,12 @@ export type Elf = Vec & {
   underIcicle: { id: string; hitAt?: number } | null
   slip: { at: number; riseAt?: number; water?: Vec } | null
   iceExit: (Vec & { at: number }) | null
-  // Short-lived cues follow player motion and never affect an interaction timer.
+  // Short-lived gestures follow player motion. The mill validates each wave.
   activity?:
     | { at: number; kind: 'deliver' | 'work' | 'blocked' }
     | { at: number; kind: 'angel'; x: number; z: number; face: number }
     | { at: number; kind: 'slap'; victim: string }
+    | { at: number; kind: 'wand'; item: number; job: number }
     | { at: number; kind: 'saw'; site: string; direction: SawDirection }
   useAt: number
   useCue: 'handle' | 'wisp' | 'wrap' | 'door' | 'bite' | 'freeze' | 'cook' | null

@@ -16,7 +16,7 @@ function batch(crew: 2 | 6, jobs: Record<Product, number>, pace: Pace) {
   const { t, s } = e
   const units = Object.values(jobs).reduce((n, v) => n + v, 0)
   s.day = 5
-  s.owned.push('pickaxe', 'mechanical', 'electronic', 'saw', 'screwdriver', 'iron')
+  s.owned.push('pickaxe', 'mechanical', 'electronic', 'saw', 'wand')
   s.orders = productIds
     .filter((k) => jobs[k])
     .map((kind) => ({ day: s.day, kind, qty: jobs[kind], done: 0 }))
@@ -40,7 +40,7 @@ function batch(crew: 2 | 6, jobs: Record<Product, number>, pace: Pace) {
       const p = t.by(id, mill, dx, dz)
       e.input(id, 0, 0, p.yaw)
       assert(free(p, tune.radius, s), 'standing room for ' + id)
-      p.pack = (['saw', 'screwdriver', 'iron'] as const).map((kind) => ({ id: ++s.serial, kind }))
+      p.pack = [{ id: ++s.serial, kind: 'saw' }, { id: ++s.serial, kind: 'wand' }, null]
       return { p, clicks: 0, accepted: 0 }
     })
   t.by('b', mill, 0, 1.8)
@@ -118,8 +118,10 @@ export function workshopPace() {
     const together = batch(crew, jobs, 'together')
     assert.equal(together.attempts, 5 * steady.attempts)
     assert(Object.values(rotate.byPlayer).every((n) => n > 0))
+    assert.equal(rotate.strokes, steady.strokes)
+    // Several wands wave together, but they still grant just one speed bonus.
+    assert(together.strokes > steady.strokes)
     for (const combined of [rotate, together]) {
-      assert.equal(combined.strokes, steady.strokes)
       assert.equal(combined.lastDelivery, steady.lastDelivery)
       assert.equal(combined.lastProduced, steady.lastProduced)
     }

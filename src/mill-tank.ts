@@ -3,6 +3,7 @@ import { glow, type Models } from './models.ts'
 import { workshopProbe } from './surface.ts'
 import { mill } from './game/yard.ts'
 import { recipes } from './game/recipes.ts'
+import { tune } from './game/rules.ts'
 import { emergenceMs } from './game/machine.ts'
 import type { World } from './game/world.ts'
 
@@ -234,7 +235,8 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
         : mode.idle
     const swift = world.owned.includes('swiftMill')
     // One cycle takes 75% of the usual time with Swift mill.
-    const step = swift ? dt / 0.75 : dt
+    const rate = job?.wandUntil && now < job.wandUntil ? tune.wandSpeed : 1
+    const step = (swift ? dt / 0.75 : dt) * rate
     booster.visible = swift
     if (job) {
       big.rotation.z += step * 1.141
@@ -263,7 +265,7 @@ export function millTank(base: T.Object3D, m: Models, wood: T.Material) {
     const flash = Math.max(charge, 1 - T.MathUtils.smoothstep(now - lastFlash, 55, 780))
     // Keep the current turning between jobs. Integrate the angle so changing
     // gears never jumps a ribbon or the star to another side of the glass.
-    const turnsPerSecond = (job ? 1.15 : 0.8) * (swift ? 3 : 1)
+    const turnsPerSecond = (job ? 1.15 : 0.8) * (swift ? 3 : 1) * rate
     const tau = Math.PI * 2
     uniforms.spin.value = (uniforms.spin.value + dt * turnsPerSecond * tau) % tau
     uniforms.t.value += step

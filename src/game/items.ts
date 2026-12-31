@@ -43,7 +43,7 @@ export const papers = {
   bag: 'Gift bag',
 } as const
 export type Finish = keyof typeof papers
-export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'screwdriver', 'iron'] as const
+export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'wand'] as const
 export const craftedWeapons = ['cane', 'boneKnife', 'sword', 'bow', 'shotgun', 'grenade'] as const
 export const weapons = [...craftedWeapons, 'snowball'] as const
 export const defenses = ['barricade', 'trap', 'turret', 'fountain'] as const
@@ -112,8 +112,7 @@ export const gearNames: Record<Gear | KitchenSupply | Food | BenchMaterial | Hat
   pickaxe: 'Pickaxe',
   saw: 'Two-handled saw',
   scissors: 'Scissors',
-  screwdriver: 'Screwdriver',
-  iron: 'Soldering iron',
+  wand: 'Magic wand',
   cane: 'Sharpened candy cane',
   boneKnife: 'Bone knife',
   bone: 'Bone',

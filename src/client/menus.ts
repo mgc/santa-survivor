@@ -244,7 +244,7 @@ function mill(s: World, stock: Stock, n: number, p: Elf) {
         '<p class="hasten">' +
         icon(r.tool) +
         ' ' +
-        designs[r.tool].name +
+        (r.tool === 'saw' ? 'Two-handled saw or Magic wand' : designs.wand.name) +
         ' speeds this up.</p>' +
         (k === 'walkieTalkie'
           ? '<p class="positive">Join voice with Y. Hold T to broadcast from your hand or belt.</p>'

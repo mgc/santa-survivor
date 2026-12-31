@@ -1,0 +1,120 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { productIds, type Product } from '../src/game/items.ts'
+import { canCast, casting, cycle, hurry, queue } from '../src/game/machine.ts'
+import { tune } from '../src/game/rules.ts'
+import { recipes } from '../src/game/recipes.ts'
+import { mill } from '../src/game/yard.ts'
+import { Trial } from './simulation.ts'
+
+function castingTrial(kind: Product) {
+  const t = new Trial()
+  const { s, a, b } = t
+  s.owned.push('pickaxe', 'mechanical', 'electronic', 'wand')
+  Object.assign(s.stock, recipes[kind].inputs)
+  t.by('a', mill, -0.72)
+  t.by('b', mill, 0.72)
+  a.hand = { kind: 'wand', id: ++s.serial }
+  b.hand = { kind: 'wand', id: ++s.serial }
+  assert.equal(queue(s, kind, 1, a), undefined)
+  const job = s.mill.running!
+  const wave = (who = 'a') => t.ok(who, 'click', { id: job.id }, t.s.players[who].yaw, 0)
+  return { t, a, b, s, job, wave }
+}
+
+function close(actual: number, expected: number) {
+  assert(Math.abs(actual - expected) < 0.001, actual + ' vs ' + expected)
+}
+
+for (const kind of productIds) {
+  test('the wand makes a ' + kind + ' at 1.3× speed with no stacking or repeated payment', () => {
+    const { t, s, job, wave } = castingTrial(kind)
+    const start = s.now
+    const finish = start + cycle(s, kind) / 1.3
+    wave()
+    while (s.now < finish - 300) {
+      t.advance(260)
+      wave('b')
+      wave()
+      close(job.finish, finish)
+    }
+    t.game.advance(finish - 1)
+    assert.equal(s.mill.running, job)
+    t.game.advance(finish + 1)
+    assert.equal(s.mill.running, null)
+    assert.equal(s.made, 1)
+    assert.deepEqual(s.mill.output, [{ kind, id: job.id }])
+  })
+}
+
+test('tapping grants one short wave even across a large clock jump', () => {
+  const { t, s, a, job, wave } = castingTrial('robot')
+  const finish = job.finish
+  t.advance(3000)
+  const progress = () => 1 - (job.finish - s.now) / job.duration
+  const before = progress()
+  wave()
+  close(before, progress())
+  assert(casting(a, s))
+  t.advance(13)
+  wave()
+  t.advance(12_000 / 1.3)
+  assert(!job.wandUntil)
+  assert(!casting(a, s))
+  close(job.finish, finish - tune.wandWave * 0.3)
+  assert.equal(s.made, 0)
+})
+
+test('leaving the mill, disconnecting or losing the wand ends the wave', () => {
+  for (const reason of ['range', 'disconnect', 'drop', 'knockout']) {
+    const { t, s, a, job, wave } = castingTrial('car')
+    const finish = job.finish
+    wave()
+    t.advance(120)
+    if (reason === 'range') t.by('a', mill, 0, 3)
+    else if (reason === 'disconnect') t.game.disconnect('a', s.now)
+    else if (reason === 'drop') t.ok('a', 'x', {}, 0, 0)
+    else a.hp = 0
+    t.advance(0)
+    assert(!canCast(a, s))
+    assert(!job.wandUntil)
+    close(job.finish, finish - 36)
+  }
+})
+
+test('ice cream, Swift mill and wand rates compose without losing progress at the bell', () => {
+  const { t, s, a, job, wave } = castingTrial('car')
+  s.owned.push('swiftMill')
+  s.mill.running = null
+  s.stock.wood = 2
+  queue(s, 'car', 1, a)
+  const car = s.mill.running!
+  assert(car.id !== job.id)
+  wave() // a late click from the old job
+  assert(!car.wandUntil)
+  hurry(s, a)
+  const base = 11_000 * 0.75
+  close(car.finish - s.now, base / 2)
+  t.ok('b', 'click', { id: car.id }, t.b.yaw, 0)
+  close(car.finish - s.now, base / 2.6)
+  s.deadline = s.now + 300
+  t.next()
+  close(car.finish - s.now, base - 300 * 2.6)
+  assert(!car.wandUntil)
+  assert(!car.fastUntil)
+})
+
+test('a wand needs Pickaxe, one stick and one ore at the workbench', () => {
+  const t = new Trial()
+  t.settings('a', 'bench')
+  const order = { choice: 'wand' }
+  assert.equal(t.send('a', 'craft', order), 'Design not learned')
+  t.s.made = 8
+  t.next('pickaxe', 'wand')
+  t.settings('a', 'bench')
+  assert.equal(t.send('a', 'craft', order), 'Need 1 stick + 1 ore')
+  t.s.stock.stick = t.s.stock.ore = 1
+  t.ok('a', 'craft', order)
+  assert.equal(t.a.hand?.kind, 'wand')
+  assert.equal(t.s.stock.stick + t.s.stock.ore, 0)
+})

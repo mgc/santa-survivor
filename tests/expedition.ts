@@ -73,7 +73,7 @@ export const plans: Record<Strategy, Design[]> = {
     'bigChute',
   ],
   bankWisps: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
-  mechanical: ['pickaxe', 'mechanical', 'swiftMill', 'ribbon', 'walk', 'screwdriver', 'shoes'],
+  mechanical: ['pickaxe', 'mechanical', 'swiftMill', 'ribbon', 'walk', 'wand', 'shoes'],
   lateVote: ['pickaxe', 'mechanical', 'electronic', 'walk', 'swiftMill', 'bag', 'shoes'],
   debt: ['pickaxe', 'mechanical', 'electronic', 'swiftMill', 'walk', 'bag', 'shoes'],
   wooden: ['walk', 'shoes', 'bag', 'swiftMill', 'bigChute', 'barricade', 'trap', 'cane'],

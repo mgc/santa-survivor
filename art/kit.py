@@ -216,7 +216,7 @@ for name in ['Stick','Stone','Pinecone','Copper','Lanternbug','Holly']:
     g.build(name)
 
 # Tools are shaped around the grip at (0,0,0), cutting edge toward -Z.
-for name in ['Axe','Pick','Saw','Snips','Driver','Iron','Cane','Sword','Bow','Gun','Grenade']:
+for name in ['Axe','Pick','Saw','Snips','Wand','Cane','Sword','Bow','Gun','Grenade']:
     g=Clay()
     if name in ['Axe','Pick']:
         g.tube([(0,-.31,.055,.054),(0,-.229,.036,.05),(0,.042,0,.043),(0,.41,-.02,.04),(0,.596,0,.043)],0,oak,9,curve=2)
@@ -237,14 +237,39 @@ for name in ['Axe','Pick','Saw','Snips','Driver','Iron','Cane','Sword','Bow','Gu
             g.torus((.041*s,0,0),.064,.017,ruby,14,6)
             g.tube([(.056*s,.046,0,.017),(0,.168,0,.019),(-.097*s,.435,0,.004)],0,silver,7)
         g.ball((0,.171,0),.031,brass)
-    if name in ['Driver','Iron']:
-        g.tube([(0,-.168,0,.048),(0,-.131,0,.074),(0,.133,0,.061),(0,.178,0,.044)],0,blue if name=='Iron' else 'db6421',9)
-        for y in [-.146,-.101,.073,.117,.159]:
-            pipe(g,(0,y,0),(0,y+.016,0),.069,bronze)
-        g.tube([(0,.174,0,.029),(0,.542,0,.023),(0,.598,-.028 if name=='Iron' else 0,.005)],0,silver,9)
-        if name=='Iron':
-            pipe(g,(0,.185,0),(0,.41,0),.043,iron)
-            g.ball((0,.571,-.02),.029,fire)
+    if name=='Wand':
+        # A lacquered spindle, striped like a peppermint stick. The ridged
+        # five-point tin star is faced on both sides for the chase camera.
+        g.tube([(0,-.206,0,.035),(0,-.151,0,.051),(0,.132,0,.039),
+                (0,.17,0,.036),(0,.524,0,.022)],0,blueblack,12)
+        g.ball((0,-.192,0),(.064,.067,.064),ruby)
+        for y,r in [(-.164,.059),(.127,.052),(.157,.046),(.44,.039),(.48,.047)]:
+            pipe(g,(0,y,0),(0,y+.025,0),r,brass,12)
+        for k in range(2):
+            stripe=[]
+            for j in range(49):
+                a=tau*j/15+pi*k
+                r=.03-.009*j/48
+                stripe.append((r*cos(a),.188+.248*j/48,r*sin(a)))
+            g.tube(stripe,.018,ruby if k else linen,7)
+        points=[]
+        for j in range(10):
+            a=tau*j/10
+            r=.21 if j%2==0 else .101
+            points.append((-r*sin(a),.658+r*cos(a)))
+        for d in (-1,1):
+            center=g.pt((0,.658,d*.079),honey)
+            rim=[g.pt((x,y,d*.015),honey if i%2==0 else brass)
+                 for i,(x,y) in enumerate(points)]
+            for i in range(10):
+                f=(center,rim[i-1],rim[i])
+                g.face(f if d==1 else f[::-1],False)
+            if d==1:
+                g.join(back,rim,smooth=False)
+            else:
+                back=rim
+            g.torus((0,.658,d*.062),.057,.011,honey,16)
+            g.ball((0,.658,d*.071),(.049,.049,.034),teal,10,5)
     if name=='Sword':
         g.tube([(0,-.259,0,.046),(0,.14,0,.042)],0,bark)
         g.ball((0,-.251,0),.065,brass)

@@ -22,7 +22,7 @@ import { goalSize, orderGoal } from '../src/game/planner.ts'
 import { equip, make, pickCones, seconds, stow, walkTo } from './journey.mjs'
 import { compare, finishShift, trip } from './campaign.mjs'
 import { runCrew, rest, harvest, mill, defense, logging } from './party.mjs'
-import { decision, guardSpot, ironSpot } from './christmas.mjs'
+import { decision, guardSpot, wandSpot } from './christmas.mjs'
 import { retained } from './sampling.mjs'
 import { armed } from './volley.mjs'
 
@@ -59,7 +59,7 @@ async function eve(d, log, jobs, fruit, repay) {
       [5, 'console', count],
     ],
   )
-  await make(green, 'iron')
+  await make(green, 'wand')
   log.gear.push({ by: green.p.name, ...green.p.hand })
   await equip(gold, 'shotgun')
   const spot = async (a, x, z, q) => {
@@ -69,7 +69,7 @@ async function eve(d, log, jobs, fruit, repay) {
   await Promise.all([
     spot(red, -8, -18),
     spot(blue, -2, -4),
-    spot(green, ironSpot.x, ironSpot.z, chute),
+    spot(green, wandSpot.x, wandSpot.z, chute),
     spot(gold, guardSpot.x, guardSpot.z, east),
   ])
   log.beforeDecision = { seconds: seconds(red.s), stock: red.s.stock, owing }
@@ -242,7 +242,7 @@ export async function quartet(d, report) {
       ['ribbon', 'pickaxe', 'barricade', 'cane'],
       ['mechanical', 'walk', 'bow', 'trap', 'swiftMill'],
       ['sword', 'shotgun'],
-      ['electronic', 'saw', 'iron', 'shoes'],
+      ['electronic', 'saw', 'wand', 'shoes'],
     ],
   })
   const last = report.days.at(-1)

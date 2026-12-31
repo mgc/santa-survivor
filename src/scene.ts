@@ -30,6 +30,7 @@ import type { Guide } from './client/guide.ts'
 import { freezing, nearbyHole } from './game/ice.ts'
 import { dist } from './game/geometry.ts'
 import { angelLinger, snowAngel } from './game/snow-angel.ts'
+import { casting } from './game/machine.ts'
 import type { Elf } from './game/player.ts'
 import { elevation } from './game/terrain.ts'
 import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
@@ -455,6 +456,7 @@ export async function build(
             : p.hand
         const logLift = !cinema && !p.sled && !p.horse ? logRise(s, p) : 0
         const work = tableWork(p, s)
+        const waving = !cinema && casting(p, s, now)
         rig.update(
           p,
           now,
@@ -477,10 +479,11 @@ export async function build(
           !cinema ? (props.grip(p.id) ?? cannon.grip(s, p) ?? saws.grip(p)) : undefined,
           !cinema ? s : undefined,
           paths,
+          waving,
         )
         rig.face?.apply(perform[p.i](s, p, actors, now))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
-        if (item && item.kind !== 'bow') props.inHand(item, rig.load)
+        if (item && item.kind !== 'bow') props.inHand(item, rig.load, waving ? now : 0)
       }
       // A quality switch starts with a clean atlas. Replay the crew's
       // cuts and rebuild the hollows under the fallen cast.

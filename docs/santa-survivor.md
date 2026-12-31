@@ -148,12 +148,12 @@ Single gifts follow **mill → carry → wrap → carry → deliver**. For a [bi
 
 | Toy | Design | Materials | Base cycle | Tool to assist |
 |---|---|---|---:|---|
-| Wooden car | Wooden toys | 2 wood | 11 s | Saw |
-| Train | Wooden toys | 2 wood + 1 berry | 12 s | Saw |
-| Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw |
-| Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Screwdriver |
-| Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Soldering iron |
-| Walkie Talkie | Electronic toys | 4 ore + 4 sticks + 1 wisp | 7 s | Soldering iron |
+| Wooden car | Wooden toys | 2 wood | 11 s | Saw or Magic wand |
+| Train | Wooden toys | 2 wood + 1 berry | 12 s | Saw or Magic wand |
+| Pine bird | Wooden toys | 2 sticks + 1 pinecone | 12 s | Saw or Magic wand |
+| Mechanical robot | Mechanical toys | 1 wood + 1 ore | 15 s | Magic wand |
+| Game console | Electronic toys | 2 ore + 1 wisp | 7 s | Magic wand |
+| Walkie Talkie | Electronic toys | 4 ore + 4 sticks + 1 wisp | 7 s | Magic wand |
 
 Join [voice](voice.md#walkie-talkies) with **Y** and hold **T** to broadcast with an unwrapped **Walkie Talkie**. Press **1**, **2** or **3** to stow it on your belt and keep talking while you work. An elf can listen by carrying a set or standing within 5 m of one. Santa sometimes requests sets of two to four from day 4 in Quick Game or day 7 in 12 Days.
 
@@ -165,7 +165,9 @@ The mill works unattended. The aurora swirls above the chute even when the mill 
 
 **Wooden toys.** Bring the [two-handled saw](#two-handled-saw) to the chute. Each matched stroke takes 0.64 seconds off the current toy.
 
-**Hand tools.** Aim the screwdriver at a robot or the soldering iron at an electronic toy. Each click or **C** press takes 0.32 seconds off the cycle. Scissors take 0.51 seconds off a fold. Allow 0.22 seconds between clicks per helper and per job. Holding the button gives no repeated boost. Extra progress never spills into another toy.
+**Magic wand.** Learn the wand after Pickaxe, then craft one from a stick and a piece of ore. Tap the left mouse button or **C** to wave it beside the mill. Hold to keep casting. Any toy runs 30% faster while the wand glows. Multiple wands share the same bonus.
+
+**Scissors.** Each click takes 0.51 seconds off a fold. Allow 0.22 seconds between clicks.
 
 ### Wrapping paper station
 
@@ -355,8 +357,8 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Pickaxe | 2 | Axe | 1 stick + 2 stones |
 | Saw | 3 | Axe | 1 wood + 2 stones |
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
-| Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
-| Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
+| Magic wand | 6 | Pickaxe | 1 stick + 1 ore |
+| Recorder | 2 | Barricade | 4 sticks |
 | Sled | 2 | Walk faster | 3 wood + 1 stick |
 | Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Walk faster | 3 sticks per pair |
 | Cross-country skis | 6 | Walk faster | 2 sticks + 2 wood |

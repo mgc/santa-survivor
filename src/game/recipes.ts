@@ -22,14 +22,14 @@ export const recipes: Record<Product, Recipe> = {
   robot: {
     inputs: { wood: 1, ore: 1 },
     duration: 15_000,
-    tool: 'screwdriver',
+    tool: 'wand',
     requires: 'mechanical',
   },
-  console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'iron', requires: 'electronic' },
+  console: { inputs: { ore: 2, wisp: 1 }, duration: 7_000, tool: 'wand', requires: 'electronic' },
   walkieTalkie: {
     inputs: { ore: 4, stick: 4, wisp: 1 },
     duration: 7_000,
-    tool: 'iron',
+    tool: 'wand',
     requires: 'electronic',
   },
 }
@@ -54,8 +54,7 @@ export const crafts: Record<BenchItem, Cost & { extra?: BenchMaterial }> = {
   pickaxe: { stick: 1, stone: 2 },
   saw: { wood: 1, stone: 2 },
   scissors: { stick: 1, ore: 1 },
-  screwdriver: { wood: 1, ore: 1 },
-  iron: { ore: 2, stone: 1 },
+  wand: { stick: 1, ore: 1 },
   sled: { wood: 3, stick: 1 },
   shoes: { stick: 3 },
   skis: { wood: 2, stick: 2 },

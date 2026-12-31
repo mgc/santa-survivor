@@ -114,15 +114,13 @@ export const designs: Record<Design, Plan> = {
     'Click or press C to snip folds faster at the wrapping table.',
     'pickaxe',
   ),
-  screwdriver: bench(
+  wand: bench(
     'Tools',
-    'screwdriver',
+    'wand',
     6,
-    'Click or press C to tighten screws on a robot.',
-    'axe',
-    'mechanical',
+    'Stand by the mill. Tap or hold left mouse or C to make any toy 30% faster.',
+    'pickaxe',
   ),
-  iron: bench('Tools', 'iron', 6, 'Click or press C to solder electronic toys.', 'saw', 'electronic'),
   cane: bench('Weapons', 'cane', 1, 'Quick melee hits and strong knockback.'),
   boneKnife: bench(
     'Weapons',

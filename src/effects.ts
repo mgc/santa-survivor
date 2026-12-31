@@ -325,8 +325,11 @@ export function effects(s: T.Scene) {
       const range = soundDistance(me, mill)
       const level = job ? (1 - T.MathUtils.smoothstep(range, 4, 26)) / (1 + range * 0.075) : 0
       const pushed = job?.lastBoost ? clamp(1 - (now - job.lastBoost) / 620, 0, 1) : 0
-      const rpm = (state.owned.includes('swiftMill') ? 1.14 : 0.935) + pushed * 0.18
+      const rate = job?.wandUntil && now < job.wandUntil ? tune.wandSpeed : 1
+      const rpm = (state.owned.includes('swiftMill') ? 1.14 : 0.935) * rate + pushed * 0.18
       const side = pan(mill, 0.82)
+      if (changed('enchant', rate > 1 ? job!.id : 0))
+        sounds.play('glitter', 0.28 * level, 1.18, side)
       sounds.ambience('clockwork', level * 0.47, rpm, side)
       sounds.ambience('flywheel', level * 0.316, rpm * 1.12, side)
       const fold = state.phase === 'working' && !state.fold?.toy.wrap ? state.fold : null
@@ -580,7 +583,11 @@ export function effects(s: T.Scene) {
             else if (p.useCue) sounds.play(p.useCue, 0.32 * vol, 0.9 + Math.random() * 0.24, pan(p))
             burst(p.x + 0.37 * Math.sin(p.aim), y + 0.9, p.z - 0.37 * Math.cos(p.aim), 9, 0.871)
           }
-          if (changed('boost' + p.i, p.boostAt) && now - p.boostAt < 410) {
+          if (
+            changed('boost' + p.i, p.boostAt) &&
+            now - p.boostAt < 410 &&
+            p.activity?.kind !== 'wand'
+          ) {
             sounds.play(
               p.hand?.kind === 'scissors' ? 'wrap' : p.hand?.kind === 'saw' ? 'chop' : 'strike',
               0.27 * vol,

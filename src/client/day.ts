@@ -920,6 +920,7 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
               products[f.toy.kind].name +
               '</small>')
   }
+  const faster = r && (s.owned.includes('wand') ? 'wand' : recipes[r.kind].tool)
   const waiting = m.queue[0]
   const demand = waiting ? shortage(millStock(s), recipeFor(s, waiting.kind).inputs) : ''
   const title = m.output.length
@@ -938,13 +939,15 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
         ? '<small class="punch">Coming out' +
           (q?.kind === 'mill' && !q.menu ? ` · ${keyName('E')} to take` : ' at the chute') +
           '</small>'
-        : boost && p.hand?.kind !== 'scissors'
-          ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
-            boost +
-            '</small>'
-          : s.owned.includes(recipes[r.kind].tool)
-            ? '<small>Faster with ' + gearNames[recipes[r.kind].tool] + '</small>'
-            : '<small>Runs on its own</small>')
+        : r.wandUntil && now < r.wandUntil
+          ? '<small class="punch">Magic wand · +30% speed</small>'
+          : boost && p.hand?.kind !== 'scissors'
+            ? `<small class="punch">${layout === 'Controller' ? '' : 'Click or '}${keyName('C')} · ` +
+              boost +
+              '</small>'
+            : faster && s.owned.includes(faster)
+              ? '<small>Faster with ' + gearNames[faster] + '</small>'
+              : '<small>Runs on its own</small>')
     )
   return title + (demand ? '<small>Need ' + demand + '</small>' : '')
 }

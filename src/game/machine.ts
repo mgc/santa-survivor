@@ -38,7 +38,7 @@ import {
 } from './recipes.ts'
 import { fits, foothold } from './carry.ts'
 import { latestPaper } from './designs.ts'
-import { markUse, type Elf } from './player.ts'
+import { markUse, trapped, type Elf } from './player.ts'
 import type { TableJob, World } from './world.ts'
 import { tune } from './rules.ts'
 import { above } from './hauling.ts'
@@ -56,6 +56,7 @@ export type Running = {
   finish: number
   duration: number
   lastBoost: number
+  wandUntil?: number
 }
 export type Machine = { queue: Job[]; running: Running | null; output: Toy[] }
 export function newMachine(): Machine {
@@ -395,12 +396,14 @@ export function workTime(work: number, at: number, until: number) {
 }
 
 type Timer = { finish: number; duration: number; fastUntil?: number }
-function retime(job: Timer, at: number, until: number) {
+function retime(job: Timer, at: number, until: number, scale = 1) {
   if (job.finish <= at) return
   const left = job.finish - at
   const work = left + Math.max(0, Math.min(job.finish, job.fastUntil ?? 0) - at)
-  const next = workTime(work, at, until)
-  job.duration += next - left
+  const next = workTime(work * scale, at, until)
+  // Preserve the displayed progress when the wand changes the rate mid-cycle.
+  if (scale !== 1) job.duration *= next / left
+  else job.duration += next - left
   job.finish = at + next
   if (until > at) job.fastUntil = until
   else delete job.fastUntil
@@ -415,6 +418,7 @@ export function hurry(s: World, p: Elf) {
 }
 
 export function pauseJobs(s: World, at: number) {
+  if (s.mill.running?.wandUntil) stopWand(s.mill.running, at)
   if (s.mill.running?.fastUntil) retime(s.mill.running, at, 0)
   if (s.fold?.fastUntil && !s.fold.toy.wrap) retime(s.fold, at, 0)
   if (s.tying?.fastUntil && !hasBow(s.tying.toy)) retime(s.tying, at, 0)
@@ -525,20 +529,72 @@ export function finishJobs(s: World, through: number) {
   }
 }
 
+export function canCast(p: Elf, s: World) {
+  return (
+    p.hand?.kind === 'wand' &&
+    s.phase === 'working' &&
+    !!s.mill.running &&
+    p.connected &&
+    p.hp > 0 &&
+    !p.sled &&
+    !p.horse &&
+    !p.slip &&
+    !p.on &&
+    !p.impactAt &&
+    !trapped(p, s.now) &&
+    !carried(s, p.id) &&
+    dist(p, mill) <= tune.reach.mill &&
+    clear(p, mill, 'mill', s)
+  )
+}
+
+export function casting(p: Elf, s: World, now = s.now) {
+  const wave = p.activity
+  return (
+    wave?.kind === 'wand' &&
+    wave.job === s.mill.running?.id &&
+    wave.item === p.hand?.id &&
+    wave.at <= now + 100 &&
+    now < wave.at + tune.wandWave &&
+    canCast(p, s)
+  )
+}
+
+function stopWand(job: Running, now: number) {
+  retime(job, Math.min(now, job.wandUntil!), job.fastUntil ?? 0, tune.wandSpeed)
+  delete job.wandUntil
+}
+
+// Only the coordinator changes the mill clock. Overlapping waves renew the
+// same rate, even when two players click on the same frame. The cutoff lets
+// a delayed tick settle only the part of the cycle that was actually boosted.
+export function updateWand(s: World) {
+  const job = s.mill.running
+  if (!job) return
+  const now = Math.min(s.now, s.deadline)
+  if (job.wandUntil && now >= job.wandUntil) stopWand(job, now)
+  let until = 0
+  for (const id in s.players) {
+    const p = s.players[id]
+    if (p.activity && casting(p, s, now)) until = Math.max(until, p.activity.at + tune.wandWave)
+  }
+  if (until && job.finish > now) {
+    if (!job.wandUntil) retime(job, now, job.fastUntil ?? 0, 1 / tune.wandSpeed)
+    job.wandUntil = until
+  } else if (job.wandUntil) stopWand(job, now)
+}
+
 export function assist(p: Elf, s: World) {
   if (s.phase !== 'working' || !p.hp || p.sled || p.horse || p.on) return
+  if (canCast(p, s)) return 'Wave wand'
   const j = s.mill.running
   if (
     j &&
-    p.hand?.kind === recipes[j.kind].tool &&
+    p.hand?.kind === 'saw' &&
+    recipes[j.kind].tool === 'saw' &&
     aiming(p, mill, tune.reach.mill, 0.62, 'mill', s)
-  ) {
-    return p.hand.kind === 'saw'
-      ? 'Saw faster'
-      : p.hand.kind === 'iron'
-        ? 'Solder'
-        : 'Tighten screws'
-  }
+  )
+    return 'Saw faster'
   if (
     s.fold &&
     !s.fold.toy.wrap &&
@@ -556,7 +612,11 @@ export function boostMill(s: World, id: number | undefined, gain: number) {
 }
 export function boost(s: World, p: Elf, id?: number, coordinator = true) {
   if (!assist(p, s) || (p.boostAt && s.now - p.boostAt < tune.clickDelay)) return
-  if (p.hand?.kind === 'scissors') {
+  if (p.hand?.kind === 'wand') {
+    if (!id || s.mill.running?.id !== id) return
+    p.activity = { kind: 'wand', item: p.hand.id, job: id, at: s.now }
+    if (coordinator) updateWand(s)
+  } else if (p.hand?.kind === 'scissors') {
     if (
       !s.fold ||
       id !== s.fold.toy.id ||

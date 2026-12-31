@@ -73,7 +73,7 @@ export async function preview(d, report, t) {
   }
   t.change((s, [p]) => {
     upgrade(s)
-    p.hand = { kind: 'screwdriver', id: ++s.serial }
+    p.hand = { kind: 'wand', id: ++s.serial }
     s.mill.output = [
       { id: ++s.serial, kind: 'robot' },
       { id: ++s.serial, kind: 'car' },
@@ -475,7 +475,7 @@ async function hit(a, n = 1) {
   }
 }
 
-// Recreate the reference as a playable moment. Green actually solders
+// Recreate the reference as a playable moment. Green actually waves a wand
 // a console and Blue actually unloads, with both actions replicated.
 export async function tableau(d, report, t) {
   await inviteOthers(d, 4)
@@ -498,8 +498,8 @@ export async function tableau(d, report, t) {
     s.stock.ore = 2
     s.stock.wood = 0
     s.stock.wisp = 1
-    r.hand = { kind: 'screwdriver', id: ++s.serial }
-    g.hand = { kind: 'iron', id: ++s.serial }
+    r.hand = { kind: 'wand', id: ++s.serial }
+    g.hand = { kind: 'wand', id: ++s.serial }
     a.hand = { kind: 'robot', wrap: 'ribbon', id: ++s.serial }
     tray = runner(s, -5.08, -2.22, 1.906)
   })
@@ -514,9 +514,9 @@ export async function tableau(d, report, t) {
   const job = red.s.mill.running
   await clickLock(green)
   await hit(green, 2)
-  await agree(d.crew, (a) => a.s.mill.running.finish < job.finish, 2000, 'soldering iron')
+  await agree(d.crew, (a) => a.s.mill.running.finish < job.finish, 2000, 'magic wand')
   const boost = job.finish - red.s.mill.running.finish
-  await shot(green, 'iron')
+  await shot(green, 'wand')
   await releaseLock(green)
   await look(blue, bearing(blue.p, tray))
   const load = blue.s.sleds[0]

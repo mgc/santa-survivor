@@ -643,7 +643,7 @@ function assertReplay(phase: Phase) {
   }
   assert.equal(old.phase, phase)
   old.stock.ore = 48
-  old.chosen.iron = 'Gold'
+  old.chosen.wand = 'Gold'
   t.a.pack[0] = { kind: 'axe', id: 982 }
   old.shelf.push({ kind: 'car', id: 567, wrap: 'ribbon' })
   t.ok('b', 'ready')

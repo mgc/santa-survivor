@@ -1,6 +1,6 @@
 import { browserGame } from './browser-game.mjs'
 // Two independent Web Audio destinations in a private room. The fixture
-// supplies a saw, one load of wood and listening positions. Queueing,
+// supplies a saw, a wand, one load of wood and listening positions. Queueing,
 // unloading, boosting and both production cycles run on the normal clock.
 import { execFileSync } from 'node:child_process'
 import { stat } from 'node:fs/promises'
@@ -151,6 +151,26 @@ try {
   )
   const second = red.s.mill.running.id
   await measure(red, 'nextCar', normal)
+  // Cast from the guest. The held pose must reach the coordinator,
+  // whose clock and mill pitch are then shared with both listeners.
+  await position(-1.35, 1.67)
+  t.change((s, [, b]) => {
+    b.hand = { kind: 'wand', id: ++s.serial }
+  })
+  await until(() => blue.p.hand?.kind === 'wand')
+  const due = red.s.mill.running.finish
+  await blue.page.mouse.move(640, 360)
+  await blue.page.mouse.down()
+  await both((a) => a.s.mill.running?.wandUntil > a.s.now, 'wand active')
+  const enchanted = (v, i) => audible(v) && Math.abs(v.pitch / near[i].pitch - 1.3) < 0.02
+  await Promise.all([measure(red, 'wand', enchanted), measure(blue, 'casting', enchanted)])
+  await sleep(980)
+  await blue.page.mouse.up()
+  await both((a) => !!a.s.mill.running && !a.s.mill.running.wandUntil, 'wand released')
+  const saved = due - red.s.mill.running.finish
+  assert(saved > 310 && saved < 1200, 'one continuous cast, saved ' + saved + ' ms')
+  await Promise.all([measure(red, 'released', normal), measure(blue, 'ended', normal)])
+  note('Holding a wand on Blue speeds up both seats by 30%. Releasing restores the original rate.')
   // Work the second job by hand too, leaving the final seconds unassisted.
   for (let i = 0; i < 7; i++) {
     await key(red, 'c')

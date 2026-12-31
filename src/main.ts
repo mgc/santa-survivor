@@ -17,6 +17,7 @@ import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
 import { horsePress, target, toolSite } from './game/interaction.ts'
 import { riderSlot, unnamedHorse, type HorseSlot } from './game/mounts.ts'
+import { canCast } from './game/machine.ts'
 import { sawWork } from './game/saw.ts'
 import { isHandheldGear } from './game/items.ts'
 import { canRestart, live, ended, online, type World } from './game/world.ts'
@@ -231,6 +232,20 @@ function stopFreeLook(source?: Source) {
 let drawingWith: Source | undefined
 const nextCarol = shuffleCarols()
 let playingWith: { source: Source; id: number; carol: Carol } | undefined
+let waving: { source: Source; item: number; next: number } | undefined
+function stopWaving(source: Source) {
+  if (waving?.source === source) waving = undefined
+}
+function repeatWave(s: World, p: Elf) {
+  if (!waving) return
+  if (hud.modal || openDialog() || !canCast(p, s) || p.hand?.id !== waving.item) {
+    waving = undefined
+    return
+  }
+  if (s.now < waving.next || s.now < p.boostAt + tune.clickDelay) return
+  press({ key: 'click', id: s.mill.running!.id })
+  waving.next = s.now + tune.clickDelay
+}
 let chopping:
   { source: Source; item: number; site: string; next: number; pending: boolean } | undefined
 function stopChopping(source: Source) {
@@ -300,7 +315,7 @@ function clear() {
   voice.release()
   coast = false
   stopFreeLook()
-  chopping = undefined
+  chopping = waving = undefined
   stopRecorder()
   lower()
   drag = false
@@ -400,6 +415,13 @@ function drawSaw(left: boolean) {
 function stroke(source: Source = 'mouse') {
   if (!room || !state || !live(state) || hud.modal || openDialog()) return
   const p = state.players[room.sessionId]
+  if (p.hand?.kind === 'wand') {
+    if (!waving && canCast(p, state)) {
+      waving = { source, item: p.hand.id, next: 0 }
+      repeatWave(state, p)
+    }
+    return
+  }
   if (p.hand?.kind === 'recorder') {
     if (!playingWith && p.hp && !p.slip && !p.pushing && performance.now() >= readyAt) {
       playingWith = { source, id: p.hand.id, carol: nextCarol() }
@@ -806,6 +828,7 @@ addEventListener('keyup', (e) => {
   sawKeys.delete(code)
   if (code === 'KeyC' && drawingWith === 'key') loose()
   if (code === 'KeyC') {
+    stopWaving('key')
     stopRecorder('key')
     stopChopping('key')
   }
@@ -874,8 +897,8 @@ canvas.onpointerdown = (e) => {
   if (document.pointerLockElement === canvas) {
     stroke()
   } else {
-    if (holdingBow() || (room && state?.players[room.sessionId]?.hand?.kind === 'recorder'))
-      stroke()
+    const held = room && state?.players[room.sessionId]?.hand?.kind
+    if (holdingBow() || held === 'recorder' || held === 'wand') stroke()
     drag = true
     dragStarted = e.timeStamp
     dragX = e.clientX
@@ -924,8 +947,9 @@ function look(yaw: number, pitch: number) {
 canvas.onpointerup = (e) => {
   if (e.button === 2) stopFreeLook('mouse')
   if (!e.isPrimary || e.button !== 0) return
-  if (drawingWith === 'mouse' || playingWith?.source === 'mouse') {
+  if (drawingWith === 'mouse' || playingWith?.source === 'mouse' || waving?.source === 'mouse') {
     if (drawingWith === 'mouse') loose()
+    stopWaving('mouse')
     stopRecorder('mouse')
     if (drag && aiming()) {
       mouseLook = true
@@ -956,6 +980,7 @@ canvas.onpointercancel = clear
 addEventListener('mouseup', (e) => {
   if (e.button === 2) stopFreeLook('mouse')
   if (e.button === 0) {
+    stopWaving('mouse')
     stopRecorder('mouse')
     stopChopping('mouse')
   }
@@ -969,6 +994,7 @@ function pollController(s: World, dt: number, time: number) {
     if (drawingWith === 'pad') lower()
     stopFreeLook('pad')
     stopChopping('pad')
+    stopWaving('pad')
     stopRecorder('pad')
     send()
     if (!pad) toast('Controller disconnected · Press the H key for controls')
@@ -1058,6 +1084,7 @@ function playWithPad(s: World, pad: PadFrame, dt: number) {
   }
   if (pad.released.includes('RT') && drawingWith === 'pad') loose()
   if (pad.released.includes('RT')) {
+    stopWaving('pad')
     stopRecorder('pad')
     stopChopping('pad')
   }
@@ -1089,7 +1116,7 @@ function snapshot(s: World) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
     const joiningLobby = !newMap && prev?.phase === 'waiting' && s.phase === 'waiting'
     if (editor.dialog.open && !joiningLobby) editor.dialog.close()
-    chopping = undefined
+    chopping = waving = undefined
     const startingShift =
       !newMap && prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
     const keepPlaying = startingShift && prediction.local.roaming
@@ -1145,6 +1172,7 @@ function snapshot(s: World) {
   } else turnToLoad = 0
   prediction.reconcile(me, s)
   repeatChop(s, me)
+  repeatWave(s, me)
 }
 
 function frame(time: number) {

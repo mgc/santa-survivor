@@ -205,48 +205,52 @@ test('the starting bench turns four sticks into one wood per unit and shares rea
   assert.equal(s.stock.wood, 0)
 })
 
-test('only a personally held matching tool and discrete aimed presses speed up the current job', () => {
-  const t = new Trial(),
-    { s, a, b } = t
-  s.owned.push('pickaxe', 'mechanical', 'screwdriver')
-  s.stock.wood = 2
-  s.stock.ore = 2
+test('only a valid, nearby wand speeds up the current toy and the next toy starts normally', () => {
+  const t = new Trial()
+  const { s, a, b } = t
+  s.owned.push('pickaxe', 'mechanical', 'wand')
+  s.stock.wood = s.stock.ore = 2
   t.by('a', mill)
   t.by('b', mill, 0.85)
   t.ok('a', 'queue', { choice: 'robot', qty: 2 })
-  const job = s.mill.running!,
-    due = job.finish
+  const job = s.mill.running!
+  const due = job.finish
   a.hand = { kind: 'saw', id: ++s.serial }
   t.ok('a', 'click', { id: job.id })
   assert.equal(job.finish, due)
-  a.hand = { kind: 'screwdriver', id: ++s.serial }
-  t.ok('a', 'click', { id: job.id }, Math.PI)
+  a.hand = { kind: 'wand', id: ++s.serial }
+  t.by('a', mill, 0, 3)
+  t.ok('a', 'click', { id: job.id })
   assert.equal(job.finish, due)
-  t.ok('a', 'click', { id: job.id }, 0)
-  assert.equal(job.finish, due - tune.clickGain)
-  for (let i = 0; i < 20; i++) t.send('a', 'click', { id: job.id }, 0, 4)
-  assert.equal(job.finish, due - tune.clickGain)
-  t.advance(900)
-  assert.equal(job.finish, due - tune.clickGain)
-  t.ok('a', 'click', { id: job.id }, 0)
-  const boosted = job.finish
-  assert.equal(boosted, due - 2 * tune.clickGain)
-  t.ok('b', 'f', {}, -Math.PI / 2)
+  t.by('a', mill)
+  t.ok('a', 'click', { id: job.id })
+  const at = s.now
+  const boosted = at + (due - at) / 1.3
+  assert.equal(job.finish, boosted)
+  b.hand = { kind: 'wand', id: ++s.serial }
+  for (let i = 0; i < 20; i++) t.send('b', 'click', { id: job.id }, 0, 4)
+  assert.equal(job.finish, boosted)
+  b.hand = null
+  t.ok('b', 'f', {}, -Math.PI / 2, 0)
   t.advance(tune.windup)
   assert.equal(a.hand, null)
-  assert.equal(s.dropped[0].item.kind, 'screwdriver')
-  t.ok('a', 'click', { id: job.id }, 0)
-  assert.equal(job.finish, boosted)
-  b.hand = { kind: 'screwdriver', id: ++s.serial }
-  t.game.advance(boosted - 80)
+  assert.equal(s.dropped[0].item.kind, 'wand')
+  t.advance(1)
+  assert(Math.abs(job.finish - (due - 0.3 * (s.now - at))) < 0.01)
+  const resumed = job.finish
+  t.ok('a', 'click', { id: job.id })
+  assert.equal(job.finish, resumed)
+  b.hand = { kind: 'wand', id: ++s.serial }
+  t.game.advance(resumed - 80)
   t.send('b', 'click', { id: job.id }, -0.42)
+  t.advance(80)
   const next = s.mill.running!
   assert.notEqual(next.id, job.id)
   assert.equal(s.mill.output[0].id, job.id)
   assert.equal(s.stock.wood, 0)
   assert.equal(s.stock.ore, 0)
+  assert.equal(next.duration, cycle(s, 'robot'))
   const d = next.finish
-  t.send('b', 'click', { id: job.id }, -0.42, 1)
   t.send('b', 'click', { id: job.id }, -0.42, 500)
   assert.equal(next.finish, d)
   t.game.advance(d)
@@ -731,7 +735,7 @@ test('snowflake branches require their inner node and can be undone only from th
     ['pickaxe', 'shotgun', 'cane', 'bow'],
     ['cane', 'grenade', 'pickaxe'],
     ['pickaxe', 'scissors'],
-    ['saw', 'iron', 'pickaxe', 'mechanical', 'electronic'],
+    ['pickaxe', 'wand'],
     ['mechanical', 'electronic', 'pickaxe'],
     ['swiftMill', 'bigChute'],
   ]
@@ -976,7 +980,7 @@ test('all upgrades cost their listed price regardless of purchase order or refun
     { s } = t
   t.bell()
   t.reveal()
-  assert.equal(treeCost(), 213)
+  assert.equal(treeCost(), 207)
   s.bank = treeCost()
   const sequence: Design[] = [
     'pickaxe',

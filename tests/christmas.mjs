@@ -32,7 +32,7 @@ import { shotTargets, weaponStats } from '../src/game/damage.ts'
 import { designs } from '../src/game/designs.ts'
 
 // Leave a lane between the chute and the paper table for the courier.
-export const ironSpot = { x: mill.x + 1.18, z: mill.z + 1.39 }
+export const wandSpot = { x: mill.x + 1.18, z: mill.z + 1.39 }
 // Keep both waiting elves on the strip of snow above the workshop ice.
 export const guardSpot = { x: 17.5, z: 3.2 }
 const reserveSpot = { x: 11, z: 2.7 }
@@ -52,7 +52,7 @@ function initial(t) {
       'pickaxe',
       'mechanical',
       'electronic',
-      'iron',
+      'wand',
       'barricade',
       'shotgun',
     ]
@@ -69,12 +69,12 @@ function initial(t) {
     s.made = 8
     for (let i = 0; i < 8; i++)
       stage(s, { kind: 'train', id: ++s.serial, wrap: i % 3 ? 'ribbon' : 'basic' })
-    green.hand = { kind: 'iron', id: ++s.serial }
+    green.hand = { kind: 'wand', id: ++s.serial }
     gold.hand = { kind: 'shotgun', id: ++s.serial }
   })
   t.pose(0, -8, -18)
   t.pose(1, -2, -4)
-  t.pose(2, ironSpot.x, ironSpot.z, mill)
+  t.pose(2, wandSpot.x, wandSpot.z, mill)
   t.pose(3, guardSpot.x, guardSpot.z, east)
   t.advance(t.s.deadline - t.s.now - 86000)
 }
@@ -202,7 +202,7 @@ async function spend(a, record, prefix, count) {
   console.log('Red chose', prefix, record.spent)
 }
 
-async function solder(a, record, prefix, count) {
+async function waveWand(a, record, prefix, count) {
   await face(a, mill)
   for (let i = 0; i < count; i++) {
     const work = {}
@@ -216,10 +216,10 @@ async function solder(a, record, prefix, count) {
     while (a.s.mill.running?.id === job.id) {
       if (a.s.now >= job.finish + 500) throw Error('mill stalled')
       // Other elves can bump Green off the work spot while delivering the
-      // robot. Get back in reach if the Solder prompt has disappeared.
+      // robot. Get back in reach if the wand prompt has disappeared.
       if (!assist(a.p, a.s)) {
-        assert.equal(a.p.hand?.kind, 'iron')
-        await walkTo(a, ironSpot, 0.24, false)
+        assert.equal(a.p.hand?.kind, 'wand')
+        await walkTo(a, wandSpot, 0.24, false)
         await face(a, mill)
         continue
       }
@@ -228,9 +228,9 @@ async function solder(a, record, prefix, count) {
       await key(a, 'c')
       await sleep(251)
       if (a.p.boostAt === last) continue
-      if (++n === 4 && i === count - 1) await shot(a, prefix + '-iron')
+      if (++n === 4 && i === count - 1) await shot(a, prefix + '-wand')
     }
-    assert(n > 0, 'no accepted solder strokes')
+    assert(n > 0, 'no accepted wand waves')
     assert(a.s.mill.output.some((o) => o.id === job.id))
     work.strokes = n
     work.workMs = a.s.now - work.start
@@ -334,7 +334,7 @@ export async function decision(crew, record, prefix, count = 1) {
   await Promise.all([
     spend(red, record, prefix, count),
     wisp(blue, record, prefix, count),
-    solder(green, record, prefix, count),
+    waveWand(green, record, prefix, count),
     guard(gold, record, prefix),
   ])
   await lastParcel(crew, record, prefix)

@@ -279,7 +279,7 @@ test('slaps respect windup, cooldown and occlusion; every visible load is recove
     { s, a, b } = t
   const items: Item[] = [
     { id: 7, kind: 'bundle', items: ['wood', 'berry', 'ore', 'wisp'] },
-    { id: 8, kind: 'iron' },
+    { id: 8, kind: 'wand' },
     { id: 9, kind: 'bow' },
     { id: 10, kind: 'trap' },
     { id: 11, kind: 'robot' },

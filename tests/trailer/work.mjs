@@ -295,7 +295,7 @@ async function workshop(d, t, single = false) {
   s.made = 14
   const ready = { id: ++s.serial, kind: 'robot' }
   s.dropped.push({ x: 2.57, z: -4.47, from: { x: 2.57, z: -4.47 }, item: ready, at: s.now - 1200 })
-  weapon(s, t.crew[1], 'screwdriver')
+  weapon(s, t.crew[1], 'wand')
   await places(d, t, [7.3, 2.63, 0, -10], [5.59, -5.15, mill])
   const id = ++s.serial
   s.mill.running = {
@@ -565,7 +565,7 @@ async function windowScene(d, t, day = 4) {
       'swiftMill',
       'axe',
       'pickaxe',
-      'screwdriver',
+      'wand',
       'walk',
       'sled',
       'cane',

@@ -22,7 +22,7 @@ import { bearing, clamp, diff, dist } from './game/geometry.ts'
 import { gallop, saddleDrop, saddleHeight, seatOffset } from './game/horse.ts'
 import { saddleLoad } from './game/drops.ts'
 import { tune } from './game/rules.ts'
-import { bowMat, paperMat, wrap } from './game/yard.ts'
+import { bowMat, mill, paperMat, wrap } from './game/yard.ts'
 import type { TableJob, World } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
@@ -179,6 +179,7 @@ export function elf(
   let lastPlant = -Infinity
   let run = 0,
     playing = 0,
+    waving = 0,
     glide = 0,
     phase = 0,
     yaw = 0,
@@ -200,7 +201,7 @@ export function elf(
     pivotAge = 0
     lastPlant = -Infinity
     root.visible = false
-    run = playing = glide = phase = turn = lag = raising = lastRelease = 0
+    run = playing = waving = glide = phase = turn = lag = raising = lastRelease = 0
   }
   return {
     root,
@@ -250,6 +251,7 @@ export function elf(
       grip?: Handhold,
       combat?: Pick<World, 'flashes' | 'crows'>,
       paths?: SnowPaths,
+      casting = false,
     ) {
       dress(p)
       const inside = indoors(p)
@@ -458,7 +460,7 @@ export function elf(
           Math.sin(Math.min(Math.PI, Math.max(0, fired) * 0.016))
         : 0
       const boost = now - Math.max(p.boostAt, p.chopAt)
-      const stroke = Math.sin(Math.PI * clamp(boost / 325, 0, 1))
+      const stroke = item?.kind === 'wand' ? 0 : Math.sin(Math.PI * clamp(boost / 325, 0, 1))
       const throwable = item?.kind === 'grenade' || item?.kind === 'snowball'
       const sighted = item?.kind === 'bow' || item?.kind === 'shotgun' || throwable
       const placing = isPlaceable(item)
@@ -483,24 +485,27 @@ export function elf(
       const archery = item?.kind === 'bow' && !downed && !cheering
       const playingNow = playingRecorder(p) && !cheering && !downed
       playing = item?.kind === 'recorder' ? mix(playing, playingNow ? 1 : 0, ease(dt, 21)) : 0
+      waving = item?.kind === 'wand' ? mix(waving, casting ? 1 : 0, ease(dt, 17)) : 0
       const target =
-        helping ||
-        guard ||
-        roll ||
-        loadUp ||
-        drive ||
-        since < 380 ||
-        used < 245 ||
-        boost < 295 ||
-        fired < 370
-          ? p.aim
-          : flourish > 0.1
-            ? bearing(p, mat)
-            : (sighted || placing) && !riding && !cheering
-              ? p.yaw
-              : runner && !p.horse
-                ? -runner.rotation.y
-                : p.face
+        waving > 0.1
+          ? bearing(p, mill)
+          : helping ||
+              guard ||
+              roll ||
+              loadUp ||
+              drive ||
+              since < 380 ||
+              used < 245 ||
+              boost < 295 ||
+              fired < 370
+            ? p.aim
+            : flourish > 0.1
+              ? bearing(p, mat)
+              : (sighted || placing) && !riding && !cheering
+                ? p.yaw
+                : runner && !p.horse
+                  ? -runner.rotation.y
+                  : p.face
       // Face the lens on the first frame. Angle the floppy tips back to
       // clear the next elf's eyes in a closely spaced group.
       if (portrait) yaw = portraitYaw = target
@@ -819,6 +824,17 @@ export function elf(
         // Carry the sharpened end forward. As the swing takes over,
         // follow its normal arc so the point leads through contact.
         if (item.kind === 'cane') load.rotation.x -= 0.88 * (1 - attack)
+        if (waving > 0.001) {
+          // The wrist rolls around a figure eight. The mitten follows the
+          // handle, with the elbow leading the wrist on each return.
+          const beat = 7.4 * time + index
+          load.position.lerp(
+            new V(0.44 + 0.174 * Math.sin(beat), 1.22 + bob + 0.09 * Math.cos(beat * 2), -0.443),
+            waving,
+          )
+          load.rotation.x = mix(load.rotation.x, -0.43 + 0.21 * Math.sin(beat * 2), waving)
+          load.rotation.z = mix(load.rotation.z, -0.13 - 0.48 * Math.sin(beat - 0.38), waving)
+        }
         if (playing > 0.001) {
           // Anchor the beak to the mouth through the whole walking stride.
           const tilt = new T.Euler(0.78 + 0.042 * Math.sin(9 * time), Math.PI, 0)

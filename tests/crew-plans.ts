@@ -67,13 +67,7 @@ function lastVote(ledger: World) {
     const items: Purchase[] = []
     for (const k of priority) {
       if (buyBlock(s, k)) continue
-      // A lone player only needs this prerequisite for a soldering iron.
-      if (
-        k === 'saw' &&
-        s.dayCrew === 1 &&
-        (!s.owned.includes('electronic') || s.bank < priceFor(s, 'saw') + priceFor(s, 'iron'))
-      )
-        continue
+      if (k === 'saw' && s.dayCrew === 1) continue
       const price = priceFor(s, k)
       s.bank -= price
       s.owned.push(k)
@@ -87,9 +81,8 @@ function lastVote(ledger: World) {
     'bag',
     'mechanical',
     'electronic',
-    'screwdriver',
+    'wand',
     'saw',
-    'iron',
     'bigChute',
   ])
   const siege = quote([
