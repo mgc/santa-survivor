@@ -244,15 +244,18 @@ export async function openPeer(
   handle.on('ephemeral-message', (event) => {
     const m = event.message as WireMotion | SawTime | VoiceMessage
     if (m?.type === 'voice') {
-      if (dropped || !joined || !voice || !validVoice(m, voice.session) || m.id === id) return
+      if (dropped || !joined || !validVoice(m, voice?.session) || m.id === id) return
       const peer = presence.getPeerStates().value[peerStateKey(event)]
       if (
         peer?.value.id === m.id &&
         Date.now() - peer.lastSeenAt < timeout &&
         game.s.players[id]?.connected &&
         game.s.players[m.id]?.connected
-      )
-        send('voice', m)
+      ) {
+        if (voice) send('voice', m)
+        else if (m.kind === 'hello' || m.kind === 'bye')
+          send('voice', { type: 'voice', id: m.id, kind: m.kind, session: m.session })
+      }
       return
     }
     if (m?.type === 'sawTime') {

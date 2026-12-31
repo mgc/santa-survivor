@@ -7,9 +7,10 @@ export type VoiceSignal = { session: string } & (
 )
 export type VoiceMessage = VoiceSignal & { type: 'voice'; id: string }
 
-export function validVoice(m: VoiceMessage, session: string) {
+// Presence can invite an elf who has not opted in. A directed offer,
+// answer or ICE candidate still needs a live local voice session.
+export function validVoice(m: VoiceMessage, session?: string) {
   if (
-    !session ||
     typeof m.id !== 'string' ||
     typeof m.session !== 'string' ||
     !/^[0-9a-f-]{36}$/.test(m.session)
@@ -19,7 +20,7 @@ export function validVoice(m: VoiceMessage, session: string) {
     return m.radio === undefined || (Number.isSafeInteger(m.radio) && m.radio > 0)
   if (m.kind === 'bye') return true
   if (m.kind !== 'offer' && m.kind !== 'answer' && m.kind !== 'ice') return false
-  if (m.to !== session || !Number.isSafeInteger(m.attempt) || m.attempt < 1) return false
+  if (!session || m.to !== session || !Number.isSafeInteger(m.attempt) || m.attempt < 1) return false
   if (typeof m.value !== 'string') return false
   if (m.kind === 'ice') return m.value.length < 2048 && m.value.startsWith('candidate:')
   // This game negotiates one audio transceiver, never video or data channels.

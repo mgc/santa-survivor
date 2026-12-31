@@ -1,6 +1,6 @@
 # Proximity voice
 
-Join the same invite in two browsers over HTTPS or localhost. Put on headphones and press **Y** or click **Voice**. Each player chooses whether to join. Reloading starts with voice off.
+Join the same invite in two browsers over HTTPS or localhost. Put on headphones and press **Y** or click **Voice**. Each player chooses whether to join. Reloading starts with voice off. If another elf is already on voice in the lobby or mid-game, a brief reminder points you to **Y**. It disappears when you open Voice and never turns on your microphone.
 
 | Mode | What happens |
 | --- | --- |
