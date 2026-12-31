@@ -33,24 +33,47 @@ try {
     await both((a) => a.s.players[guest.id].hand?.kind === kind, 'equip ' + kind)
   }
 
-  room.pose(0, 0, 8.5)
+  room.pose(0, -2, 0)
   room.pose(1, 0, 10)
   await look(guest, 0)
   const own = '#labels .own-health .elf-health'
   const redBar = '#labels .elf-health[aria-label="Red"]'
-  await page.locator(redBar + '[aria-valuenow="100"]').waitFor()
-  assert(!(await host.page.locator(own).isVisible()))
-  assert(!(await page.locator(own).isVisible()))
+  async function fullHealth() {
+    await shown('#labels > div:not(.bearing)', 'Red')
+    await page.locator(redBar).waitFor({ state: 'hidden' })
+    await host.page.locator(own).waitFor({ state: 'hidden' })
+    assert(!(await page.locator(own).isVisible()))
+  }
+  await fullHealth()
+  await shown('#labels > div:not(.bearing)', /Red · \d+ m/)
+  const flashes = await page.evaluateHandle(() => {
+    const hits = []
+    document.querySelector('#labels').addEventListener('animationstart', (event) => {
+      if (event.animationName === 'health-hit') hits.push(event.target.getAttribute('aria-label'))
+    })
+    return hits
+  })
   room.change((s, [red]) => {
     red.hp = 31
     red.hitAt = s.now
   })
-  await Promise.all([host, guest].map(async (a) => {
-    const meter = a.page.locator(redBar + '.critical.hit[aria-valuenow="31"]')
-    await meter.waitFor({ timeout: 2000 })
-    assert.equal(await meter.evaluate((el) => getComputedStyle(el).animationName), 'health-hit')
-  }))
+  await Promise.all(
+    [host, guest].map(async (a) => {
+      const meter = a.page.locator(redBar + '.critical.hit[aria-valuenow="31"]')
+      await meter.waitFor({ timeout: 2000 })
+      const flash = await meter.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return [style.animationName, style.animationIterationCount]
+      })
+      assert.deepEqual(flash, ['health-hit', '1'])
+    }),
+  )
+  // Closing the distance replaces the name label during the flash.
+  await page.waitForFunction((hits) => hits.length > 0, flashes)
+  room.pose(0, 0, 8.5)
+  await shown('#labels > div:not(.bearing)', /^Red$/)
   await host.page.locator(own + ':not(.hit)').waitFor()
+  assert.deepEqual(await flashes.jsonValue(), ['Red'])
   await hold('handJam')
   await shown('#prompt', 'Heal Red')
   await shot(guest, 'hand-jam')
@@ -65,9 +88,8 @@ try {
   await until(() => guest.s.now - guest.p.useAt > tune.pickDelay)
   await key(guest, 'e')
   await both((a) => a.s.players[host.id].hp === 100, 'heal to full')
-  await host.page.locator(own).waitFor({ state: 'hidden' })
-  await page.locator(redBar + '[aria-valuenow="100"]').waitFor()
-  console.log('Both views pulsed on injury. Two Hand Jam heals removed only the local bar.')
+  await fullHealth()
+  console.log('Both views flashed once on injury. Healing to full hid the bars and kept the name.')
 
   room.pose(0, bench.x + 1, bench.z + 1.6)
   room.pose(1, bench.x, bench.z + 1.6)

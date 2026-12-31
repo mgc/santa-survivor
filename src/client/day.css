@@ -994,7 +994,7 @@ main:has(#fps:not([hidden])) #start-keys {
   height: max(6px, 0.5em);
 }
 #labels .elf-health.hit {
-  animation: health-hit 0.4s ease-out 2;
+  animation: health-hit 0.4s ease-out;
 }
 @keyframes health-hit {
   22% {

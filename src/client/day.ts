@@ -961,14 +961,17 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
 
 const markedGear = new Set<string>([...tools, ...weapons])
 
-function healthBar(q: Elf, now: number) {
+const healthFlashMs = 400
+
+function injured(q: Elf) {
+  return q.hp > 0 && q.hp < tune.maxHealth
+}
+
+function healthBar(q: Elf) {
   const fraction = q.hp / tune.maxHealth
   const level = fraction <= 0.35 ? ' critical' : fraction <= 0.6 ? ' wounded' : ''
-  // Only recent damage pulses. Heals, camera moves and late joins can
-  // all create a new label for an elf who was hurt much earlier.
-  const pulse = q.hitAt && now - q.hitAt < 800 ? ' hit' : ''
   return (
-    `<span class="health elf-health${level}${pulse}" role="meter" aria-label="${q.name}" ` +
+    `<span class="health elf-health${level}" role="meter" aria-label="${q.name}" ` +
     `aria-valuenow="${Math.ceil(q.hp)}" aria-valuemax="${tune.maxHealth}">` +
     `<i style="width:${frames(fraction)}"></i></span>`
   )
@@ -1040,7 +1043,22 @@ export function dayView(
     }
     const node = label(title, cls)
     put(node, x, y, true, offset)
-    return !node.hidden
+    return node.hidden ? undefined : node
+  }
+  const flashedAt: number[] = []
+  function elfTag(s: World, q: Elf, title: string, cls = '', stacked = false) {
+    const node = tag(q, labelHeight(s, q, stacked), title, cls, stacked)
+    // Changing distance or equipment rebuilds the label. Only the first
+    // visible meter for a given hit gets the flash.
+    if (node && q.hitAt && s.now - q.hitAt < healthFlashMs && flashedAt[q.i] !== q.hitAt) {
+      const meter = node.querySelector('.elf-health')
+      if (meter) {
+        flashedAt[q.i] = q.hitAt
+        meter.classList.add('hit')
+        setTimeout(() => meter.classList.remove('hit'), healthFlashMs)
+      }
+    }
+    return node
   }
   function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, s: World) {
     if (speaking.has(q.id)) cls += ' speaking'
@@ -1052,10 +1070,10 @@ export function dayView(
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
     const title = name + toy + distance
-    const row = q.hp
-      ? '<span class="elf-vitals"><span>' + title + '</span>' + healthBar(q, now) + '</span>'
+    const row = injured(q)
+      ? '<span class="elf-vitals"><span>' + title + '</span>' + healthBar(q) + '</span>'
       : title
-    if (tag(q, labelHeight(s, q, stacked), row, cls, stacked)) return
+    if (elfTag(s, q, row, cls, stacked)) return
 
     direction(p, q, name + distance, cls, q.y >= p.y)
   }
@@ -1118,16 +1136,16 @@ export function dayView(
     }
     const load = carried(s, p.id)
     const riding = p.horse && riderSlot(s, p.id)
-    if (p.hp > 0 && p.hp < tune.maxHealth) {
+    if (injured(p)) {
       const stacked = !!p.on || !!above(s, p)
-      tag(p, labelHeight(s, p, stacked), icon('heart') + healthBar(p, s.now), 'own-health', stacked)
+      elfTag(s, p, icon('heart') + healthBar(p), 'own-health', stacked)
     }
     for (const q of others) {
       // Rescue markers already name their targets. Leave shared handles
-      // and seats clear of duplicate names, but still show health.
+      // and seats clear of duplicate names, but still show injuries.
       if (!q.connected || q.id === guide?.playerId) continue
       if (load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))) {
-        tag(q, labelHeight(s, q, false), healthBar(q, s.now))
+        if (injured(q)) elfTag(s, q, healthBar(q))
         continue
       }
       teammate(
