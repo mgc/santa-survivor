@@ -229,17 +229,33 @@ try {
   await text('#shift-ribbon', '5 days until Christmas!')
   const openedAt = await page.evaluate(() => performance.now())
   await hidden('#lesson')
+  await text('#start-keys', 'Double-click to capture the mouse')
+  await text('#start-keys kbd', 'L')
   const clock = page.locator('#clock .plaque')
   await text('#clock .plaque small', 'Dec 20')
   const initialTime = await clock.locator('#time').innerText()
   const clockFrame = await clock.boundingBox()
+  for (const [width, height] of [
+    [1024, 600],
+    [800, 600],
+    [612, 440],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fit('#start-keys,#belt,#context')
+    await unobstructed('#start-keys,#belt,#context')
+  }
   await sizes(async () => {
+    await unobstructed('#start-keys,#belt,#context')
     await unobstructed('#shift-ribbon,#clock,#order')
     await unobstructed('#clock,#room')
   })
   await text('#lesson', 'wood')
   await visible('#shift-ribbon')
   await shot('opening-with-guide')
+  await hidden('#start-keys')
+  const hintMs = (await page.evaluate(() => performance.now())) - openedAt
+  assert(hintMs >= 5300 && hintMs <= 6900, `Fullscreen hint lasted ${hintMs} ms`)
   await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 12_000 })
   const ribbonMs = (await page.evaluate(() => performance.now())) - openedAt
   assert(ribbonMs >= 9000 && ribbonMs <= 11_000, `Morning ribbon lasted ${ribbonMs} ms`)

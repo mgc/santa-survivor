@@ -95,11 +95,8 @@ async function checkLobby() {
     await page.waitForSelector('#enable-sound')
     await shot(red, 'waiting')
     const original = page.viewportSize()
-    await page
-      .locator('#lobby-keys')
-      .filter({ hasText: 'Double-click to capture the mouse' })
-      .waitFor()
-    assert.equal(await page.locator('#lobby-keys kbd').innerText(), 'L')
+    assert(await page.locator('#start-keys').isHidden())
+    assert.doesNotMatch(await page.innerText('#lobby'), /Double-click to capture/)
     for (const [width, height] of [
       [1280, 720],
       [1024, 600],
@@ -107,16 +104,8 @@ async function checkLobby() {
       [612, 440],
     ]) {
       await page.setViewportSize({ width, height })
-      const [help, panel, letter] = await fit(red, [
-        '#lobby-keys',
-        '#lobby .panel',
-        '#santa-letter',
-      ])
-      assert(help.left + help.width <= panel.left, 'hint overlaps ready panel at ' + width)
-      assert(
-        help.left >= letter.left + letter.width || help.top >= letter.top + letter.height,
-        'hint overlaps letter at ' + width,
-      )
+      const [panel, letter] = await fit(red, ['#lobby .panel', '#santa-letter'])
+      assert(letter.left + letter.width <= panel.left)
     }
     await page.setViewportSize({ width: 320, height: 640 })
     const [title, buttons] = await fit(red, ['#lobby .wordmark', '#room', '#info', '#controls'])
@@ -232,9 +221,18 @@ async function checkLobby() {
       assert(!elf.p.ready)
     }
     assert.deepEqual(d.crew.map((elf) => [elf.id, elf.p.i]), seats)
+    await key(blue, 'l')
+    await blue.page.waitForFunction(() => !!document.fullscreenElement)
     await page.click('#ready')
     await blue.page.click('#ready')
     await phase(d.crew, 'working')
+    await page.waitForSelector('#start-keys')
+    await blue.page.waitForSelector('#play:visible')
+    assert(await blue.page.locator('#start-keys').isHidden())
+    await key(blue, 'l')
+    await blue.page.waitForFunction(() => !document.fullscreenElement)
+    await sleep(200)
+    assert(await blue.page.locator('#start-keys').isHidden())
     assert.equal(blue.s.day, 1)
     assert.equal(red.s.dayCrew, 2)
     assert.deepEqual(d.errors, [])
@@ -265,6 +263,14 @@ async function checkSolo() {
     await page.waitForSelector('#play:visible')
     await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#yard'))
     assert.equal(red.s.dayCrew, 1)
+    await fit(red, ['#start-keys', '#belt', '#context'])
+    await key(red, 'l')
+    await page.waitForFunction(() => !!document.fullscreenElement)
+    await page.locator('#start-keys').waitFor({ state: 'hidden', timeout: 1000 })
+    await key(red, 'l')
+    await page.waitForFunction(() => !document.fullscreenElement)
+    await sleep(200)
+    assert(await page.locator('#start-keys').isHidden())
     await key(red, 'h')
     await page.getByRole('button', { name: 'Restart Game' }).click()
     await fit(red, ['#restart-game', '#restart-yes'])

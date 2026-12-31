@@ -73,6 +73,7 @@ const mornings = [
 ]
 // Includes the unfurl and fade.
 const morningMs = 10_000
+const startKeysMs = 6000
 const guidanceMs = 4000
 const praiseMs = 5500
 
@@ -290,6 +291,8 @@ export function createHud(
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
     play = el('#play'),
+    startKeys = el('#start-keys'),
+    fullscreen = matchMedia('(display-mode: fullscreen)'),
     ribbon = el('#shift-ribbon'),
     prompt = el('#prompt'),
     note = el('#note')
@@ -429,7 +432,7 @@ export function createHud(
   function reset(time: number) {
     begun = time
     ribbonLeft = lastVisible = 0
-    ribbon.hidden = true
+    ribbon.hidden = startKeys.hidden = true
     notice = 0
     station.close()
     pinned = guide = undefined
@@ -700,7 +703,16 @@ export function createHud(
     preview?: LobbyPreview,
   ) {
     if (!fps.hidden) updateFps(time)
-    if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
+    const morning = !s.drill && !state && s.phase === 'working'
+    // The first shift gets one hint. Leaving fullscreen never brings it back.
+    if (morning && s.day === 1 && (previous?.phase === 'waiting' || now - s.started < 1000))
+      startKeys.hidden = false
+    if (
+      !startKeys.hidden &&
+      (time - begun >= startKeysMs || document.fullscreenElement || fullscreen.matches)
+    )
+      startKeys.hidden = true
+    if (morning && now - s.started < 1000) {
       const left = s.days - s.day
       const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'
       const warning =

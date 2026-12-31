@@ -193,7 +193,7 @@ On the separate arrow keys, **←** attacks, **→** snatches, **↑** opens the
 | Input | Use |
 | --- | --- |
 | WASD, Space | Move relative to the camera, jump with your load |
-| Drag, double-click, Esc | The game tries to capture the mouse at the start of play. Double-click in the yard to capture it again. Esc releases it. You can also drag to look around |
+| Drag, double-click, Esc | A six-second reminder appears at the start of day one unless you’re in fullscreen. The game tries to capture the mouse when play starts. Double-click in the yard to capture it again. Esc releases it. You can also drag to look around |
 | E | When downed on snow, tap for one snow angel or hold to keep sweeping. Hold for 0.7 seconds to revive a fallen elf or free a trapped teammate. Tap to gather, unload, take, wrap, deliver, place, heal a friend with Hand Jam or drink |
 | Tab | Open the nearby station, even with an item ready in the chute. Choose paper at the wrapping table |
 | 1, 2, 3 | Stow, equip or swap gear, food or an unwrapped Walkie Talkie. Picking up an item stows what you’re holding or drops it if the belt is full |

@@ -167,49 +167,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #santa-letter p + p {
   margin-top: 0.55em;
 }
-#lobby-keys {
-  position: absolute;
-  bottom: var(--inset);
-  left: 55%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 29vw;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.45em 0.86em;
-  padding: 0.58em 0.84em;
-  border-radius: 0.58em;
-  border: 1px solid #f2cd8580;
-  background: #091f30e8;
-  font: 600 max(12px, 0.7rem)/1.24 var(--sans);
-  text-align: center;
-  text-wrap: balance;
-}
-#lobby-keys span {
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
-}
-#lobby-keys svg {
-  width: 1.18em;
-  flex: none;
-  fill: none;
-  color: var(--gold);
-  stroke: currentColor;
-  stroke-width: 1.7;
-}
-@media (min-width: 591px) and (max-width: 950px) {
-  #lobby-keys {
-    transform: none;
-    left: var(--inset);
-    max-width: calc(100% - 20rem - 3 * var(--inset));
-  }
-  #santa-letter {
-    bottom: 6.1rem;
-  }
-}
 #lobby .panel {
   position: absolute;
   right: var(--inset);
@@ -709,6 +666,70 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   outline: 2px solid #ffb762;
   outline-offset: 0.4rem;
 }
+/* Make room between the two bottom corners just for the opening hint. */
+#play-controls:has(#start-keys:not([hidden])) {
+  position: absolute;
+  inset: auto var(--inset) var(--inset);
+  display: grid;
+  grid-template-columns: 38fr 30fr 28fr;
+  align-items: end;
+  gap: 0.45rem;
+}
+#play-controls:has(#start-keys:not([hidden])) :is(#belt, #context) {
+  position: static;
+  min-width: 0;
+}
+main:has(#fps:not([hidden])) #start-keys {
+  margin-bottom: 1.5rem;
+}
+#start-keys {
+  justify-self: center;
+  width: max-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45em 0.86em;
+  padding: 0.58em 0.84em;
+  border-radius: 0.58em;
+  border: 1px solid #f2cd8580;
+  background: #091f30e8;
+  font: 600 max(12px, 0.7rem)/1.24 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+}
+#start-keys span {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+#start-keys svg {
+  width: 1.18em;
+  flex: none;
+  fill: none;
+  color: var(--gold);
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+@media (max-width: 950px) {
+  #play-controls:has(#start-keys:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #start-keys {
+    grid-area: 1 / 1 / 2 / -1;
+    min-width: 0;
+  }
+}
+@media (min-width: 591px) and (max-width: 950px) {
+  #start-keys {
+    grid-column: 1;
+    justify-self: start;
+  }
+  #play-controls:has(#start-keys:not([hidden])) #context {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
 #belt,
 #context {
   position: absolute;
@@ -719,11 +740,13 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   font-size: 0.88rem;
 }
 #belt {
+  justify-self: start;
   left: var(--inset);
   max-width: 46vw;
   flex-wrap: wrap;
 }
 #context {
+  justify-self: end;
   right: var(--inset);
   max-width: 42vw;
   flex-direction: column;
@@ -1333,12 +1356,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   }
 }
 @media (max-width: 590px) {
-  #lobby-keys {
-    position: static;
-    flex: none;
-    transform: none;
-    max-width: 94%;
-  }
   #lobby-you {
     display: none;
   }
