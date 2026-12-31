@@ -211,7 +211,7 @@ function sledTip(s: World) {
   const cost = priceFor(s, id)
   const tip =
     id === 'walk'
-      ? 'Unlock Walk faster first, then get the Sled for ' + points(priceFor(s, 'sled')) + '.'
+      ? `Unlock ${designs.walk.name} first, then get the Sled for ${points(priceFor(s, 'sled'))}.`
       : chosen
         ? 'Craft it tomorrow at the Workbench.'
         : cost > s.bank

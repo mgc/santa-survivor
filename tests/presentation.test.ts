@@ -354,9 +354,27 @@ test('chocolate arcs move, shower the drinker, then stop until the shared refill
   assert(rain.visible && rain.count > 0 && span() < 0.8)
 })
 
-test('Thirty-six simultaneous turrets and an oversized burst fit the bounded tracer buffer', async () => {
+async function turretScene() {
   const models = await loadModels()
-  const { visitor } = await import('../src/visitor.ts')
+  const { turretEffects } = await import('../src/turret.ts')
+  const scene = new T.Scene()
+  const iron = new T.SphereGeometry(0.29)
+  models.meshes.set('IronShot', iron)
+  const fx = turretEffects(scene, models)
+  const group = scene.children[0]
+  const balls = group.children.find(
+    (o) => o instanceof T.Mesh && o.geometry === iron,
+  ) as T.InstancedMesh
+  const sparks = group.children.find(
+    (o) => o instanceof T.InstancedMesh && o !== balls,
+  ) as T.InstancedMesh
+  const smoke = group.children.find(
+    (o) => o instanceof T.Mesh && !(o instanceof T.InstancedMesh),
+  ) as T.Mesh<T.InstancedBufferGeometry>
+  return { fx, group, balls, sparks, smoke }
+}
+
+test('Thirty-six simultaneous turrets and an oversized burst fit the cannonball, smoke and spark buffers', async () => {
   const { spawnEnemy } = await import('../src/game/combat.ts')
   const { place } = await import('../src/game/inventory.ts')
   const { bearing, forward } = await import('../src/game/geometry.ts')
@@ -376,19 +394,82 @@ test('Thirty-six simultaneous turrets and an oversized burst fit the bounded tra
   t.step()
   assert.equal(s.flashes.filter((f) => f.kind === 'turret').length, 36)
   assert(s.flashes.length <= tune.maxFlashes)
-  const scene = new T.Scene(),
-    render = visitor(scene, models)
-  s.enemies = [] // test just the effects buffer in isolation
-  render(s, s.now, 1 / 60, a)
-  const lines = scene.children.find((o) => o instanceof T.LineSegments) as T.LineSegments
-  assert.equal(lines.geometry.drawRange.count, 72)
-  s.flashes = Array(tune.maxFlashes + 16).fill(s.flashes.find((f) => f.kind === 'turret'))
-  render(s, s.now, 1 / 60, a)
-  assert.equal(lines.geometry.drawRange.count, 2 * tune.maxFlashes)
+  const { fx, group, balls, sparks, smoke } = await turretScene()
+  const flashes = s.flashes.filter((f) => f.kind === 'turret')
+  assert(!s.flashes.some((f) => f.kind === 'hit'), 'no second spray at launch')
+  assert(flashes.every((f) => f.enemyId === boss.id))
+  const travel = flashes.reverse().map((f) => fx.fire(f, s.now))
+  assert.equal(fx.impactAt(boss.id, boss.hitAt), s.now + Math.min(...travel) * 1000)
+  fx.update(s, s.now)
+  assert.equal(balls.count, 36)
+  assert.equal(sparks.count, 0)
+  assert(smoke.visible && smoke.geometry.instanceCount > 36)
+  s.flashes = Array(tune.maxFlashes + 16).fill(flashes[0])
+  for (const f of s.flashes) fx.fire(f, s.now)
+  fx.update(s, s.now)
+  assert.equal(balls.count, tune.maxFlashes)
   t.step()
   assert(s.flashes.length <= tune.maxFlashes)
-  render(s, s.now + 260, 1 / 60, a)
-  assert(!lines.visible)
+  fx.update(s, s.now + 275)
+  assert(!balls.visible && sparks.visible)
+  assert(sparks.count <= sparks.instanceMatrix.count)
+  assert(smoke.geometry.instanceCount <= smoke.geometry.getAttribute('origin').count)
+  fx.update(s, s.now + 850)
+  assert(!group.visible)
+})
+
+test('a late turret shot leaves the angled bore, arcs to its target and bursts once', async () => {
+  const { fx, group, balls } = await turretScene()
+  const s = newWorld()
+  const d = {
+    kind: 'turret' as const,
+    x: -6,
+    z: 7,
+    yaw: 0.45,
+    id: 8,
+    fireAt: 500,
+    hitAt: 0,
+    hp: 85,
+  }
+  const from = { x: d.x, z: d.z }
+  const f = { x: -5, z: -5, kind: 'turret' as const, id: 21, from, at: d.fireAt, enemyId: 7 }
+  const gun = new T.Group(),
+    base = new T.Group()
+  base.add(gun)
+  base.position.set(d.x, elevation(d.x, d.z), d.z)
+  base.rotation.y = -d.yaw
+  const matrix = new T.Matrix4()
+  const pos = () => {
+    balls.getMatrixAt(0, matrix)
+    return new T.Vector3().setFromMatrixPosition(matrix)
+  }
+  const now = f.at + 365
+  const travel = 1000 * fx.fire(f, now)
+  assert(travel > 200 && travel < 300)
+  assert.equal(fx.impactAt(7, f.at), now + travel)
+  assert.equal(fx.impactAt(8, f.at), f.at)
+  fx.aim(gun, d, now)
+  fx.update(s, now)
+  const muzzle = gun.localToWorld(new T.Vector3(0, 0.345, -1.029))
+  assert(muzzle.distanceTo(pos()) < 0.00001)
+  assert.equal(balls.count, 1, 'a remote client sees the shot even with a late packet')
+  fx.aim(gun, d, now + 45)
+  assert(gun.localToWorld(new T.Vector3(0, 0.345, -1.029)).distanceTo(muzzle) > 0.2)
+  fx.update(s, now + travel / 2)
+  const end = new T.Vector3(f.x, elevation(f.x, f.z) + 1.04, f.z)
+  const front = new T.Vector3(f.x - d.x, 0, f.z - d.z).normalize()
+  end.addScaledVector(front, -0.543) // guard plus shot radii
+  assert(pos().y > (muzzle.y + end.y) / 2 + 0.15)
+  fx.update(s, now + travel - 1)
+  assert(pos().distanceTo(end) < 0.05)
+  fx.update(s, now + travel + 1)
+  assert(!balls.visible && group.visible)
+  fx.reset()
+  assert(!group.visible)
+  assert.equal(fx.impactAt(7, f.at), f.at)
+  assert.equal(fx.fire({ ...f, ...from }, now), 0)
+  fx.update(s, now)
+  assert(!balls.visible && group.visible, 'point blank shots burst without a backwards flight')
 })
 
 test('At a walk, a run and with upgraded boots, the planted foot holds its contact point', async () => {

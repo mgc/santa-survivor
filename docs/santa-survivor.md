@@ -46,7 +46,7 @@ Open **Your elf** from the pencil in your **You** tile in the lobby or from **Wo
 
 Once your elf appears, you can play in the snow before or after choosing Ready. Use **WASD** to walk, **Space** to jump and **F** to slap. You can click the yard to focus the game. The view stays on the lineup and Santa’s note remains visible. Mouse look and the right stick unlock when the shift starts. You can slap every **0.3 seconds** in the lobby. A slightly early tap queues one follow-up. Each hit takes **5 HP** from the other elf. At zero you can crawl, tap **E** on snow to make a snow angel and still choose Ready. Reviving teammates is only available during play. Everyone starts the first shift at full health, right where they ended up.
 
-Any elf can choose the shared difficulty and calendar in the lobby. Everyone keeps their ready mark when either changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts when everyone connected is ready. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
+Any elf can choose the shared difficulty and calendar in the lobby. Everyone keeps their ready mark when either changes. A lone elf can choose **Start** and then **Continue**. With two or more elves, the shift starts immediately when everyone connected is ready. With five or more elves, a five-second countdown begins when just one elf is still deciding and the lobby is at least 30 seconds old. The countdown stops if two elves are undecided or the crew drops below five. **I** copies an invite that works throughout the run, including upgrades, the siege and replay. Each dawn fixes that day’s crew size for orders and danger. A late arrival can help immediately without increasing today’s quota.
 
 A disconnected elf leaves their load behind during play. Their seat and belt are held for 30 seconds after the loss is detected. They can return in the same tab. If the seat expires, the gear drops and a new elf can join. Absent elves do not vote. If the whole crew disconnects, a visitor can host the same game after five seconds of silence while the other elves still have time to return. This requires a free seat. A returning host rejoins as a player.
 
@@ -90,17 +90,19 @@ The guide follows the actual toy, carrier or recoverable drop. If another elf ta
 
 ### Station plan
 
-The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill and wrapping table**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
+The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill, wrapping table and Snack bar**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
 
-### Cabin kitchen
+Press **E** on the rug or at the side door to leave the cabin. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. The cabin closes during Santa’s siege.
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
+### Snack bar
+
+Follow the **Snack bar** pin to the red counter at the right end of the workshop. Press **E** to open the menu, or **Tab** if a pickup or snack has priority. You can keep cooking during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
 | Berry popsicle | 1 berry and 1 icicle | Move 60% faster for 30 seconds. |
 | Ice cream cone | 1 pinecone, 4 berries and 1 snowball | Make toys and wrap presents twice as fast for 30 seconds. This includes your jobs already underway. Any work left when the timer runs out continues at normal speed. |
-| Hotdog | 1 block of wolf meat | Jump high enough to pick low pinecones alone for 60 seconds. |
+| Hotdog | 1 block of wolf meat | Jump high enough to pick pinecones from middle branches alone for 60 seconds. |
 | Bearrito | 1 block of bear meat and 1 berry | Carry 8 materials for 60 seconds, or 9 with the bear crown. Excess materials drop beside you when either bonus ends. |
 | Wisp cocktail | 2 berries, 4 wisps and 2 icicles | Deal 50% more damage with any handheld weapon for 60 seconds. Shots keep their strength in flight. |
 | Hand Jam | 1 wisp and 1 berry | Restore up to half the recipient’s maximum health. Face a wounded teammate and press **E** when their name appears, or turn away to eat it yourself. Revive a downed friend first. |
@@ -114,10 +116,10 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 | Hat | How to obtain it | While worn |
 |---|---|---|
 | Wolfskin hat | Craft from 1 wolf head | 2× max health |
-| Fancy crow hat | Craft from 1 crow body | Jump high enough to pick low pinecones alone while wearing it. |
+| Fancy crow hat | Craft from 1 crow body | Jump high enough to pick pinecones from middle branches alone while wearing it. |
 | Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 
-The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
+The Snack bar charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
 Learn **Recorder** after Barricade under **Defenses**. Craft it at the Workbench with **4 sticks**. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
 
@@ -128,8 +130,9 @@ Learn **Recorder** after Barricade under **Defenses**. Craft it at the Workbench
 | Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, hats, defense kits or sleds. The first ordinary item goes to a free hand. Hats, two-handled saws, big presents and extras land beside the bench. |
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
+| Snack bar | Ingredients for the selected batch | Snacks to eat, store or share with another elf. |
 
-**The Workbench, mill and kitchen use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off horses, sleds and shoulder stacks. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
+**The Workbench, mill and Snack bar use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off horses, sleds and shoulder stacks. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
 
 **Example.** Blue brings one stick and a stone to the Workbench. The axe is one stick short. Red walks up with a stick and a berry. Blue can now craft. Blue gets the axe, Red keeps the berry and neither elf has to visit the chest.
 
@@ -197,7 +200,7 @@ Unlock a design in Dream Upgrades, pay materials for each unit at the Workbench,
 | Wooden armor | Pick up with **E** to wear. Reduces damage from enemies by 25%. Can be worn with a hat and footwear. |
 | Barricade | Blocks a lane and intercepts attacks until broken. 180 health. |
 | Trap | Deals 40 damage and stuns enemies. Trapped elves are held for 10 seconds or until a teammate holds **E** nearby for 0.7 seconds. Resets in 12 seconds. 85 health. Face an armed trap from outside the jaws and press **E** to move it. It keeps its remaining health. |
-| Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 12 damage every 1.2 seconds. 85 health. |
+| Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 20 damage every 0.9 seconds. 85 health. |
 | Chocolate fountain | Face the flowing chocolate and tap E to restore full health. Each fountain serves one injured elf every 60 seconds. 85 health. |
 
 Defenses can help against wildlife as well as Santa. They stay where placed and keep their damage. The crew can craft and place more during the siege.
@@ -252,7 +255,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 **[Cannon](cannon.md)**. Pin Wisp Fen on the map and look just uphill from the pond. A solo elf can fire it in place or eat a Bearrito and haul it slowly for 60 seconds. For a team lift, two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
 
-Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
+Allow about three minutes to bring it back to camp with two elves, or two minutes with **Nimbleness** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
 
 Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa. It takes 20% of his maximum HP on Easy, 12% on Medium or 4% on Hard. The cannon takes a minute to reload.
 
@@ -266,13 +269,13 @@ The [compact valley](design/map-ideas/README.md) forms a loop. Take the west gat
 |---|---|
 | Fallen logs, sticks, stones and berries | Tap **E** at a patch or pick up loose bundles. Carry four mixed ingredients, or eight for a minute after eating a Bearrito. The bear crown adds one to either limit. Supplies near the gate are sparse. |
 | Wood | Equip an axe to mark the nearest productive oak. Four grow east of Timber Run. Aim at a tall bare trunk and click or press **C**. The first chop drops a log and leaves a notch. The second fells the tree. Chop the fallen trunk for the other fifteen logs. |
-| Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir and pinecone trees stay upright and give four sticks each. |
+| Sticks from trees | The first chop drops a stick. The second fells the tree. Chop the fallen trunk for three more sticks. The delivery fir stays upright and gives four sticks. A felled spruce also drops its unpicked cone. |
 | Ore | Equip a pickaxe to mark the nearest seam. Look for copper crowns along the Split Crown route. Each vein has 18 pieces. A hit drops one piece. A nearby barrel blast drops everything left in the vein in a loose pile. |
 | Icicles | Check the white birches in Holly Hollow and the ledges on the way to Split Crown. Press **E** to pick low icicles. Lift a friend with **Q** for the high ones or shoot them down one at a time. Each walk beneath a high cluster has a 60% chance of knocking the elf down and dropping all remaining ice. Hold **E** to revive them. |
-| Pinecones | Shoot one down with a bow or shotgun, or pick by hand. Lift a friend with **Q** and let the top elf pick with **E**. Follow two-elf markers at Holly Hollow, the uphill trails or Timber Run. Stack three elves to reach the upper branch at Timber Run and the two branches above Wisp Fen. |
+| Pinecones | One in ten small spruces has a single cone just under a branch tip. Pick low ones with **E**. Lift a friend with **Q** for the middle branches. Stack three elves for the highest cones, shoot them down or fell the tree. |
 | Wisps | At dusk, follow the drifting blue lights onto the ice in Wisp Fen. Carry them home or save them for a later console. |
 
-**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Snowshoes halve both chances. A partner can hold **E** nearby to pull you out.
+**Thin ice.** Even the closest wisp is out of reach from shore. Each running step on intact ice has a 20% chance of breaking it. Slow down with short taps or a gentle stick tilt to reduce that to 5%. Skis and snowshoes halve both chances. A partner can hold **E** nearby to pull you out.
 
 Hold left mouse or **C** to keep chopping or mining the same target. **E** picks up a landed piece. Anyone can collect while the woodcutter keeps swinging. Picking up a resource with a tool equipped stows the tool in a free belt slot or drops it nearby if the belt is full.
 
@@ -327,11 +330,11 @@ After tally on every night before Christmas Eve, a positive balance opens **Drea
 
 **Dream Upgrades** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
-The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
+The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Nimbleness**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
 
-In Quick Game, **Walk faster** and **Sled** cost six points together. **Walk faster** and **Snowshoes** cost seven solo, eight for two to four elves or nine for five to ten. Add two points for the Sled. In 12 Days, [difficulty raises each design price](difficulty-tuning.md#tuning-a-workshop-together). The dawn roster sets the shared Snowshoes price for the night, even if someone joins late.
+In Quick Game, **Nimbleness** and **Sled** cost six points together. **Nimbleness** and **Snowshoes** cost seven solo, eight for two to four elves or nine for five to ten. Add two points for the Sled. In 12 Days, [difficulty raises each design price](difficulty-tuning.md#tuning-a-workshop-together). The dawn roster sets the shared Snowshoes price for the night, even if someone joins late.
 
-For example, an Easy pair making seven toys in Quick Game earns eight points with the opening award. Buy Walk faster and Snowshoes that night. Gather six sticks and craft two pairs at the Workbench. Each wearer needs to pick up a pair.
+For example, an Easy pair making seven toys in Quick Game earns eight points with the opening award. Buy Nimbleness and Snowshoes that night. Gather six sticks and craft two pairs at the Workbench. Each wearer needs to pick up a pair.
 
 ### Unlock inventory
 
@@ -345,7 +348,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
-| Mobility | Walk faster 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
+| Mobility | Nimbleness 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
 
 Press **E** on a finished pair of snowshoes or skis to wear it. Each pair adds 30% of base speed on snow and keeps the wearer above drifts. The old pair drops beside the elf. Snowshoes grip solid ice. On skis, release **W** to glide, steer with the camera or **A/D** and brake with **S**. Steep descents can reach 24 m/s. Press **Space** during a glide to jump with your current momentum. A hard crash costs 35 HP. The skis and the item in your hand fall to the ground. Anyone can pick up the skis.
 
@@ -361,9 +364,9 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
 | Magic wand | 6 | Pickaxe | 1 stick + 1 ore |
 | Recorder | 2 | Barricade | 4 sticks |
-| Sled | 2 | Walk faster | 3 wood + 1 stick |
-| Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Walk faster | 3 sticks per pair |
-| Cross-country skis | 6 | Walk faster | 2 sticks + 2 wood |
+| Sled | 2 | Nimbleness | 3 wood + 1 stick |
+| Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Nimbleness | 3 sticks per pair |
+| Cross-country skis | 6 | Nimbleness | 2 sticks + 2 wood |
 | Millinery | 4 | Cross-country skis | 1 wolf head or 1 crow body, depending on the hat |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
 | Bone knife | 2 | Sharpened candy cane | 1 bone |
@@ -400,8 +403,8 @@ Read the eyes, shoulders, jaws and raised weapons. Bites, tin guard swings and c
 
 | Threat | When and where | Easy behavior |
 |---|---|---|
-| Three crows | 80% chance at Timber Run on days 2–4 in Quick Game or 2–11 in 12 Days | Approach the roost and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Take a fallen crow to the Workbench to craft a hat with Millinery. |
-| Workbench crows | 25% chance each morning from day 4 in Quick Game or day 9 in 12 Days, until the first attack | Three crows take turns diving at elves within six metres of the Workbench. They leave when everyone nearby is down or has fled. Killing the flock also ends the encounter for the rest of the game. |
+| Three crows | 80% chance at Timber Run on days 2–4 in Quick Game or 2–11 in 12 Days | Come within 12 m of the arch and the flock rises, caws and dives. Each hit costs 15 health. Cut sharply, jump, dodge, guard or leave the ridge. A bow or shotgun can bring down a perched or flying crow. Take a fallen crow to the Workbench to craft a hat with Millinery. |
+| Workbench crows | 25% chance each morning from day 4 in Quick Game or day 9 in 12 Days, until the first attack | Approaching the Workbench brings three crows into the yard. The workshop roof shelters elves from dives. The flock stays until every standing elf has left the yard. Killing the flock also ends the encounter for the rest of the game. |
 | Wolf | Dusk every day, with more hunters for larger crews and two extra from day three, sometimes paired | 92 health. A 36-damage bite can down an elf in three hits. A wounded wolf can follow a miss with a faster bite. |
 | Bear | The ridge encounter has a 40% bear chance, rising to 80% from day four onward. A second hunting area has a bear from day two. | 144 health. Look for the crooked gold paper crown. Bites deal 52 damage and wind up faster at half health. |
 | Tin guard | Siege, including reinforcements | 48 health. A raised arm gives 0.48 seconds’ warning before a 24-damage swing. |
@@ -426,6 +429,8 @@ The final bell closes delivery. Once the square is safe, the crew settles the sc
 | **Freedom** | Work remains, but the crew drives Santa to the marked retreat threshold. | Santa flees alive up Timber Run as the crew celebrates at the barricade. |
 | **Defeat** | Every elf is down at once, during any shift or the siege. | Hold on the fallen crew where they lost. An early loss shows the unfinished shift. A siege loss closes with “Santa’s reign of terror continues.” |
 
+The crew stats appear five seconds into Vacation or Freedom, and two seconds into Defeat.
+
 ### The last stand
 
 After a short final tally, the crew regroups at full health. The chest, Workbench, equipment, sleds and placed defenses remain useful. Toy production, wrapping and delivery are closed. Horned, Krampus-like Santa advances with tin guards. Reinforcements keep coming. Waiting him out cannot win.
@@ -436,7 +441,7 @@ Santa retreats at about 16% health. A pair needs 78 close shotgun hits on Easy, 
 
 During a campaign, any elf can open **Controls** with **H**, choose **Restart Game** and confirm **Yes** to end the run for everyone. Everyone keeps their seat and invite. **No** or **Esc** cancels the restart.
 
-After an ending, all connected elves must choose **Play again** to return to the same room’s lobby. A lone elf can return with one click. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
+After an ending, choose **Play again** to return to the same room’s lobby. If everyone votes, including a solo player, you return immediately. When just one elf is still deciding, a five-second countdown begins after a three-second pause. It stops if two or more elves are undecided. Both options reset the lobby to Easy Quick Game and clear all ready marks. Choose a difficulty and start a fresh campaign from the lobby.
 
 ### Crew stats
 
@@ -501,7 +506,7 @@ Press **L** for fullscreen. The game tries to capture the mouse when play starts
 | Try this with friends | Expected result |
 |---|---|
 | Make a car, drop it, have another elf wrap it and slap the carrier at the roots. | A single wrapped parcel is recoverable. Only deliberate delivery moves the order. |
-| With two elves on Easy Quick Game, end day one empty-handed. Repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes 24 toys. The second earns six, enough for Walk faster and then Sled, and owes eight cars, ten trains and one pine bird. Both already know Axe. |
+| With two elves on Easy Quick Game, end day one empty-handed. Repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes 24 toys. The second earns six, enough for Nimbleness and then Sled, and owes eight cars, ten trains and one pine bird. Both already know Axe. |
 | Leave a fancy gift on the shelf overnight, then deliver it as an extra. | Production scores on the first day. Extra and quality score on the second. |
 | Leave a mill cycle and a fold unfinished at the bell. | Both resume in the morning without another charge. Neither gift counted as delivered. |
 | Make up an earlier miss on Christmas Eve. Repeat with the same score and one missing car. | The clear list earns Vacation. The outstanding car starts the siege. |

@@ -19,17 +19,14 @@ export const yardYaw = Math.PI / 2
 export const doorstep = { x: porchDoor.x, z: -1.75 }
 // Interior poses are in camera-local metres. The stage and camera turn
 // together to look east, from the red bed toward the stove wall.
-export const kitchen = { x: loftX + 2.31, z: -0.84 }
 export const bed = { x: loftX - 4.48, z: 0.25 }
 export const bedside = { x: loftX - 2.56, z: 0.81 }
 export const exitMat = { x: loftX + 1.48, z: 4.68 }
 export const sideDoor = { x: loftX + 5.88, z: 2.5 }
-export const entry = { x: kitchen.x, z: 3.46 }
-// The stove, bed and counter share a straight, unobstructed aisle.
+export const entry = { x: loftX + 2.31, z: 3.46 }
+// The stove and bed share a straight, unobstructed aisle.
 export const floor = { left: loftX - 6.13, right: loftX + 6.06, north: 0.18, south: 5.18 }
 
 export const onExitMat = (p: Vec) =>
   indoors(p) && (p.z >= 4.02 || (p.x > loftX + 4.88 && p.z > 1.5))
 export const atBed = (p: Vec) => indoors(p) && p.x < loftX - 2.68 && p.z <= 1.97
-export const atCounter = (p: Vec) =>
-  indoors(p) && p.x >= loftX - 0.8 && p.z <= 1.81 && !onExitMat(p)

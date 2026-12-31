@@ -127,7 +127,7 @@ export function onSnow(p: Vec) {
   return !indoors(p) && !onDeck(p.x, p.z) && !onBridge(p.x, p.z) && !onIce(p.x, p.z)
 }
 
-// The crew learns Walk faster together. Snow support belongs to the
+// The crew learns Nimbleness together. Snow support belongs to the
 // wearer, including at the handles of a sled or a shared load.
 export function walkingMultiplier(s: World, at: Vec, p: Elf, now = s.now, packed = 0) {
   let k = 1

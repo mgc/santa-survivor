@@ -4,6 +4,8 @@ import { Trial, type Choice } from './simulation.ts'
 import { bearing, dist, forward, type Vec } from '../src/game/geometry.ts'
 import { clear, crossesBox, free } from '../src/game/movement.ts'
 import { footprint, logPatch, timberTarget } from '../src/game/timber.ts'
+import { benchCrow } from '../src/game/crow-flight.ts'
+import { approach } from '../src/game/trail-network.ts'
 import { pathTo, Pursuit } from '../src/game/navigation.ts'
 import { designIds, buyBlock, type Design } from '../src/game/designs.ts'
 import {
@@ -197,6 +199,9 @@ export class Expedition {
     const s = this.s
     if (this.patrol++ % 2 !== 0) return
     const threats = s.enemies.filter((e) => e.hp && inSquare(e))
+    // A crew without bows can clear a Workbench raid by leaving through
+    // the north gate together. Waiting under the roof only pauses dives.
+    const leave = s.phase === 'clearing' && !threats.length && s.crows.some(benchCrow)
     for (const id of this.guards) {
       const p = s.players[id]
       if (!p.hp) continue
@@ -218,7 +223,10 @@ export class Expedition {
         this.input(id, 0, 0, yaw)
         continue
       }
-      const goal = enemy ?? friend ?? { x: 5 + Math.floor(p.i / 2), z: 1 + (p.i % 2) }
+      const goal =
+        enemy ??
+        friend ??
+        (leave ? approach('lane', 2 + p.i * 0.8) : { x: 5 + Math.floor(p.i / 2), z: 1 + (p.i % 2) })
       const dir = forward(bearing(p, this.routes.next(p, goal, tune.radius, s.now)))
       const move = dist(p, goal) > (enemy ? 1.35 : 0.25)
       this.input(p.id, move ? dir.x : 0, move ? dir.z : 0, bearing(p, goal))

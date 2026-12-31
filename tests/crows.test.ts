@@ -2,10 +2,9 @@ import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { threat } from '../src/client/signs.ts'
-import { benchCrow, timberRadius } from '../src/game/crow-flight.ts'
+import { benchCrow, timberRadius, underWorkshop } from '../src/game/crow-flight.ts'
 import {
   Flock,
-  benchRadius,
   crowDamage,
   crowDiveMs,
   crowPose,
@@ -80,7 +79,7 @@ test('the Workbench has a separate one-in-four chance on late mornings, includin
   }
 })
 
-test('both flocks hunt independently until the last standing elf leaves the Workbench', () => {
+test('both flocks hunt independently until the last standing elf leaves the yard', () => {
   const t = lateShift(4)
   const { s, a, b } = t
   const view = replica(t.game)
@@ -95,13 +94,17 @@ test('both flocks hunt independently until the last standing elf leaves the Work
   assert.equal(threat(s, b), 'Angry crows')
   assert.equal(s.crows.length, 6)
   assert.equal(view.sync().benchRaid, 'spent')
+  t.step(5 * tune.hz)
+  assert.equal(a.hp, 100)
+  assert(visitors(t).every((c) => c.mode === 'circle'))
+  t.by('a', bench, 0, 11)
   waitFor(t, () => !!incoming(t))
   assert.equal(incoming(t)?.targetId, a.id)
-  assert(!threat(s, a))
+  assert.equal(threat(s, a), 'Angry crows')
   assert.deepEqual(view.sync().crows, s.crows)
   assert.deepEqual(view.join().crows, s.crows)
-  waitFor(t, () => a.hp === 70 && b.hp === 70)
-  t.by('a', bench, 0, benchRadius + 0.1)
+  waitFor(t, () => a.hp === 70 && b.hp <= 70)
+  t.by('a', { x: -26, z: 0 }, 0, 0)
   t.step()
   assert(visitors(t).every((c) => c.mode === 'return'))
   // Even an immediate return by the crew cannot start a second raid.
@@ -119,12 +122,43 @@ test('both flocks hunt independently until the last standing elf leaves the Work
   assert.deepEqual(s.crows, [])
 })
 
+test('the roof protects even after lock-on, and a second elf can keep the raid going', () => {
+  const t = lateShift()
+  const { s, a, b } = t
+  t.by('a', bench)
+  t.by('b', bench, -1, 1.7)
+  t.step()
+  t.by('a', { x: 0, z: -1.9 }, 0, 0)
+  waitFor(t, () => !!incoming(t))
+  const c = incoming(t)!
+  assert.equal(c.targetId, a.id)
+  for (let at = c.start; at <= c.end; at += 20) assert(!underWorkshop(crowPose(c, at, s)))
+  // Still within peck distance of the committed mark.
+  t.by('a', { x: 0, z: -2.9 }, 0, 0)
+  assert(underWorkshop(a) && dist(a, c.mark!) < crowRadius)
+  t.step(5 * tune.hz)
+  assert.equal(a.hp, 100)
+  assert(visitors(t).every((q) => q.mode === 'circle'))
+  t.by('a', timber, 1, 0)
+  t.step(3 * tune.hz)
+  assert.equal(visitors(t).length, 3)
+  t.by('b', { x: -14, z: 20 }, 0, 0)
+  waitFor(t, () => b.hp < 100)
+  assert.equal(b.hp, 85)
+  assert.equal(a.hp, 100)
+  t.by('b', timber, 2, 0)
+  waitFor(t, () => !visitors(t).length)
+})
+
 test('the Workbench flock downs both workers, then leaves the area safe for a rescuer', () => {
   const t = new Trial(3, 10)
   while (t.s.day < 5) t.next()
   const { s, a, b } = t
   t.by('a', bench)
-  t.by('b', bench, 0, -1.65)
+  t.by('c', timber, 1, 0)
+  t.step()
+  t.by('a', bench, 0, 10)
+  t.by('b', bench, 2, 10)
   a.hp = 15
   b.hp = 30
   a.hitAt = b.hitAt = s.now
@@ -144,6 +178,9 @@ test('evading a Workbench pass leaves the next bird free to attack until the flo
   const t = lateShift()
   const { s, a } = t
   t.by('a', bench)
+  t.by('b', timber, 1, 0)
+  t.step()
+  t.by('a', bench, 0, 10)
   a.hand = { kind: 'axe', id: ++s.serial }
   for (const action of ['guard', 'dodge'] as const) {
     waitFor(t, () => !!incoming(t))
@@ -179,10 +216,13 @@ test('an unused roll can recur, and the bell waits for a hunting flock to leave 
   t.advance(t.s.deadline - t.s.now - 1700)
   t.s.enemies = []
   t.by('a', bench)
+  t.by('b', { x: -26, z: 0 }, 0, 0)
+  t.step()
+  t.by('a', bench, 0, 10)
   waitFor(t, () => t.s.phase === 'clearing')
   waitFor(t, () => t.a.hp === 70)
   assert.equal(t.s.phase, 'clearing')
-  t.by('a', bench, 0, 8)
+  t.by('a', { x: -26, z: 2 }, 0, 0)
   waitFor(t, () => t.s.phase === 'tally')
   assert.deepEqual(t.s.crows, [])
 })

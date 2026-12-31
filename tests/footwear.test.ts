@@ -55,6 +55,54 @@ test('skis cost two wood and two sticks per pair and land individually at the Wo
   assert.equal(s.dropped.length, 0)
 })
 
+test('unstrapping either pair gives a brief safe fall, a single drop and a free handoff', () => {
+  for (const kind of ['skis', 'shoes'] as const) {
+    const t = new Trial()
+    const { a, b, s } = t
+    t.by('a', { x: 0, z: 12 }, 0, 0)
+    const pair = (a.footwear = { id: ++s.serial, kind })
+    const axe = (a.hand = { id: ++s.serial, kind: 'axe' })
+    a.skiGlide = kind === 'skis'
+    a.vz = a.skiGlide ? -tune.skiTopSpeed : 0
+    t.send('a', 'unstrap')
+    assert.equal(a.footwear, null)
+    assert.equal(a.skiGlide, false)
+    assert(a.slip?.riseAt && !a.slip.water)
+    t.send('a', 'unstrap')
+    t.send('a', 'jump')
+    assert.equal(a.vy, 0)
+    t.step(23)
+    assert.equal(a.slip, null)
+    assert.equal(a.hp, tune.maxHealth)
+    assert.equal(a.hand, axe)
+    assert.equal(a.knock, null)
+    assert.equal(s.dropped.length, 1)
+    const [drop] = s.dropped
+    assert.deepEqual(drop.item, pair)
+    assert(dist(a, drop) <= tune.reach.drop)
+    t.by('b', drop, 0, 0.6)
+    t.ok('b', 'e')
+    assert.deepEqual(b.footwear, pair)
+    t.send('a', 'unstrap')
+    assert.equal(s.dropped.length, 0)
+    assert.equal(a.slip, null)
+  }
+})
+
+test('jumping, riding, lifting and downed elves keep their footwear', () => {
+  for (const state of [{ y: 1 }, { vy: 1 }, { sled: 1 }, { horse: 'front' }, { hp: 0 }, {}]) {
+    const t = new Trial()
+    const { a, b, s } = t
+    const pair = (a.footwear = { id: ++s.serial, kind: 'skis' })
+    Object.assign(a, state)
+    if (!Object.keys(state).length) b.on = a.id
+    t.send('a', 'unstrap')
+    assert.equal(a.footwear, pair)
+    assert.equal(s.dropped.length, 0)
+    assert.equal(a.slip, null)
+  }
+})
+
 test('changing footwear keeps the hat and full belt, and returns the old pair for another elf', () => {
   const t = new Trial()
   const { s, a, b } = t

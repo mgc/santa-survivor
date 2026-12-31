@@ -1,6 +1,48 @@
 #voice {
   white-space: nowrap;
 }
+#voice-reminder {
+  position: absolute;
+  z-index: 3;
+  top: 41%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  font: 700 max(13px, 0.95rem)/1.5 var(--sans);
+  padding: 0.48em 1.1em;
+  pointer-events: none;
+}
+@media (min-width: 591px) and (max-width: 950px) {
+  #lobby:not([hidden]) ~ #voice-reminder {
+    left: auto;
+    right: calc(20rem + 2 * var(--inset));
+    max-width: calc(100% - 20rem - 3 * var(--inset));
+    top: clamp(6.4rem, 100% - 24rem, 40%);
+    transform: translateY(-50%);
+  }
+}
+#room #voice.inviting {
+  border-color: var(--gold);
+  animation: invite-voice 0.78s ease-in-out 3;
+}
+#room #voice.inviting svg {
+  stroke: currentColor;
+}
+@keyframes invite-voice {
+  50% {
+    color: #102831;
+    background: var(--gold);
+    box-shadow: 0 0 1em #ffc365;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #room #voice.inviting {
+    animation: none;
+    box-shadow: 0 0 0.55em #ffc365;
+  }
+}
 #voice.mic-live,
 #room:has(.mic-live) ~ #modal [data-voice-menu] {
   color: var(--mint);

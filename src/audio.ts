@@ -38,7 +38,6 @@ const names = [
   'paper',
   'wisp',
   'ominous',
-  'shot',
   'shotgun',
   'rack',
   'sled',

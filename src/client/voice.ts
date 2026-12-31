@@ -26,6 +26,7 @@ function savedElfVoice() {
 
 export function voiceChat(toast: (message: string) => void) {
   const button = el<HTMLButtonElement>('#voice')
+  const reminder = el('#voice-reminder')
   const dialog = el<HTMLDialogElement>('#voice-dialog')
   const close = el('#voice-close')
   const modes = dialog.querySelectorAll<HTMLButtonElement>('[data-voice]')
@@ -61,6 +62,35 @@ export function voiceChat(toast: (message: string) => void) {
   let quiet = false
   let expiry: number | undefined
   let renderAt = 0
+
+  // Only listen for the existing two-second heartbeats. No microphone,
+  // WebRTC connection or saved presence is needed to invite a new elf.
+  const peers = new Map<string, { session: string; seen: number }>()
+  let reminded = false
+  let hideAt = 0
+
+  function dismissReminder() {
+    reminded = true
+    peers.clear()
+    reminder.hidden = true
+    button.classList.remove('inviting')
+  }
+
+  function remind(world: World, time: number) {
+    if (reminded || (!peers.size && reminder.hidden)) return
+    for (const [id, peer] of peers)
+      if (!world.players[id]?.connected || time - peer.seen > 8000) peers.delete(id)
+    const eligible = peers.size && (world.phase === 'waiting' || live(world))
+    if (!reminder.hidden) {
+      if (!eligible || time >= hideAt) dismissReminder()
+      return
+    }
+    if (!eligible || document.hidden || !world.players[room.sessionId]?.connected) return
+    if (!el('#loading').hidden || !el('#modal').hidden || document.querySelector('dialog[open]')) return
+    reminder.hidden = false
+    button.classList.add('inviting')
+    hideAt = time + 5500
+  }
 
   function hint() {
     if (preparing) return 'Preparing elf voice…'
@@ -445,6 +475,7 @@ export function voiceChat(toast: (message: string) => void) {
     talk,
     release,
     open() {
+      dismissReminder()
       closeKey(close)
       dialog.showModal()
       renderAt = 0
@@ -452,10 +483,19 @@ export function voiceChat(toast: (message: string) => void) {
     },
     attach(session: Session) {
       room = session
-      room.on('voice', (m) => mesh?.receive(m))
+      peers.clear()
+      reminded = false
+      room.on('voice', (m) => {
+        if (mesh) return mesh.receive(m)
+        if (reminded || mode) return
+        if (m.kind === 'hello') peers.set(m.id, { session: m.session, seen: performance.now() })
+        if (m.kind === 'bye' && peers.get(m.id)?.session === m.session) peers.delete(m.id)
+      })
       button.hidden = false
     },
     pause() {
+      peers.clear()
+      if (!reminder.hidden) dismissReminder()
       if (!preparing) cancelRequest()
       if (!mesh) return
       mesh.close()
@@ -479,6 +519,7 @@ export function voiceChat(toast: (message: string) => void) {
       publish()
     },
     update(people: Elf[], world: World, view: Matrix4, time: number) {
+      remind(world, time)
       if (!mix && !dialog.open) return
       const conditions = voiceConditions(world, people[0])
       if (mix) {

@@ -115,17 +115,6 @@
           <button id="ready" class="gold"></button>
           <small id="decision"></small>
         </section>
-        <footer id="lobby-keys">
-          <span><kbd>L</kbd> Fullscreen</span>
-          <span>
-            <svg viewBox="0 0 20 24" aria-hidden="true">
-              <rect x="3" y="1.8" width="14" height="20.4" rx="7" />
-              <path d="M10 2v8H3m7 0h7" />
-              <path d="M9 3v6H4a6 6 0 0 1 5-6" fill="currentColor" stroke="none" />
-            </svg>
-            Double-click to capture the mouse
-          </span>
-        </footer>
       </div>
       <div id="santa-hits" aria-hidden="true"></div>
       <div id="play" hidden>
@@ -138,8 +127,21 @@
         <div id="guide" hidden></div>
         <div id="mill" class="plaque" hidden></div>
         <div id="prompt" class="plaque" hidden></div>
-        <div id="belt"></div>
-        <div id="context"></div>
+        <div id="play-controls">
+          <div id="belt"></div>
+          <footer id="start-keys" hidden>
+            <span><kbd>L</kbd> Fullscreen</span>
+            <span>
+              <svg viewBox="0 0 20 24" aria-hidden="true">
+                <rect x="3" y="1.8" width="14" height="20.4" rx="7" />
+                <path d="M10 2v8H3m7 0h7" />
+                <path d="M9 3v6H4a6 6 0 0 1 5-6" fill="currentColor" stroke="none" />
+              </svg>
+              Double-click to capture the mouse
+            </span>
+          </footer>
+          <div id="context"></div>
+        </div>
       </div>
       <aside id="room" hidden>
         <button id="enable-sound" aria-label="Enable sound" title="Enable sound" hidden>
@@ -204,6 +206,9 @@
           ><span>Invite</span> <kbd>I</kbd>
         </button>
       </aside>
+      <div id="voice-reminder" class="plaque" role="status" hidden>
+        Press <kbd>Y</kbd> to join the other elves on voice chat
+      </div>
       <section id="modal" hidden></section>
       <div id="fps" hidden></div>
       <section id="tally" aria-labelledby="tally-heading" hidden></section>
@@ -414,7 +419,7 @@
           <li>Santa’s health, attacks and reinforcements now scale with difficulty and crew size. A solo elf faces fewer guards.</li>
           <li>Santa’s letter now fades in if the paper is still loading when the lobby opens.</li>
           <li>On High graphics, the horse’s mane and tail sway in the wind and stream back as you gallop.</li>
-          <li>Unlock Snowshoes or Cross-country skis after Walk faster. Craft skis with 2 sticks and 2 wood at the Workbench. Press E to wear a pair. Your old pair drops for a teammate.</li>
+          <li>Unlock Snowshoes or Cross-country skis after Nimbleness. Craft skis with 2 sticks and 2 wood at the Workbench. Press E to wear a pair. Your old pair drops for a teammate.</li>
           <li>Release W to glide downhill and press S to brake. On skis, Space gives you a higher jump and carries your speed through the air. A hard ski crash costs 35 HP. Pick up your skis to put them back on. Sleds turn more easily and pick up speed on steep slopes and in fresh snow.</li>
           <li>Watch for teammates at top speed on skis, a sled or a horse. If you knock someone down, hold E beside them to revive them.</li>
           <li>After a storm, drifts cover the trails and can reach your face in the woods. The snow starts to settle on the third morning.</li>

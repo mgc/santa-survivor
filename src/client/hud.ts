@@ -51,7 +51,7 @@ import { icon, installIcons } from './icons.ts'
 import { menus } from './menus.ts'
 import type { LobbyPreview } from './lobby.ts'
 import { paperPreference } from './paper.ts'
-import { el, wearBonus, html, huntingTip, swatch, txt, type Send } from './signs.ts'
+import { el, wearBonus, html, huntingTip, readyCountdown, swatch, txt, type Send } from './signs.ts'
 import { snowflake } from './snowflake.ts'
 import { results } from './results.ts'
 import type { Profile } from '../game/profile.ts'
@@ -67,11 +67,12 @@ const mornings = [
   'Lift a friend to reach the pinecones.',
   'Bring home a sled full of supplies.',
   'Stock up on wisps for the next order.',
-  'Try the kitchen for a warm meal.',
+  'Try the Snack bar for a warm meal.',
   'Keep an eye on your unfinished orders.',
 ]
 // Includes the unfurl and fade.
 const morningMs = 10_000
+const startKeysMs = 6000
 const guidanceMs = 4000
 const praiseMs = 5500
 
@@ -205,14 +206,17 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
       hint = 'Giving elves time to reconnect…'
     }
     txt(status, title)
-    txt(el('#join-hint'), hint)
+    const countdown = !preview && readyCountdown(s)
+    const message = el('#join-hint')
+    message.classList.toggle('ready-clock', !!countdown)
+    txt(message, countdown || hint)
     const vote = alone ? 'start' : p.ready ? 'cancel' : 'ready up'
     txt(
       decision,
       !p.hp
         ? keyHint(
             canMakeSnowAngel(p, s)
-              ? 'WASD to crawl · E for a snow angel'
+              ? 'WASD to crawl · Hold E for snow angels'
               : 'WASD to crawl · Full health at the start',
           )
         : !p.roaming
@@ -286,6 +290,8 @@ export function createHud(
     controls = el('#controls'),
     enableSound = el('#enable-sound'),
     play = el('#play'),
+    startKeys = el('#start-keys'),
+    fullscreen = matchMedia('(display-mode: fullscreen)'),
     ribbon = el('#shift-ribbon'),
     prompt = el('#prompt'),
     note = el('#note')
@@ -426,7 +432,7 @@ export function createHud(
   function reset(time: number) {
     begun = time
     ribbonLeft = lastVisible = 0
-    ribbon.hidden = true
+    ribbon.hidden = startKeys.hidden = true
     notice = 0
     station.close()
     pinned = guide = undefined
@@ -508,8 +514,9 @@ export function createHud(
     if (code === 'KeyE') {
       const at = target(p, s)
       if (at?.kind === 'revive') return false
-      if (at?.trap) {
-        send({ key: 'e', id: at.trap.id, choice: 'trap' })
+      const pickup = at?.defense ?? at?.barrel
+      if (pickup) {
+        send({ key: 'e', id: pickup.id, choice: at?.defense?.kind ?? 'barrel' })
         return true
       }
       if (p.hand?.kind === 'handJam' && (at?.kind === 'eat' || at?.kind === 'heal')) {
@@ -700,7 +707,16 @@ export function createHud(
     if (!fps.hidden) updateFps(time)
     // Keep the final hit alive when the siege HUD gives way to the ending.
     showHits(s, now, !station.active && !indoors(p))
-    if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
+    const morning = !s.drill && !state && s.phase === 'working'
+    // The first shift gets one hint. Leaving fullscreen never brings it back.
+    if (morning && s.day === 1 && (previous?.phase === 'waiting' || now - s.started < 1000))
+      startKeys.hidden = false
+    if (
+      !startKeys.hidden &&
+      (time - begun >= startKeysMs || document.fullscreenElement || fullscreen.matches)
+    )
+      startKeys.hidden = true
+    if (morning && now - s.started < 1000) {
       const left = s.days - s.day
       const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'
       const warning =
@@ -760,7 +776,7 @@ export function createHud(
         guide = undefined
         return
       }
-      if (pinned === 'kitchen' && indoors(p)) pinned = undefined
+      if (pinned === 'cabin' && indoors(p)) pinned = undefined
       if (pinned) {
         const landmark = places[pinned as keyof typeof places]
         const reached =
@@ -773,7 +789,7 @@ export function createHud(
         ? undefined
         : guidance(s, p, visible, pinned, requested, dismissed, trackTool)
       if (guide && indoors(guide))
-        guide = { ...places.kitchen, tip: 'Enter the cabin to collect this item.' }
+        guide = { ...places.cabin, tip: 'Enter the cabin to collect this item.' }
       const guiding = trackTool || requested || !!pinned || (learning(s) && !dismissed)
       day(s, p, visible, now, time - begun, guide, muted(), guiding)
       return

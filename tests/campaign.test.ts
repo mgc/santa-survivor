@@ -684,7 +684,7 @@ test('forced day-one award, shared buy/refund, and a hand-crafted axe after an e
   assert.equal(s.tally, null)
 })
 
-test('a pair can unlock Walk faster and Snowshoes for eight points and add Sled for two', () => {
+test('a pair can unlock Nimbleness and Snowshoes for eight points and add Sled for two', () => {
   for (const [crew, payout] of [
     [2, 8],
     [4, 9],

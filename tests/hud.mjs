@@ -229,17 +229,44 @@ try {
   await text('#shift-ribbon', '5 days until Christmas!')
   const openedAt = await page.evaluate(() => performance.now())
   await hidden('#lesson')
+  await text('#start-keys', 'Double-click to capture the mouse')
+  await text('#start-keys kbd', 'L')
   const clock = page.locator('#clock .plaque')
   await text('#clock .plaque small', 'Dec 20')
   const initialTime = await clock.locator('#time').innerText()
   const clockFrame = await clock.boundingBox()
-  await sizes(async () => {
+  async function checkStartKeys(width) {
+    const hint = await page.locator('#start-keys').boundingBox()
+    assert(
+      hint && Math.abs(hint.x + hint.width / 2 - width / 2) <= 1,
+      `Hint off center at ${width}px`,
+    )
+    await fit('#start-keys,#belt,#context')
+    await unobstructed('#start-keys,#belt,#context')
+  }
+  for (const [width, height] of [
+    [1024, 600],
+    [800, 600],
+    [640, 360],
+    [612, 440],
+    [591, 440],
+    [590, 440],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await checkStartKeys(width)
+  }
+  await sizes(async (width) => {
+    await checkStartKeys(width)
     await unobstructed('#shift-ribbon,#clock,#order')
     await unobstructed('#clock,#room')
   })
   await text('#lesson', 'wood')
   await visible('#shift-ribbon')
   await shot('opening-with-guide')
+  await hidden('#start-keys')
+  const hintMs = (await page.evaluate(() => performance.now())) - openedAt
+  assert(hintMs >= 5300 && hintMs <= 6900, `Fullscreen hint lasted ${hintMs} ms`)
   await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 12_000 })
   const ribbonMs = (await page.evaluate(() => performance.now())) - openedAt
   assert(ribbonMs >= 9000 && ribbonMs <= 11_000, `Morning ribbon lasted ${ribbonMs} ms`)
@@ -305,7 +332,7 @@ try {
   await text('#modal', 'Roll to dodge')
   await text('#modal', 'Sleds gain speed in fresh snow')
   await text('#modal', 'Interact. Hold to revive or free a friend.')
-  await text('#modal', 'Tap when downed to make a snow angel.')
+  await text('#modal', 'When downed, tap for one snow angel or hold to keep sweeping.')
   await text('#modal', 'Clear the square at the bell')
   await text('#modal', 'If everyone falls, the game ends')
   await text('[data-close] kbd', 'X')
@@ -532,7 +559,7 @@ try {
   await visible('[data-node="axe"].owned')
   await wait(1100)
   await shot('first-night')
-  mark('Dream Upgrades points to Walk faster before the sled')
+  mark('Dream Upgrades points to Nimbleness before the sled')
 
   const all = await page.locator('[data-node]').evaluateAll((nodes) =>
     nodes.map((btn) => {
@@ -591,7 +618,7 @@ try {
   await click('[data-node="walk"]')
   assert(await page.isDisabled('[data-undo="walk"]'))
   await text('#plan', 'Undo first Sled')
-  mark('Buying Walk faster opens the sled and the sled prevents an early refund')
+  mark('Buying Nimbleness opens the sled and the sled prevents an early refund')
   for (const d of [
     'pickaxe',
     'mechanical',

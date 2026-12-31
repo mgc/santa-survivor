@@ -24,7 +24,7 @@ import type { Elf } from './player.ts'
 import type { Design } from './designs.ts'
 import type { Tuning } from './tuning.ts'
 import type { Difficulty } from './difficulty.ts'
-import type { Melee, PracticeKit } from './duel.ts'
+import type { Melee, PracticeKit, TrialKind } from './duel.ts'
 
 export type Drop = Vec & {
   item: Item
@@ -257,6 +257,7 @@ export type Flash = Vec & {
   crowId?: number
   height?: number
   enemyKind?: EnemyKind
+  enemyId?: number
   weapon?: Melee
   victimId?: string
 }
@@ -265,7 +266,7 @@ export type Flash = Vec & {
 // player commands are not network state.
 export type World = {
   trial?: {
-    kind: EnemyKind | 'crows'
+    kind: TrialKind
     score: number
     divesCleared?: number
     goal: number
@@ -290,6 +291,8 @@ export type World = {
   now: number
   started: number
   deadline: number
+  // A defeat keeps its shift deadline for the final weather and scores.
+  readyDeadline: number
   day: number
   dayCrew: number
   weather: Weather
@@ -372,6 +375,7 @@ export function newWorld(
     now: 0,
     started: 0,
     deadline: 0,
+    readyDeadline: 0,
     day: 1,
     dayCrew: 0,
     weather: 'sun',

@@ -16,6 +16,8 @@ import { attackSpec, coalFlight, santaTempo } from './game/combat.ts'
 import { timberEffects } from './timber-effects.ts'
 import { rackDelay } from './game/shotgun.ts'
 import { shotgunEffects } from './shotgun.ts'
+import type { Models } from './models.ts'
+import { turretEffects } from './turret.ts'
 import { audio, screams } from './audio.ts'
 import { pan, soundDistance, type SoundPoint } from './client/spatial.ts'
 import { tallyCues } from './client/tally-timing.ts'
@@ -26,11 +28,12 @@ import { tune } from './game/rules.ts'
 // A valley can change while the tab stays open. Keep one audio context and
 // one set of sound controls, independent of the scene's particles and cues.
 let mixer: ReturnType<typeof audio> | undefined
-export function effects(s: T.Scene) {
+export function effects(s: T.Scene, models: Models) {
   const sounds = (mixer ??= audio())
   const instruments = new Set<number>()
   const timber = timberEffects(s, sounds)
   const shotgun = shotgunEffects(s)
+  const turrets = turretEffects(s, models)
   // Use the short crack at the start of the coal recording and the tearing
   // part of the wrapping sound. The swing itself plays even on a miss.
   function cut(weapon: Melee, vol: number, pitch: number, side: SoundPoint) {
@@ -126,6 +129,7 @@ export function effects(s: T.Scene) {
     if (beat(tallyCues.santa)) sounds.play('wrap', 0.21, 1.4)
   }
   return {
+    turrets,
     burst,
     door: () => sounds.play('door', 0.43, 0.97 + 0.055 * Math.random()),
     delivered(id: number, position: T.Vector3) {
@@ -187,6 +191,7 @@ export function effects(s: T.Scene) {
       silenceWarning()
       sounds.reset(dawn)
       shotgun.reset()
+      turrets.reset()
       age.fill(0)
       events.clear()
       nextBreath.clear()
@@ -888,6 +893,15 @@ export function effects(s: T.Scene) {
             sounds.play('rack', 0.23 * weight, 0.75, side, 0.16, 0, 0.61)
             break
           }
+          case 'turret': {
+            const flight = turrets.fire(f, now)
+            const source = pan(f.from)
+            const level = close(f.from)
+            sounds.play('shotgun', 0.47 * level, 0.84 * jitter, source, 0, 0, 0.29)
+            sounds.play('boom', 0.65 * level, 1.18 * jitter, source, 0.012, 0, 0.45)
+            sounds.play('powder', 0.42 * vol, 1.54 * jitter, side, flight, 0, 0.51)
+            break
+          }
           case 'cannon': {
             const level = 1 / (1 + 0.06 * soundDistance(me, f))
             sounds.play('shotgun', level, 0.67, side)
@@ -947,20 +961,15 @@ export function effects(s: T.Scene) {
             const clip = {
               wood: 'chop',
               ore: 'strike',
-              turret: 'shot',
               revive: 'wisp',
             } as const
-            sounds.play(
-              clip[f.kind],
-              0.42 * close(f.from),
-              f.kind === 'turret' ? 1.45 : 1,
-              pan(f.from),
-            )
+            sounds.play(clip[f.kind], 0.42 * close(f.from), 1, pan(f.from))
             burst(f.x, y + (f.height ?? 0.68), f.z, 16, 1.67)
           }
         }
       }
       shotgun.update(now)
+      turrets.update(state, now)
       for (let i = 0; i < count; i++) {
         const k = i * 3
         if (age[i] <= 0) {

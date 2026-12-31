@@ -3,7 +3,8 @@ import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
-import { benchCrow, ridgeOrbit, timberRadius } from '../game/crow-flight.ts'
+import { benchCrow, ridgeOrbit, timberRadius, underWorkshop } from '../game/crow-flight.ts'
+import { inSquare } from '../game/yard.ts'
 import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
 import { tune } from '../game/rules.ts'
@@ -129,8 +130,12 @@ export function threat(s: World, p: Elf) {
   // location and exact timing of the next pass to the birds' movement.
   if (
     !text &&
-    s.crows.some((c) => !benchCrow(c) && c.mode !== 'perch' && c.mode !== 'return') &&
-    dist(p, ridgeOrbit) <= timberRadius
+    s.crows.some(
+      (c) =>
+        c.mode !== 'perch' &&
+        c.mode !== 'return' &&
+        (benchCrow(c) ? inSquare(p) && !underWorkshop(p) : dist(p, ridgeOrbit) <= timberRadius),
+    )
   )
     return 'Angry crows'
   return text
@@ -175,14 +180,24 @@ export function preview(s: World, t: Toy): string {
   const quality = qualityBonus(t)
   return matchType + credit + gift + (quality ? ' · Fancy +' + quality : '') + left
 }
+
+export function readyCountdown(s: World) {
+  const left = s.readyDeadline - s.now
+  if (!s.readyDeadline || left > tune.dawnCountdown) return ''
+  const seconds = Math.max(0, Math.ceil(left / 1000))
+  return (s.phase === 'waiting' ? 'Starting in ' : 'Lobby in ') + seconds + 's'
+}
+
 export function votes(s: World) {
   const crew = online(s)
+  const countdown = readyCountdown(s)
   return (
     '<span>' +
     crew.filter((q) => q.ready).length +
     ' / ' +
     crew.length +
     ' ready</span> ' +
+    (countdown ? '<span class="ready-clock" role="timer">' + countdown + '</span>' : '') +
     crew
       .sort((a, b) => a.i - b.i)
       .map(

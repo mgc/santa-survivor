@@ -1,8 +1,8 @@
 import { Shift } from './shift.ts'
 import { spawnEnemy } from './combat.ts'
 import { santaPracticeGoal } from './damage.ts'
-import { practiceKits, trials } from './duel.ts'
-import { crowRoosts, perched } from './crows.ts'
+import { crowTrial, practiceDuration, practiceKits, trials } from './duel.ts'
+import { crowRoosts, perched, yardFlock } from './crows.ts'
 import type { Action, Elf } from './player.ts'
 import { online } from './world.ts'
 import { bearing } from './geometry.ts'
@@ -19,7 +19,7 @@ export class Sparring extends Shift {
     const s = this.s
     const trial = s.trial
     if (!trial || s.drill !== 'live') return
-    if (trial.kind === 'crows') {
+    if (crowTrial(trial.kind)) {
       for (const f of s.flashes) {
         if (f.id <= this.scored || f.crowId === undefined) continue
         this.scored = f.id
@@ -28,7 +28,7 @@ export class Sparring extends Shift {
       }
       // Count missing birds, not transient hit effects. Two elves shooting
       // the same bird must earn just one point, even after a reconnect.
-      const kills = crowRoosts.length - s.crows.length
+      const kills = trial.goal - s.crows.length
       trial.score = Math.min(trial.goal, kills + (trial.divesCleared ?? 0))
     } else {
       const foe = s.enemies[0]
@@ -40,7 +40,7 @@ export class Sparring extends Shift {
   }
   override step(now: number) {
     const s = this.s
-    s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
+    s.deadline = now + practiceDuration(s.trial?.kind)
     super.step(now)
   }
   override press(id: string, m: Action, now: number) {
@@ -73,15 +73,17 @@ export class Practice {
     s.drill = fight ? 'live' : 'ready'
     s.day = kind === 'santa' ? 5 : 2
     s.started = s.now = this.now()
-    s.deadline = s.now + (kind === 'crows' ? 141000 : 49000)
-    s.dusk = kind !== 'crows'
+    s.deadline = s.now + practiceDuration(kind)
+    s.dusk = !crowTrial(kind)
     s.serial = prev.serial
     s.orders = [{ kind: 'car', qty: 1, day: 2, done: 0 }]
     // A spent grenade leaves empty hands. Keep each player's selection for
     // the results menu and the next fight, independently of their inventory.
     s.trial = { kind, score: 0, goal: 3, kits: prev.trial?.kits ?? {} }
-    if (kind === 'crows') s.crows = crowRoosts.map((_, i) => perched(i))
-    else {
+    if (crowTrial(kind)) {
+      s.crows = kind === 'crows' ? crowRoosts.map((_, i) => perched(i)) : yardFlock(s.now)
+      s.trial.goal = s.crows.length
+    } else {
       const foe = spawnEnemy(s, kind, { x: 0, z: 0 }, fight ? 800 : 1000000)
       s.trial.goal = kind === 'santa' ? santaPracticeGoal : foe.maxHp
       s.retreat = foe.maxHp - s.trial.goal

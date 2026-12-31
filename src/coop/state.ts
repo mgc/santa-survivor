@@ -26,6 +26,7 @@ import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
 import type { HorseSlot } from '../game/mounts.ts'
+import { crowTrial, practiceDuration } from '../game/duel.ts'
 import { positionForPractice } from '../game/practice.ts'
 
 // The document is a projection of the simulation. In particular, a running
@@ -558,9 +559,9 @@ export class Projection {
       if (next.secondHorse) this.previous.secondHorse = next.secondHorse
       else delete this.previous.secondHorse
     }
-    // A practice retry reuses the branch IDs. Give the new flock its
+    // A practice retry reuses the crow IDs. Give the new flock its
     // own list so a last shot from the previous round can't hit it.
-    if (fresh && next.trial?.kind === 'crows') {
+    if (fresh && crowTrial(next.trial?.kind)) {
       edits.push((doc) => {
         doc.world.crows = next.crows
       })
@@ -944,6 +945,7 @@ export class Projection {
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
+      readyDeadline: w.readyDeadline ?? 0,
       corpses: [
         ...bodies,
         ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),
@@ -1046,7 +1048,7 @@ export class Projection {
         if (line) line.done++
         s.delivered++
       }
-    if (s.drill) s.deadline = now + (s.trial?.kind === 'crows' ? 141000 : 49000)
+    if (s.drill) s.deadline = now + practiceDuration(s.trial?.kind)
     if (freshCrew) {
       s.blood = []
       s.flashes = []

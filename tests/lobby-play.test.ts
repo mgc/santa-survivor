@@ -31,6 +31,63 @@ function lobby(count = 2) {
   return { g, people, press, move }
 }
 
+test('A lobby of five waits thirty seconds when only one elf is undecided', () => {
+  const { g, press } = lobby(5)
+  const doc = replica(g)
+  const start = g.s.started
+  assert.equal(start, 10_000)
+  press(0, 'ready')
+  press(1, 'ready')
+  assert.equal(g.s.readyDeadline, 0)
+  press(2, 'ready')
+  assert.equal(g.s.readyDeadline, 0)
+  press(3, 'ready')
+  const end = start + 35_000
+  assert.equal(g.s.readyDeadline, end)
+  assert.equal(doc.sync().readyDeadline, end)
+  assert.equal(doc.join().readyDeadline, end)
+  g.step(start + 31_000)
+  press(3, 'difficulty', { choice: 'hard' })
+  assert.equal(g.s.readyDeadline, end)
+  g.step(end - 1)
+  assert.equal(g.s.phase, 'waiting')
+  g.step(end)
+  assert.equal(g.s.phase, 'working')
+  assert.equal(g.s.readyDeadline, 0)
+  assert.equal(g.s.dayCrew, 5)
+  assert.equal(g.s.difficulty, 'hard')
+  assert.equal(g.s.started, end)
+})
+
+test('Lobby timers cancel on late joins, withdrawn votes and crews shrinking to four', () => {
+  const { g, press } = lobby(4)
+  for (const i of [0, 1, 2]) press(i, 'ready')
+  g.advance(g.s.now + 60_000)
+  assert.equal(g.s.phase, 'waiting')
+  assert.equal(g.s.readyDeadline, 0)
+  g.join('4')
+  assert.equal(g.s.readyDeadline, 0)
+  press(4, 'ready')
+  const end = g.s.now + 5000
+  assert.equal(g.s.readyDeadline, end)
+  g.join('5', end - 1)
+  assert.equal(g.s.readyDeadline, 0)
+  g.advance(end)
+  assert.equal(g.s.phase, 'waiting')
+  press(5, 'ready')
+  assert.equal(g.s.readyDeadline, end + 5000)
+  press(5, 'ready')
+  assert.equal(g.s.readyDeadline, 0)
+  g.disconnect('5', end + 1)
+  assert.equal(g.s.readyDeadline, end + 5001)
+  g.disconnect('4', end + 2)
+  assert.equal(g.s.readyDeadline, 0)
+  g.advance(end + 6000)
+  assert.equal(g.s.phase, 'waiting')
+  press(3, 'ready')
+  assert.equal(g.s.phase, 'working')
+})
+
 test('An unready elf can walk, jump and swing alone. The clock and workshop wait for Start', () => {
   const {
     g,

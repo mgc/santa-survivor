@@ -79,6 +79,29 @@ try {
   })
   await page.locator('[data-craft=fountain]:enabled').waitFor()
   await shot(red, 'recipe')
+  // First-use compilation can stall both the builder and spectators. Count
+  // links on the yard context directly, without forcing a GPU readback.
+  for (const { page } of d.crew)
+    await page.evaluate(() => {
+      const gl = document.querySelector('#yard').getContext('webgl2')
+      const link = gl.linkProgram
+      window.fountainLinks = 0
+      gl.linkProgram = function (program) {
+        window.fountainLinks++
+        return link.call(this, program)
+      }
+    })
+  const checkLinks = async (action) => {
+    // Wait for the input and a painted frame at both seats.
+    for (const { page } of d.crew) {
+      const links = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        return window.fountainLinks
+      })
+      assert.equal(links, 0, 'cold shader on ' + action)
+    }
+  }
   await craft.click()
   await both(
     (a) =>
@@ -88,12 +111,16 @@ try {
       a.s.stock.cone === 0,
     'paid kit',
   )
+  await page.locator('#modal').waitFor({ state: 'hidden' })
+  await checkLinks('craft')
   const id = red.p.hand.id
   await position(red, 0, 9)
   await prompt(red, 'Place Chocolate fountain')
   await page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 15000 })
   if (await blue.page.locator('#lesson').isVisible()) await key(blue, 'j')
   await shot(red, 'preview')
+  // The move from the bench can reveal unrelated scenery on Low.
+  for (const { page } of d.crew) await page.evaluate(() => (window.fountainLinks = 0))
   await key(red, 'e')
   await both((a) => a.s.defenses[0]?.id === id && !a.s.players[red.id].hand, 'placement')
   await prompt(red, 'Health full')
@@ -101,7 +128,8 @@ try {
   await page.locator('#note').waitFor({ state: 'hidden' })
   assert.equal(red.s.defenses[0].fireAt, 0)
   await shot(red, 'placed')
-  console.log('The full-health builder left the drink ready.')
+  await checkLinks('placement')
+  console.log('No new shader links on either client. The full-health builder left the drink ready.')
 
   const f = red.s.defenses[0]
   await position(red, f.x - 2, f.z - 1, 2.24)

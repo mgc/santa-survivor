@@ -167,49 +167,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #santa-letter p + p {
   margin-top: 0.55em;
 }
-#lobby-keys {
-  position: absolute;
-  bottom: var(--inset);
-  left: 55%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 29vw;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.45em 0.86em;
-  padding: 0.58em 0.84em;
-  border-radius: 0.58em;
-  border: 1px solid #f2cd8580;
-  background: #091f30e8;
-  font: 600 max(12px, 0.7rem)/1.24 var(--sans);
-  text-align: center;
-  text-wrap: balance;
-}
-#lobby-keys span {
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
-}
-#lobby-keys svg {
-  width: 1.18em;
-  flex: none;
-  fill: none;
-  color: var(--gold);
-  stroke: currentColor;
-  stroke-width: 1.7;
-}
-@media (min-width: 591px) and (max-width: 950px) {
-  #lobby-keys {
-    transform: none;
-    left: var(--inset);
-    max-width: calc(100% - 20rem - 3 * var(--inset));
-  }
-  #santa-letter {
-    bottom: 6.1rem;
-  }
-}
 #lobby .panel {
   position: absolute;
   right: var(--inset);
@@ -254,6 +211,23 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   font: 500 max(12px, 0.76rem)/1.38 var(--sans);
   color: var(--soft);
   text-wrap: balance;
+}
+#join-hint.ready-clock,
+#votes .ready-clock {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#votes .ready-clock {
+  margin-inline: 0.45em;
+}
+#join-hint.ready-clock {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #12343a;
+  border-radius: 0.28rem;
 }
 #roster {
   width: 100%;
@@ -692,6 +666,59 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   outline: 2px solid #ffb762;
   outline-offset: 0.4rem;
 }
+/* Equal side columns keep the opening hint centered as the corner controls change. */
+#play-controls:has(#start-keys:not([hidden])) {
+  position: absolute;
+  inset: auto var(--inset) var(--inset);
+  display: grid;
+  grid-template-columns: 1fr fit-content(40%) 1fr;
+  align-items: end;
+  gap: 0.45rem;
+}
+#play-controls:has(#start-keys:not([hidden])) :is(#belt, #context) {
+  position: static;
+  min-width: 0;
+}
+main:has(#fps:not([hidden])) #start-keys {
+  margin-bottom: 1.5rem;
+}
+#start-keys {
+  justify-self: center;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45em 0.86em;
+  padding: 0.58em 0.84em;
+  border-radius: 0.58em;
+  border: 1px solid #f2cd8580;
+  background: #091f30e8;
+  font: 600 max(12px, 0.7rem)/1.24 var(--sans);
+  text-align: center;
+  text-wrap: balance;
+}
+#start-keys span {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+#start-keys svg {
+  width: 1.18em;
+  flex: none;
+  fill: none;
+  color: var(--gold);
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+@media (max-width: 590px) {
+  #play-controls:has(#start-keys:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #start-keys {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+}
 #belt,
 #context {
   position: absolute;
@@ -702,11 +729,13 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   font-size: 0.88rem;
 }
 #belt {
+  justify-self: start;
   left: var(--inset);
   max-width: 46vw;
   flex-wrap: wrap;
 }
 #context {
+  justify-self: end;
   right: var(--inset);
   max-width: 42vw;
   flex-direction: column;
@@ -732,6 +761,18 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #belt .plaque {
   padding: 0.5em 0.76em;
   height: 2.3em;
+}
+#belt [data-unstrap] {
+  border: none;
+  font: inherit;
+  font-weight: 600;
+}
+#belt [data-unstrap]:is(:hover, :focus-visible):enabled::after {
+  background: #1a5148;
+}
+#belt [data-unstrap] kbd {
+  font-size: 0.84em;
+  margin-left: 0.28em;
 }
 #belt .hand {
   height: auto;
@@ -934,6 +975,44 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   display: block;
   height: 100%;
   transition: width 0.12s;
+}
+#labels .elf-health i {
+  background: #7af2ad;
+  border-radius: inherit;
+}
+#labels .elf-health.wounded i {
+  background: #ffca64;
+}
+#labels .elf-health.critical i {
+  background: #ff6055;
+}
+#labels .own-health {
+  padding: 0.22em 0.32em;
+  background: #061622dc;
+  border-radius: 1em;
+}
+#labels .own-health .elf-health {
+  width: 5.2em;
+  height: max(6px, 0.5em);
+  border-radius: 1em;
+  box-shadow: 0 0 0 1px #04101d, inset 0 0 0 1px #fff2;
+  background: #351d26;
+}
+#labels .elf-health.hit {
+  animation: health-hit 0.4s ease-out;
+}
+@keyframes health-hit {
+  22% {
+    transform: scale(1.05, 1.5);
+    filter: brightness(1.55);
+    box-shadow: 0 0 0 1px #ffecb8, 0 0 0.65em 0.2em #fb4935;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #labels .elf-health.hit {
+    animation: none;
+    box-shadow: 0 0 0 2px #ffecb8;
+  }
 }
 #labels .defense {
   color: #fff1cb;
@@ -1271,12 +1350,6 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   }
 }
 @media (max-width: 590px) {
-  #lobby-keys {
-    position: static;
-    flex: none;
-    transform: none;
-    max-width: 94%;
-  }
   #lobby-you {
     display: none;
   }

@@ -16,7 +16,7 @@ import {
 import { spawnEnemy } from '../src/game/combat.ts'
 import { tune } from '../src/game/rules.ts'
 import { indoors, doorstep, porchBell, bed } from '../src/game/interior.ts'
-import { chest, berry, patches, mill, wrap, wood, snowPile } from '../src/game/yard.ts'
+import { chest, berry, patches, mill, wrap, wood, snowPile, snackbar } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game, { audio: true })
@@ -27,7 +27,7 @@ try {
   await ready(d.crew)
   const ice = patches.find((site) => site.item === 'ice' && a.s.patches[site.id])
   for (const [player, site] of [
-    [a, berry],
+    [a, { ...berry, item: 'berry' }],
     [b, ice],
   ]) {
     t.pose(player.i, site.x, site.z + 1.65)
@@ -43,21 +43,14 @@ try {
   }
   await key(a, 'm')
   await a.page.locator('[data-pin="kitchen"]').waitFor()
+  assert.match(await a.page.locator('[data-pin="kitchen"]').innerText(), /Snack bar/)
+  assert.match(await a.page.locator('[data-pin="cabin"]').innerText(), /Cabin/)
   await shot(a, 'map')
   await a.page.locator('[data-pin="kitchen"]').click()
-  t.pose(0, doorstep.x, doorstep.z)
+  t.pose(0, snackbar.x - 0.53, snackbar.z + 1.74)
   await sleep(800)
   await look(a, 0)
-  await shot(a, 'porch')
-  await key(a, 'e')
-  await agree(d.crew, (q) => indoors(q.s.players[a.id]), 4000, 'enter cabin')
-  assert(!indoors(b.p))
-  await sleep(1900)
-  await shot(a, 'cabin')
-  await keys(a, 'w')
-  await until(() => a.p.z < 0.9, 3000, 'walk to kitchen')
-  await keys(a)
-  await sleep(400)
+  await a.page.locator('#prompt').filter({ hasText: 'Snack bar' }).waitFor()
   await shot(a, 'worktop')
   await key(a, 'e')
   const craft = a.page.locator('[data-craft=popsicle]')
@@ -69,7 +62,7 @@ try {
   assert(await a.page.locator('[data-craft=cocktail]').isDisabled())
   assert.match(await a.page.locator('.kitchen').innerText(), /Need 1 icicle/)
   await shot(a, 'missing')
-  // The guest rings with an icicle in hand. The cook hears it through the cabin menu.
+  // The guest rings with an icicle in hand. The cook hears it from the Snack bar.
   t.pose(1, porchBell.x, porchBell.z + 1.9)
   await until(() => target(b.p, b.s)?.kind === 'bell', 3000, 'bell by the porch')
   await key(b, 'e')
@@ -79,15 +72,9 @@ try {
       page.waitForFunction(() => window.playing('cabin-bell')?.rms > 0.01, null, { timeout: 3500 }),
     ),
   )
-  assert(indoors(a.p) && !indoors(b.p))
-  t.pose(1, doorstep.x, doorstep.z)
+  t.pose(1, snackbar.x + 0.53, snackbar.z + 1.74)
   await sleep(600)
-  await key(b, 'e')
-  await agree(d.crew, (q) => indoors(q.s.players[b.id]), 4000, 'second arrival')
-  await sleep(650)
-  await keys(b, 'w')
-  await until(() => b.p.z < 1.24, 3000, 'bring icicle to kitchen')
-  await keys(b)
+  await look(b, 0)
   await a.page.waitForFunction(() => !document.querySelector('[data-craft=popsicle]').disabled)
   await shot(a, 'menu')
   await craft.click()
@@ -100,7 +87,7 @@ try {
   await key(a, 'x')
   await landed()
   await shot(a, 'dropped')
-  // Either elf can pick it up without turning the fixed cabin camera.
+  // Both elves can retrieve a serving dropped in front of the counter.
   await key(b, 'e')
   await agree(d.crew, (q) => q.s.players[b.id].hand?.id === id, 3000, 'guest pick up')
   await key(b, 'x')
@@ -108,6 +95,46 @@ try {
   await a.page.locator('#prompt').filter({ hasText: 'Pick up Berry popsicle' }).waitFor()
   await key(a, 'e')
   await agree(d.crew, (q) => q.s.players[a.id].hand?.id === id, 3000, 'host pick up')
+  await shot(b, 'shared-counter')
+  t.pose(0, doorstep.x, doorstep.z)
+  await sleep(800)
+  await look(a, 0)
+  await shot(a, 'porch')
+  await key(a, 'e')
+  await agree(d.crew, (q) => indoors(q.s.players[a.id]), 4000, 'enter cabin with snack')
+  assert(!indoors(b.p))
+  // Holding W through the door transition still resumes movement on reveal.
+  await sleep(280)
+  await keys(a, 'w')
+  await until(() => a.p.z < 1.06, 3400, 'approach the former kitchen wall')
+  await keys(a)
+  await sleep(400)
+  assert.equal(target(a.p, a.s)?.kind, 'eat')
+  await key(a, 'Tab')
+  // With no indoor station, Tab opens the map instead of the recipe menu.
+  await a.page.locator('[data-pin="cabin"]').waitFor()
+  assert.equal(await a.page.locator('[data-craft]').count(), 0)
+  await key(a, 'x')
+  await a.page.locator('#modal').waitFor({ state: 'hidden' })
+  await sleep(300)
+  await shot(a, 'cabin')
+  // The chime crosses the cabin boundary even when the players cannot hear each other's voices.
+  const lastBell = a.s.cabinBellAt
+  t.pose(1, porchBell.x, porchBell.z + 1.9)
+  await until(() => target(b.p, b.s)?.kind === 'bell', 3000, 'another bell pull')
+  await key(b, 'e')
+  await agree(d.crew, (q) => q.s.cabinBellAt > lastBell, 3000, 'indoor chime')
+  await a.page.waitForFunction(() => window.playing('cabin-bell')?.rms > 0.01, null, { timeout: 3500 })
+  assert(indoors(a.p) && !indoors(b.p))
+  t.pose(1, doorstep.x, doorstep.z)
+  await sleep(600)
+  await look(b, 0)
+  await key(b, 'e')
+  await agree(d.crew, (q) => indoors(q.s.players[b.id]), 4000, 'second arrival')
+  await sleep(1800)
+  await keys(b, 'a')
+  await until(() => b.p.x < bed.x + 2.6, 2800, 'clear the aisle')
+  await keys(b)
   await keys(a, 's')
   await until(() => a.p.z > 2.15, 3000, 'carry')
   await keys(a)
@@ -166,7 +193,7 @@ try {
   assert(Math.hypot(a.p.vx, a.p.vz) <= 5.61)
   await keys(a)
   console.log(
-    'Two elves gathered, shared the kitchen, crafted, dropped, stored and ate one popsicle. Boost expired at normal speed.',
+    'Two elves gathered, shared the Snack bar, crafted, dropped, stored and ate one popsicle. Boost expired at normal speed.',
   )
   const near = async (player, position, dz = 1.72) => {
     t.pose(player.i, position.x, position.z + dz, player.p.yaw)
@@ -257,12 +284,16 @@ try {
   await key(a, 'e')
   await together((q) => q.s.shelf.some((item) => item.id === bear), 'bear meat stored')
 
-  // Blue has stayed in the kitchen the whole time. A single click spends
-  // the meat on the shared shelf. Red keeps the normal four-piece limit.
-  // Red may have pushed Blue back along the aisle during the handoff.
-  await keys(b, 'w')
-  await until(() => b.p.z < 1.06, 3500, 'guest approaches counter')
+  // Blue returns to the Snack bar. A single click spends the meat on
+  // the shared shelf. Red keeps the normal four-piece limit.
+  await keys(b, 's')
+  await until(() => b.p.z > 4.21, 4000, 'leave the cabin')
   await keys(b)
+  await prompt(b, 'Return to yard')
+  await key(b, 'e')
+  await together((q) => !indoors(q.s.players[b.id]), 'guest exits')
+  await sleep(1810)
+  await near(b, snackbar)
   t.change((s, [, blue]) => {
     s.stock.wisp = 1
     s.stock.berry = 6
@@ -270,7 +301,7 @@ try {
     blue.hitAt = s.now
   })
   await together((q) => q.s.players[b.id].hp === 32, 'injury')
-  await prompt(b, 'Kitchen')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   const jam = b.page.locator('[data-craft=handJam]:enabled')
   await jam.waitFor()
@@ -298,7 +329,7 @@ try {
     s.stock.ice += 2
     s.stock.wisp = 4
   })
-  await prompt(b, 'Kitchen')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   await b.page.locator('[data-craft=cocktail]:enabled').click()
   await together(
@@ -314,7 +345,7 @@ try {
   )
   await b.page.locator('#belt').filter({ hasText: '+50% damage' }).waitFor()
   await shot(b, 'damage-boost')
-  await prompt(b, 'Kitchen')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   await b.page.locator('[data-craft=hotdog]:enabled').click()
   await together(
@@ -329,7 +360,7 @@ try {
     (q) => q.s.players[b.id].jumpUntil > q.s.now + 56000 && !q.s.players[b.id].strongUntil,
     'hotdog high jump',
   )
-  await prompt(b, 'Kitchen')
+  await prompt(b, 'Snack bar')
   await key(b, 'e')
   await b.page.locator('[data-craft=bearrito]:enabled').click()
   await together(
@@ -347,12 +378,6 @@ try {
     (q) => q.s.players[b.id].strongUntil > q.s.now + 56000 && !q.s.players[a.id].strongUntil,
     'strength',
   )
-  await keys(b, 's')
-  await until(() => b.p.z > 4.21, 4000, 'bearrito exit')
-  await keys(b)
-  await prompt(b, 'Return to yard')
-  await key(b, 'e')
-  await together((q) => !indoors(q.s.players[b.id]), 'return with strength')
   await near(b, wood)
   for (let n = 1; n <= 8; n++) {
     await key(b, 'e')
@@ -380,26 +405,14 @@ try {
   await prompt(a, 'Pick up snowball')
   await key(a, 'e')
   await together((q) => q.s.players[a.id].hand?.kind === 'snowball', 'collect snowball')
-  await near(a, doorstep, 0)
-  await prompt(a, 'Enter cabin')
-  await key(a, 'e')
-  await together((q) => indoors(q.s.players[a.id]), 'return to kitchen')
-  // Start holding W while the door is still opening. Movement should
-  // resume on the reveal without having to release and press again.
-  await sleep(280)
-  await keys(a, 'w')
-  await until(() => a.p.z < 1.06, 3400, 'approach with snowball')
-  await keys(a)
-  await prompt(a, 'Kitchen')
+  await near(a, snackbar)
+  await prompt(a, 'Snack bar')
   await key(a, 'e')
   await a.page.locator('[data-craft=iceCream]:enabled').click()
   await together(
     (q) => q.s.players[a.id].hand?.kind === 'iceCream' && !q.s.stock.berry && !q.s.stock.cone,
     'make ice cream cone',
   )
-  await keys(a, 's')
-  await until(() => a.p.z > 2.03, 3000, 'carry ice cream cone')
-  await keys(a)
   await prompt(a, 'Eat ice cream cone')
   await shot(a, 'ice-cream-cone')
   await key(a, 'e')
@@ -407,13 +420,6 @@ try {
     (q) => q.s.players[a.id].quickUntil > q.s.now + 26000 && !q.s.players[b.id].quickUntil,
     'double speed',
   )
-  await keys(a, 's')
-  await until(() => a.p.z > 4.21, 4000, 'ice cream exit')
-  await keys(a)
-  await prompt(a, 'Return to yard')
-  await key(a, 'e')
-  await together((q) => !indoors(q.s.players[a.id]), 'exit')
-  await sleep(1810)
   await near(a, mill)
   await key(a, 'e')
   await a.page.locator('[data-queue=car]').click()
@@ -477,6 +483,47 @@ try {
   await sleep(640)
   await shot(a, 'crowned-dawn')
   await shot(b, 'dawn')
+
+  // Miss the final order and cook at the same counter with Santa in the yard.
+  t.change((s) => {
+    s.day = s.days
+    s.orders = [{ day: s.days, kind: 'car', qty: 1, done: 0 }]
+  })
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(d.crew, 'tally')
+  t.advance(t.s.deadline - t.s.now + 10)
+  await phase(d.crew, 'siege')
+  t.change((s, [red]) => {
+    red.hand = null
+    s.stock.berry = s.stock.ice = 1
+  })
+  await near(a, snackbar)
+  await prompt(a, 'Snack bar')
+  await shot(a, 'siege-worktop')
+  await key(a, 'e')
+  await a.page.getByRole('heading', { name: 'Snack bar', exact: true }).waitFor()
+  await a.page.getByRole('heading', { name: 'Snack bar supplies', exact: true }).waitFor()
+  await shot(a, 'siege-menu')
+  await craft.click()
+  await together(
+    (q) =>
+      q.s.phase === 'siege' &&
+      q.s.players[a.id].hand?.kind === 'popsicle' &&
+      !q.s.stock.ice &&
+      !q.s.stock.berry,
+    'cook during the siege',
+  )
+  await prompt(a, 'Eat berry popsicle')
+  await until(() => a.s.now - a.p.useAt >= tune.pickDelay)
+  await key(a, 'e')
+  await together(
+    (q) => q.s.players[a.id].swiftUntil > q.s.now && !q.s.players[a.id].hand,
+    'eat during the siege',
+  )
+  await key(a, 'm')
+  await a.page.locator('.order-book').filter({ hasText: 'cook at the Snack bar' }).waitFor()
+  assert.match(await a.page.locator('[data-pin="kitchen"]').innerText(), /Snack bar/)
+  await shot(a, 'siege-map')
   assert.deepEqual(d.errors, [])
 } catch (e) {
   await d.debug()

@@ -87,7 +87,16 @@ export function flash(
   from: Vec = at,
   details?: Pick<
     Flash,
-    'damage' | 'shotPower' | 'spread' | 'victimId' | 'barrelId' | 'crowId' | 'height' | 'enemyKind' | 'weapon'
+    | 'damage'
+    | 'shotPower'
+    | 'spread'
+    | 'victimId'
+    | 'barrelId'
+    | 'crowId'
+    | 'height'
+    | 'enemyKind'
+    | 'enemyId'
+    | 'weapon'
   >,
 ) {
   s.flashes.push({
@@ -273,7 +282,8 @@ export function strike(
   push = 0,
   automatic = false,
   cue?:
-    { kind: 'counter' | 'cut' | 'chop'; weapon?: Melee } | { kind: 'glance' | 'teamSlap' | 'snow' },
+    | { kind: 'counter' | 'cut' | 'chop'; weapon?: Melee }
+    | { kind: 'glance' | 'teamSlap' | 'snow' | 'turret' },
   coordinator = true,
 ) {
   if (!e.hp) return
@@ -295,7 +305,10 @@ export function strike(
   // own contact flash, so it carries the number there instead.
   const santa = e.kind === 'santa' && hp > e.hp
   const wolfDeath = e.kind === 'wolf' && !e.hp
-  if (wolfDeath || cue?.kind !== 'snow')
+  // One turret cue drives the muzzle, ball and impact. A generic hit
+  // here would put a second spray on the enemy before the ball lands.
+  if (cue?.kind === 'turret') flash(s, 'turret', e, from, { enemyKind: e.kind, enemyId: e.id })
+  if (wolfDeath || (cue?.kind !== 'snow' && cue?.kind !== 'turret'))
     flash(
       s,
       wolfDeath ? 'wolfDeath' : (cue?.kind ?? 'hit'),

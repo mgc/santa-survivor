@@ -144,14 +144,14 @@ export function stepOnIce(
   start = s?.started ?? 0,
 ) {
   const before = feet.iceSteps ?? 0
-  const shoes = elf.footwear?.kind === 'shoes'
   if (!s || !intactIce(s, at)) {
-    feet.iceSteps = shoes ? 0 : before + strides
+    feet.iceSteps = elf.footwear?.kind === 'shoes' ? 0 : before + strides
     return feet.iceSteps >= ice.steps ? 'slip' : undefined
   }
   feet.iceSteps = before + strides
   const risk = pace <= ice.carefulSpeed ? ice.carefulChance : ice.breakChance
-  const chance = shoes ? risk / 2 : risk
+  // Both pairs spread weight on thin ice. Only snowshoes grip solid ice.
+  const chance = elf.footwear ? risk / 2 : risk
   if (breaksThrough(feet, before, chance, start, elf.i)) return 'break'
 }
 
@@ -163,7 +163,7 @@ export function breaksThrough(
   id: number,
 ) {
   for (let n = Math.floor(before) + 1; n <= (feet.iceSteps ?? 0); n++) {
-    const seed = feet.iceSeed ?? start ^ Math.imul(id + 1, 0x9e3779b9)
+    const seed = feet.iceSeed ?? (start ^ Math.imul(id + 1, 0x9e3779b9))
     feet.iceSeed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     if (feet.iceSeed / 4294967296 < chance) return true
   }

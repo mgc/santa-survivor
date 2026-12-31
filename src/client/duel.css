@@ -180,7 +180,8 @@
   border-radius: 0.53rem;
 }
 .duel-foes button {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   padding: 0.5rem 0.1rem;
   font: 650 0.76rem var(--sans);
   background: transparent;

@@ -25,20 +25,29 @@ export {
   routes,
 } from './terrain.ts'
 
+// art/mill.py fits both tables to elf reach. The cloth sits just above the oak.
+const tableScale = 0.84
+export const tableHeight = 1.117 * 0.7 + 0.027 * tableScale
+export const tableRadius = 1.8 * tableScale
+
 // The mill position is its chute. Equipment is ordered from lane to fir.
 export const mill = { x: 7.3 + workshopOffset, z: -6.6 },
   chest = { x: -1.7 + workshopOffset, z: -6.2 },
-  bench = { x: 2.6 + workshopOffset, z: -7.2 },
-  wrap = { x: 12.5 + workshopOffset, z: -7.2 },
+  bench = { x: 2.13 + workshopOffset, z: -7.2 },
+  wrap = { x: 10.85 + workshopOffset, z: -7.2 },
+  snackbar = { x: 14.08 + workshopOffset, z: -7.2 },
   // The two cloths on the same table in art/mill.py.
-  paperMat = { x: wrap.x - 0.357, z: wrap.z + 0.23 },
-  bowMat = { x: wrap.x + 0.894, z: wrap.z + 0.23 },
+  paperMat = { x: wrap.x - 0.357 * tableScale, z: wrap.z + 0.23 * tableScale },
+  bowMat = { x: wrap.x + 0.894 * tableScale, z: wrap.z + 0.23 * tableScale },
   // Leave room for a full stack of presents between the porch and east gate.
   tree = { x: 19.6, z: -2.1 },
   wood = { x: -9, z: 9.5 },
   snowPile = { x: -20.35, z: -5.85 },
   berry = { x: 10, z: 10 },
   cabin = { x: -13.4 + cabinOffset, z: -7.8 }
+// Keep the existing kitchen action and menu ID at the new outdoor counter.
+export const stations = { mill, bench, chest, wrap, kitchen: snackbar }
+
 // Keep the wider formation for later mornings and the siege. Starting
 // shoulder to shoulder there puts the whole crew in reach of one swipe.
 export const laterSpawn = [
@@ -113,7 +122,7 @@ const walls = [
 export const porch = [-3.08, 4.73, 15.08].map((x) =>
   box(x + workshopOffset, -3.72, 0.29, 0.29, 4.45, 'post'),
 )
-export const worktop = box(bench.x, bench.z, 1.8, 0.87, 1.37, 'bench')
+export const worktop = box(bench.x, bench.z, tableRadius, 0.73, 1.05, 'bench')
 export const gateSpruce = { x: -24.24, z: -6.14 }
 export type Stand = {
   model: 'BlueSpruce' | 'FlagFir' | 'BirchPair'
@@ -192,7 +201,8 @@ function plant() {
     worktop,
     box(mill.x, mill.z - 1.92, 1.86, 1.21, 3.87, 'mill'),
     box(mill.x, mill.z - 0.11, 0.73, 0.74, 0.98, 'mill'),
-    box(wrap.x, wrap.z, 1.86, 0.92, 1.42, 'wrap'),
+    box(wrap.x, wrap.z, tableRadius, 0.76, 1.05, 'wrap'),
+    box(snackbar.x, snackbar.z, 1.06, 0.56, 1.05, 'kitchen'),
     ...porch,
     circle(tree.x, tree.z, 1.44, 9, 'tree'),
     circle(snowPile.x, snowPile.z, 0.79, 1.06, 'snowballs'),

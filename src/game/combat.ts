@@ -310,8 +310,7 @@ function defend(s: World, elves: Elf[]) {
       .sort((a, b) => dist(a, v) - dist(b, v))[0]
     if (!q) continue
     v.fireAt = s.now
-    strike(s, q, tune.turretDamage, v, 0, true)
-    flash(s, 'turret', q, v)
+    strike(s, q, tune.turretDamage, v, 0, true, { kind: 'turret' })
   }
 }
 

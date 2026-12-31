@@ -1,20 +1,14 @@
 import { duskDuration, december } from '../game/campaign.ts'
-import { weatherNow } from '../game/snowpack.ts'
-import {
-  cabinElfScale,
-  indoors,
-  porchDoor,
-  porchReach,
-  exitMat,
-  bed,
-  kitchen,
-} from '../game/interior.ts'
+import { actorRise, weatherNow } from '../game/snowpack.ts'
+import { cabinElfScale, indoors, porchDoor, porchReach, exitMat, bed } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { carriedRadio } from './radio.ts'
 import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
+import { benchCrow } from '../game/crow-flight.ts'
 import { squareThreats } from '../game/combat.ts'
 import { recipeFor } from '../game/tuning.ts'
+import { canUnstrap } from '../game/wearables.ts'
 import { flightTime } from '../game/drops.ts'
 import {
   carried,
@@ -78,7 +72,7 @@ import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { maxHealth, wornHat, type Sled, type World } from '../game/world.ts'
-import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
+import { bowMat, chest, mill, paperMat, snackbar, spawn, tree, wrap } from '../game/yard.ts'
 import { departure, fenLead, places, soloConeTip, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { guardView } from './guard.ts'
@@ -193,6 +187,15 @@ function inventory(s: World, p: Elf, now: number) {
   }
   const hat = wornHat(s, p)
   const feet = p.footwear?.kind
+  const footwear = feet
+    ? `<button class="plaque swift ${feet}" data-unstrap title="${wearBonus[feet]}" ` +
+      `aria-label="Remove ${feet === 'shoes' ? 'snowshoes' : 'skis'}" aria-keyshortcuts="B"` +
+      (canUnstrap(s, p) ? '>' : ' disabled>') +
+      icon(feet) +
+      (feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis') +
+      key('B', 'Remove') +
+      '</button>'
+    : ''
   const h = p.hand
   const hand = h
     ? '<div id="held" class="plaque hand">' +
@@ -229,9 +232,7 @@ function inventory(s: World, p: Elf, now: number) {
     (p.armor
       ? `<div class="plaque swift armor" title="${gearNames.armor}">${icon('armor')} ${wearBonus.armor}</div>`
       : '') +
-    (feet
-      ? `<div class="plaque swift ${feet}" title="${wearBonus[feet]}">${icon(feet)} ${feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis'}</div>`
-      : '') +
+    footwear +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
     effect('bearrito', p.strongUntil, 'Carry ' + capacity(p, s, now)) +
@@ -308,14 +309,15 @@ function directions(
         )
       : ''
   if (indoors(p))
-    return radio + line(
-      play,
-      key('W', 'Kitchen'),
-      s.phase === 'working' ? key('A', 'Bed') : '',
-      key('S', 'Exit'),
-      station && !q?.menu ? key('Tab', 'Kitchen') : '',
-      canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
-      key('M', 'Map'),
+    return (
+      radio +
+      line(
+        play,
+        s.phase === 'working' ? key('A', 'Bed') : '',
+        key('S', 'Exit'),
+        canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
+        key('M', 'Map'),
+      )
     )
   const sled = q?.sled ? undefined : nearestSled(s, p)
   const h = p.hand
@@ -406,7 +408,9 @@ function directions(
               ? 'Mill orders'
               : station === 'bench'
                 ? 'Workbench'
-                : 'Chest',
+                : station === 'kitchen'
+                  ? 'Snack bar'
+                  : 'Chest',
         )
       : ''
   return (
@@ -698,7 +702,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       ? '<span>' + q.blocked + '</span>'
       : `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Everyone in the valley can hear it</small></span>`
   if (q.kind === 'door' && !indoors(p))
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and beds</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Bed and stove</small></span>`
   if (q.kind === 'revive') {
     const progress =
       p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
@@ -843,7 +847,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       q.kind === 'crow' ||
       q.kind === 'drop' ||
       q.kind === 'snowball' ||
-      q.kind === 'trap' ||
+      q.kind === 'defense' ||
       q.kind === 'barrel' ||
       q.kind === 'mill' ||
       q.kind === 'wrap' ||
@@ -893,10 +897,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       ? preview(s, t)
       : q.kind === 'mill' && (s.mill.output.length || emerging(s)) && t
         ? 'Free your hands to take a toy'
-        : (q.kind === 'mill' || q.kind === 'bench') && contributing(s, p, q.kind)
+        : (q.kind === 'mill' || q.kind === 'bench' || q.kind === 'kitchen') &&
+            contributing(s, p, q.kind)
           ? q.kind === 'bench'
             ? 'The Workbench can use your bundle'
-            : 'The mill can use your bundle'
+            : q.kind === 'kitchen'
+              ? 'The Snack bar can use your bundle'
+              : 'The mill can use your bundle'
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
               ' left' +
@@ -972,6 +979,29 @@ function machine(s: World, p: Elf, now: number, station: Vec, q?: Target) {
 
 const markedGear = new Set<string>([...tools, ...weapons])
 
+const healthFlashMs = 400
+
+function injured(s: World, q: Elf) {
+  return q.hp > 0 && q.hp < maxHealth(s, q)
+}
+
+function healthBar(s: World, q: Elf) {
+  const cap = maxHealth(s, q)
+  const fraction = q.hp / cap
+  const level = fraction <= 0.35 ? ' critical' : fraction <= 0.6 ? ' wounded' : ''
+  return (
+    `<span class="health elf-health${level}" role="meter" aria-label="${q.name}" ` +
+    `aria-valuenow="${Math.ceil(q.hp)}" aria-valuemax="${cap}">` +
+    `<i style="width:${frames(fraction)}"></i></span>`
+  )
+}
+
+function labelHeight(s: World, q: Elf, stacked: boolean) {
+  const seated = q.slip ? slipPose(q, s.now).down : 0
+  const height = stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : freezing(s, q.id) ? 1.46 : 1.1
+  return q.y + (indoors(q) ? height * cabinElfScale : height + actorRise(s, q))
+}
+
 export function dayView(
   camera: ChaseCamera,
   paper: { readonly current: Finish },
@@ -1032,7 +1062,22 @@ export function dayView(
     }
     const node = label(title, cls)
     put(node, x, y, true, offset)
-    return !node.hidden
+    return node.hidden ? undefined : node
+  }
+  const flashedAt: number[] = []
+  function elfTag(s: World, q: Elf, title: string, cls = '', stacked = false) {
+    const node = tag(q, labelHeight(s, q, stacked), title, cls, stacked)
+    // Changing distance or equipment rebuilds the label. Only the first
+    // visible meter for a given hit gets the flash.
+    if (node && q.hitAt && s.now - q.hitAt < healthFlashMs && flashedAt[q.i] !== q.hitAt) {
+      const meter = node.querySelector('.elf-health')
+      if (meter) {
+        flashedAt[q.i] = q.hitAt
+        meter.classList.add('hit')
+        setTimeout(() => meter.classList.remove('hit'), healthFlashMs)
+      }
+    }
+    return node
   }
   function teammate(p: Elf, q: Elf, stacked: boolean, cls: string, s: World) {
     if (speaking.has(q.id)) cls += ' speaking'
@@ -1042,15 +1087,9 @@ export function dayView(
     const status = cold ? ' · Freezing' : !q.hp ? ' · Down' : trapped(q, now) ? ' · Trapped' : ''
     const name = swatch(q) + q.name + status + (q.hp && guarding(q, now) ? icon('shield') : '')
     const distance = d > 8 ? ' · ' + Math.ceil(d) + ' m' : ''
-    const health =
-      q.hp < maxHealth(s, q) && q.hp
-        ? '<span class="health"><i style="width:' + frames(q.hp / maxHealth(s, q)) + '"></i></span>'
-        : ''
     const toy = isToy(q.hand) ? icon(itemIcon(q.hand)) : ''
-    const seated = q.slip ? slipPose(q, now).down : 0
-    const height = stacked ? 1.22 : q.hp ? 2.3 - 0.78 * seated : cold ? 1.46 : 1.1
-    const lift = q.y + height * (indoors(q) ? cabinElfScale : 1)
-    if (tag(q, lift, name + health + toy + distance, cls, stacked)) return
+    const title = name + toy + distance + (injured(s, q) ? healthBar(s, q) : '')
+    if (elfTag(s, q, title, cls, stacked)) return
 
     direction(p, q, name + distance, cls, q.y >= p.y)
   }
@@ -1101,7 +1140,7 @@ export function dayView(
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
     used = 0
-    // Keep the bed and kitchen signs clear of the larger elves' hats.
+    // Keep the indoor signs clear of the larger elves' hats.
     if (indoors(p)) {
       for (const elf of [p, ...others]) {
         if (!elf.connected) continue
@@ -1113,11 +1152,16 @@ export function dayView(
     }
     const load = carried(s, p.id)
     const riding = p.horse && riderSlot(s, p.id)
+    if (injured(s, p)) {
+      const stacked = !!p.on || !!above(s, p)
+      elfTag(s, p, healthBar(s, p), 'own-health', stacked)
+    }
     for (const q of others) {
-      // The active revive or crawl marker already names and points to this elf.
+      // Rescue markers already name their targets. Keep shared handles and
+      // seats clear unless an injury needs a name and a health bar.
       if (!q.connected || q.id === guide?.playerId) continue
-      if (load?.grips[q.id]) continue
-      if (riding && s[riding]?.riders.includes(q.id)) continue
+      const sharing = load?.grips[q.id] || (riding && s[riding]?.riders.includes(q.id))
+      if (sharing && !injured(s, q)) continue
       teammate(
         p,
         q,
@@ -1226,12 +1270,14 @@ export function dayView(
       if (tag(b, height, icon(b.kind) + caption, 'defense') && ++placed >= 3) break
     }
     if (indoors(p)) {
-      tag(kitchen, 2.02, icon('iceCream') + 'Kitchen', 'defense')
       if (s.phase === 'working') tag(bed, 2.4, icon('bed') + 'Bed', 'defense')
       if (tip.hidden && p.z >= 2.5) tag(exitMat, 0.64, 'Yard ↓', 'defense')
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
-      tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
+      tag(porchDoor, 3.55, icon('bed') + 'Cabin', 'defense')
     if (!indoors(p) && !s.drill) {
+      const counterDistance = dist(p, snackbar)
+      if (counterDistance < 12 && counterDistance > tune.reach.kitchen)
+        tag(snackbar, 1.96, icon('iceCream') + 'Snack bar', 'defense')
       for (const kind of priorityDrops) {
         const drop = s.dropped.find(
           (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,
@@ -1294,7 +1340,7 @@ export function dayView(
     else if (waiting)
       alert = (cold ? 'Freezing' : 'Downed') + ' · Waiting for a teammate to reconnect'
     else if (cold) alert = others.length ? 'Freezing · A teammate must pull you out' : 'Freezing'
-    else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · E for a snow angel')
+    else if (canMakeSnowAngel(p, s)) alert = keyHint('Downed · WASD to crawl · Hold E for snow angels')
     else alert = `Downed · Use ${keyName('WASD')} to crawl to a friend`
     if (!alert && s.dusk && s.phase === 'working') {
       const count = s.gateWolves
@@ -1417,7 +1463,7 @@ export function dayView(
     // Put the prompt below the object. Leave room to see the ribbon on a
     // dropped gift and the point of contact between a tool and its seam.
     const low =
-      q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'trap' ||
+      q?.kind === 'drop' || q?.kind === 'gather' || q?.kind === 'defense' ||
       q?.kind === 'crow' || q?.kind === 'carcass'
     const py =
       pt.behind || centre
@@ -1489,9 +1535,15 @@ export function dayView(
       )
       timer.classList.toggle('urgent', remain < 20000)
     } else if (s.phase === 'clearing') {
-      const left = squareThreats(s).length
+      const threats = squareThreats(s)
+      const left = threats.length
       const count = left === 1 ? '1 enemy left' : left + ' enemies left'
-      const hint = indoors(p) ? 'Return to the yard to help' : 'Deliveries closed'
+      const raid = s.crows.some(benchCrow) && threats.every((t) => t.kind === 'crow')
+      const hint = raid
+        ? 'Shoot the crows or leave the yard together'
+        : indoors(p)
+          ? 'Return to the yard to help'
+          : 'Deliveries closed'
       html(
         boss,
         `<div class="plaque clearing"><header><b>${icon('threat')} Clear the square</b><small>${count}</small></header><p>${hint}</p></div>`,

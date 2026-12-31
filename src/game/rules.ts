@@ -37,13 +37,15 @@ export const tune = {
   tally: 5_000, // The scoring chime starts at 1.95s and rings for about 3s.
   lastTally: 6_500,
   dawnCountdown: 5_000,
+  lobbyWait: 30_000,
+  replayWait: 3_000,
   capacity: 4,
   sledCapacity: 16,
   sledTrim: 0.5, // lateral input relative to forward when steering with A/D
   ramSpeed: 2,
   queue: 20,
   shelf: 42,
-  // Two events per active turret, plus a simultaneous volley from the crew.
+  // A full turret volley, enemy deaths and simultaneous attacks from the crew.
   maxFlashes: 80,
   // Enough for an entire night, including over 25 minutes of continuous
   // reinforcements at the six-player spawn rate in an extended siege.
@@ -59,8 +61,8 @@ export const tune = {
   santaDamage: 100,
   easySantaDamage: 30,
   reviveHold: 700,
-  turretDelay: 1_200,
-  turretDamage: 12,
+  turretDelay: 900,
+  turretDamage: 20,
   hopper: 3,
   pickDelay: 110,
   chopDelay: 680,

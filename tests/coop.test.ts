@@ -12,7 +12,6 @@ import { launch } from '../src/game/bow.ts'
 import { Practice } from '../src/game/practice.ts'
 import { practiceKits } from '../src/game/duel.ts'
 import { edit } from '../src/game/designs.ts'
-import { kitchen } from '../src/game/interior.ts'
 import { use } from '../src/game/interaction.ts'
 import { newElf } from '../src/game/player.ts'
 import { timberSites, timberPose, alongBole } from '../src/game/timber.ts'
@@ -20,6 +19,7 @@ import { bearing } from '../src/game/geometry.ts'
 import {
   selectValley,
   bench,
+  snackbar,
   oreVeins,
   stickTrees,
   smallTrees,
@@ -1280,7 +1280,9 @@ for (const [kind, meal] of [
       const station = kind === 'meat' || kind === 'bearMeat' ? 'kitchen' : 'bench'
       Object.assign(
         p,
-        station === 'bench' ? { x: bench.x, z: bench.z + 1.65 } : { x: kitchen.x, z: 1 },
+        station === 'bench'
+          ? { x: bench.x, z: bench.z + 1.65 }
+          : { x: snackbar.x, z: snackbar.z + 1.65 },
       )
       assert.equal(craft(replica.s, p, meal, 1, station), undefined)
       return commit(A.clone(base), projection, replica)
@@ -1359,7 +1361,7 @@ test('Hand Jam healing reaches the host and late joiners without streaming regen
   red.remember(host)
   const { replica, projection } = peer(doc)
   const blue = replica.s.players.blue
-  Object.assign(blue, { x: kitchen.x, z: 1 })
+  Object.assign(blue, { x: snackbar.x, z: snackbar.z + 1.65 })
   replica.s.now += 450
   assert.equal(use(blue, replica.s), undefined)
   const healed = commit(doc, projection, replica)

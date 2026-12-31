@@ -5,6 +5,7 @@ import { agree, assert, driver, gpu, phase, ready, save, shot, sleep } from './d
 import { spawnEnemy } from '../src/game/combat.ts'
 import { hurt } from '../src/game/damage.ts'
 import { settle } from '../src/game/orders.ts'
+import { bridge, fen, timber } from '../src/game/yard.ts'
 
 const game = await browserGame({ staged: true })
 const d = await driver(game)
@@ -15,14 +16,19 @@ try {
   const view = await gpu(red)
   const scenes = []
   const replay = []
+  // Replays generate new valleys. Read each landmark after the reset and
+  // place both elves at the same centimetre precision as guest motion.
+  const cm = (v) => Math.round(v * 100) / 100
+  const at = ({ x, z }, yaw, dx = 0) => [cm(x + dx), cm(z), yaw]
   const cases = [
-    ['trail', 3, [10.32, -76.5, 1.05], [12.46, -75.8, -0.69], ['wolf', 11.18, -78]],
-    ['table', 1, [12.48, -5.78, -0.33], [10.24, -5.34, 0.67]],
-    ['bridge', 2, [-36.66, -10.32, 0.37], [-38.5, -10.61, 1.07]],
-    ['apart', 4, [-40.85, -76.18, -0.713], [51.29, -41.75, 0.288]],
-    ['siege', 5, [-5.44, 4.54, 0.25], [-3.33, 4.84, -0.868], ['santa', -4.23, 1.04]],
+    () => ['trail', 3, [10.32, -76.5, 1.05], [12.46, -75.8, -0.69], ['wolf', 11.18, -78]],
+    () => ['table', 1, [12.48, -5.78, -0.33], [10.24, -5.34, 0.67]],
+    () => ['bridge', 2, at(bridge, 0.37, 0.9), at(bridge, 1.07, -0.9)],
+    () => ['apart', 4, at(timber, -0.713), at(fen, 0.288)],
+    () => ['siege', 5, [-5.44, 4.54, 0.25], [-3.33, 4.84, -0.868], ['santa', -4.23, 1.04]],
   ]
-  for (const [name, day, a, b, enemy] of cases) {
+  for (const scene of cases) {
+    const [name, day, a, b, enemy] = scene()
     const siege = name === 'siege'
     room.pose(0, ...a)
     room.pose(1, ...b)
@@ -63,9 +69,12 @@ try {
     assert.equal(await red.page.innerText('#ending-caption strong'), 'Defeat')
     await shot(red, name + '-close')
     if (name === 'apart') await shot(blue, 'apart-fen')
-    room.advance(2810)
+    // Defeat still cuts to stats after two seconds, even though wins hold for five.
+    room.advance(1350)
     await sleep(340)
     assert.equal(await red.page.isVisible('#outcome'), true)
+    room.advance(1460)
+    await sleep(150)
     await shot(red, name + '-wide')
     room.advance(2580)
     await Promise.all(d.crew.map((p) => p.page.waitForSelector('#again:visible')))

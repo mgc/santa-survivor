@@ -10,13 +10,13 @@ import { flightTime } from '../src/game/drops.ts'
 import { swings } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { kitchen } from '../src/game/interior.ts'
+import { bed } from '../src/game/interior.ts'
 import { benchSupplies } from '../src/game/machine.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { crownFor, wornHat } from '../src/game/world.ts'
-import { bench, chest, patches } from '../src/game/yard.ts'
+import { bench, chest, patches, snackbar } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -420,7 +420,7 @@ test('the workbench spends one bone per knife in hand, belt, helper and shelf or
   b.pack[0] = privateBone
   s.shelf.push(shelf)
   const choice = 'boneKnife'
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   assert.equal(t.send('a', 'craft', { choice }), 'Choose a design')
   t.by('a', bench)
   const stock = { ...s.stock }
@@ -441,4 +441,38 @@ test('the workbench spends one bone per knife in hand, belt, helper and shelf or
   assert.equal(b.pack[0], privateBone)
   assert.deepEqual(s.stock, stock)
   assert.equal(t.send('a', 'craft', { choice }), 'Need 1 bone')
+})
+
+test('early sleep preserves a wolf and separates yesterday’s crow from the next flock', () => {
+  const t = new Trial()
+  const { s, a } = t
+  const wolf = spawnEnemy(s, 'wolf', spot)
+  strike(s, wolf, wolf.hp, a)
+  t.step()
+  const bird = perched(0)
+  const place = { x: 5, z: 6 }
+  s.corpses.push({ ...crowFall(s, bird, spot), ...place })
+  t.by('b', bed, 0, 0.66)
+  t.ok('b', 'e')
+  assert(s.bedtime)
+  t.reveal()
+  t.unanimous()
+  assert.equal(s.day, 2)
+  t.by('a', wolf)
+  assert.equal(carcassTarget(s, a)?.id, wolf.id)
+  assert.equal(s.dropped.length, 1)
+  const old = s.dropped[0]
+  assert.equal(old.item.kind, 'crowBody')
+  assert.equal(dist(old, place), 0)
+  const next = { ...crowFall(s, bird, spot), x: -5, z: 6 }
+  s.corpses.push(next)
+  t.advance(next.duration + 1)
+  t.by('a', next)
+  t.ok('a', 'e')
+  assert.equal(a.hand?.kind, 'crowBody')
+  assert.notEqual(a.hand?.id, old.item.id)
+  t.by('b', old)
+  t.ok('b', 'e')
+  assert.equal(t.b.hand?.id, old.item.id)
+  assert.equal(s.dropped.length, 0)
 })

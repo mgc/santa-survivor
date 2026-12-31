@@ -479,7 +479,13 @@ test('snowshoes brake and turn normally on every ice sheet and grip solid ice', 
   assert(freezing(t.s, 'a'), 'open water is still dangerous')
 })
 
-test('snowshoes survive a 14% roll but break through on an 8% roll on every intact sheet', () => {
+test('skis still slide on solid ice', () => {
+  const t = new Trial()
+  t.a.footwear = { kind: 'skis', id: ++t.s.serial }
+  assert.equal(stepOnIce(t.s, west, t.a, ice.steps, tune.speed, t.a), 'slip')
+})
+
+test('skis and snowshoes survive a 14% roll but break through on an 8% roll on every intact sheet', () => {
   for (const start of [pond, { x: creek.x, z: creek.z - 8 }, { x: creek.x, z: creek.z + 8 }]) {
     const sheet = weakIce(start.x, start.z)!
     for (const kind of [null, 'shoes', 'skis'] as const) {
@@ -492,7 +498,7 @@ test('snowshoes survive a 14% roll but break through on an 8% roll on every inta
       const x = p.x
       for (let i = 0; i < 45 && !p.slip; i++) travel(t, 1)
       const steps = (p.x - x) / stepLength(tune.speed)
-      const expected = kind === 'shoes' ? 6 : 3
+      const expected = kind ? 6 : 3
       assert(steps >= expected && steps < expected + 0.2, sheet + ' ' + steps)
       assert(p.slip?.water)
       assert.deepEqual(t.s.iceHoles, {})
@@ -503,7 +509,7 @@ test('snowshoes survive a 14% roll but break through on an 8% roll on every inta
   }
 })
 
-test('each stride risks 20% running or 5% walking slowly, halved by snowshoes', () => {
+test('each stride risks 20% running or 5% walking slowly, halved by either pair', () => {
   const t = new Trial()
   const sample = (pace: number) => {
     const feet = { iceSteps: 0, iceSeed: 123456 }
@@ -515,22 +521,24 @@ test('each stride risks 20% running or 5% walking slowly, halved by snowshoes', 
   }
   assert(Math.abs(sample(tune.speed) - 0.2) < 0.004)
   assert(Math.abs(sample(ice.carefulSpeed) - 0.05) < 0.002)
-  t.a.footwear = { kind: 'shoes', id: ++t.s.serial }
-  assert(Math.abs(sample(tune.speed) - 0.1) < 0.004)
-  assert(Math.abs(sample(1.6) - 0.025) < 0.002)
+  for (const kind of ['shoes', 'skis'] as const) {
+    t.a.footwear = { kind, id: ++t.s.serial }
+    assert(Math.abs(sample(tune.speed) - 0.1) < 0.004)
+    assert(Math.abs(sample(1.6) - 0.025) < 0.002)
+  }
 })
 
 test('actual walking speed at the footfall sets the risk, including a slow diagonal', () => {
-  for (const shoes of [false, true]) {
+  for (const kind of [null, 'shoes', 'skis'] as const) {
     const t = new Trial()
-    if (shoes) t.a.footwear = { kind: 'shoes', id: ++t.s.serial }
+    if (kind) t.a.footwear = { kind, id: ++t.s.serial }
     const p = t.by('a', pond, -3, -3)
     p.iceSeed = iceSeeds.careful
     for (let i = 0; i < 100 && !p.slip; i++) travel(t, 0.2, 1, 0.2)
     // The fifth roll is 4.2%, the sixth 1.7%. Both would fail at running pace.
     const stride = stepLength(Math.SQRT2 * 0.2 * tune.speed)
     const steps = Math.hypot(p.x - pond.x + 3, p.z - pond.z + 3) / stride
-    const expected = shoes ? 6 : 5
+    const expected = kind ? 6 : 5
     assert(steps >= expected && steps < expected + 0.2, String(steps))
     assert(p.slip?.water)
   }

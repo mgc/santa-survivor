@@ -27,7 +27,6 @@ const rows: [Exclude<keyof Stats, 'i'>, string, Icon, string][] = [
   ['rescues', 'Rescues', 'heart', 'Teammates revived, pulled from the ice or freed from traps'],
 ]
 
-const endingMs = 2000
 const endings = {
   vacation: ['Vacation', '“Every order is filled. You’ve earned a holiday.”'],
   freedom: ['Freedom', 'Santa fled up Timber Run. The workshop is yours.'],
@@ -186,6 +185,7 @@ export function results(send: Send, portrait: (look: Profile) => Promise<ImageBi
       }
     },
     update(s: World, p: Elf, now: number) {
+      const endingMs = victory(s) ? 5000 : 2000
       if (round !== s.round) {
         // Start timing after the first frame of the ending has rendered.
         // Compiling a new scene can otherwise take up most of the hold.

@@ -212,6 +212,7 @@ export const keys = [
   'x',
   'jump',
   'snatch',
+  'unstrap',
   'lift',
   'ride',
   'push',

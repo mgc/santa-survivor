@@ -28,7 +28,7 @@ test('a placed trap can be recovered and moved without losing its identity or re
   assert.equal(target(a, s)?.label, 'Pick up trap')
   t.ok('a', 'e', { choice: 'trap', id: trap.id })
   for (const view of [s, peer.sync(), peer.join()]) {
-    assert.deepEqual(view.players.a.hand, { id: trap.id, kind: 'trap', trapHP: 25 })
+    assert.deepEqual(view.players.a.hand, { id: trap.id, kind: 'trap', defenseHP: 25 })
     assert.equal(view.defenses.length, 0)
   }
   // A second old pickup may not deploy it again.
@@ -50,23 +50,23 @@ test('only an intact, armed trap within reach and in front can be picked up', ()
   const { b, s } = t
   const trap = s.defenses[0]
   t.by('b', trap, -3, 0)
-  assert(!target(b, s)?.trap)
+  assert(!target(b, s)?.defense)
   t.by('b', trap, -1.35, 0)
   b.yaw = -Math.PI / 2
-  assert(!target(b, s)?.trap)
+  assert(!target(b, s)?.defense)
   b.yaw = Math.PI / 2
   trap.hp = 0
-  assert(!target(b, s)?.trap)
+  assert(!target(b, s)?.defense)
   trap.hp = 85
   trap.fireAt = s.now
   t.advance(tune.trapReset - 1)
-  assert(!target(b, s)?.trap)
+  assert(!target(b, s)?.defense)
   t.advance(1)
   b.hand = { kind: 'bundle', items: ['stick'], id: ++s.serial }
-  assert(!target(b, s)?.trap)
+  assert(!target(b, s)?.defense)
   const axe = { kind: 'axe' as const, id: ++s.serial }
   b.hand = axe
-  assert.equal(target(b, s)?.trap, trap)
+  assert.equal(target(b, s)?.defense, trap)
   t.ok('b', 'e')
   assert.equal(b.pack[0], axe)
   assert.deepEqual(b.hand, { id: trap.id, kind: 'trap' })

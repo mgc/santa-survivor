@@ -10,7 +10,7 @@ import { bowOffset, drawTime } from '../src/game/bow.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { live } from '../src/game/world.ts'
 import { Trial } from './simulation.ts'
-import { Sparring } from '../src/game/practice.ts'
+import { Practice, Sparring } from '../src/game/practice.ts'
 
 function face(kind: 'bear' | 'minion', kit: Melee | 'mittens' = 'axe') {
   const t = new Trial()
@@ -203,7 +203,7 @@ test('a winning practice hit between ticks finishes the score and freezes the fi
 })
 
 test('shooting the whole flock completes practice without waiting for another dive', () => {
-  const room = new Sparring()
+  const room = new Sparring(628, 0)
   const p = room.join('a', 10000)
   const s = room.s
   s.phase = 'working'
@@ -234,7 +234,7 @@ test('shooting the whole flock completes practice without waiting for another di
 })
 
 test('crow practice counts each escaped dive once and gives no credit for a hit', () => {
-  const room = new Sparring()
+  const room = new Sparring(628, 0)
   const p = room.join('a', 10000)
   const s = room.s
   s.phase = 'working'
@@ -259,4 +259,44 @@ test('crow practice counts each escaped dive once and gives no credit for a hit'
   assert.equal(p.hp, 85)
   assert.equal(s.trial.score, 3)
   assert.equal(s.drill, 'won')
+})
+
+test('yard raid practice waits for returning elves and resets after three defended dives', () => {
+  const practice = new Practice()
+  practice.shift.join('a', 10000)
+  practice.reset(false)
+  practice.command('a', { round: practice.shift.s.round, foe: 'yardCrows' })
+  assert.equal(practice.shift.s.trial?.kind, 'yardCrows')
+  practice.command('a', { round: practice.shift.s.round, start: true })
+  const room = practice.shift
+  const s = room.s
+  const a = s.players.a
+  const step = () => room.step(s.now + 1000 / tune.hz)
+  assert.equal(s.crows.length, 3)
+  assert.equal(s.enemies.length, 0)
+  Object.assign(a, { x: 0, z: -5 })
+  for (let i = 0; i < tune.hz * 6; i++) step()
+  assert.equal(a.hp, 100)
+  assert(!s.crows.some((c) => c.mode === 'dive'))
+  Object.assign(a, { x: -26, z: 0 })
+  for (let i = 0; i < tune.hz * 4; i++) step()
+  assert.equal(s.trial?.score, 0)
+  assert.equal(s.crows.length, 3)
+  Object.assign(a, { x: 0, z: 8 })
+  let seq = 0
+  let last = 0
+  for (let i = 0; i < tune.hz * 12 && live(s); i++) {
+    const dive = s.crows.find((c) => c.mark && c.hitAt && c.hitAt > last)
+    if (dive?.hitAt && dive.hitAt - s.now < 160) {
+      last = dive.hitAt
+      room.press('a', { round: s.round, seq: ++seq, key: 'guard', yaw: 0 }, s.now)
+    }
+    step()
+  }
+  assert.equal(s.trial?.score, 3)
+  assert.equal(s.drill, 'won')
+  assert.equal(a.hp, 100)
+  practice.command('a', { round: s.round, reset: true })
+  assert.equal(practice.shift.s.trial?.score, 0)
+  assert.equal(practice.shift.s.crows.length, 3)
 })

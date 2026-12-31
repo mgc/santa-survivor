@@ -27,6 +27,7 @@ test('controller hints translate each action once and leave counts and keyboard 
   assert.equal(keyHint('Hold left mouse or C to play.'), 'Hold RT to play.')
   assert.equal(keyHint('Alternate A/D together'), 'Alternate D-pad ←/→ together')
   assert.equal(keyName('Tab'), 'Y')
+  assert.equal(keyName('B'), '↓ + RB')
   assert.deepEqual([0, 1, 2].map(beltNumber), ['←', '↑', '→'])
   assert.equal(inputCode('KeyW'), 'KeyW')
   setLayout('Numpad')

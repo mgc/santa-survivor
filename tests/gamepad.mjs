@@ -145,6 +145,18 @@ async function campaign() {
     await until(() => red.p.y > 0)
     assert.equal(red.s.phase, 'waiting')
     await until(() => !red.p.y && !red.p.vz && !red.p.vx)
+    t.change((s, [p]) => {
+      p.hp = 0
+      p.hitAt = s.now
+    })
+    await text('#decision', 'Hold X for snow angels')
+    await sample({ buttons: [2] })
+    await until(() => red.p.activity?.kind === 'angel')
+    const first = red.p.activity.at
+    await until(() => red.p.activity.at > first)
+    await sample()
+    await until(() => !red.input.useHeld)
+    console.log('✓ Holding X repeats the snow angel in the lobby.')
     await tap(3)
     await page.waitForSelector('#solo-continue[data-pad-focus]')
     await tap(0)
@@ -266,6 +278,17 @@ async function campaign() {
     await tap(13, 2)
     await until(() => !red.p.sled)
     console.log('✓ Lift, snatch, blur during rescue, revive, ride and push with a second peer')
+    t.pose(0, 0, 12)
+    t.change((s, [p]) => {
+      p.footwear = { kind: 'shoes', id: ++s.serial }
+    })
+    await text('[data-unstrap]:enabled', '↓ + RB')
+    const swing = red.p.swingAt
+    await tap(13, 5)
+    await until(() => red.p.slip?.riseAt && !red.p.footwear)
+    await until(() => !red.p.slip)
+    assert.equal(red.p.swingAt, swing)
+    console.log('✓ D-pad down + RB removes snowshoes without slapping.')
     const ore = oreVeins[0]
     const angleToOre = red.p.yaw
     t.pose(0, ore.x - 1.9 * Math.sin(angleToOre), ore.z + 1.9 * Math.cos(angleToOre), angleToOre)

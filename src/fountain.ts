@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { forInstances } from './scene-draw.ts'
 import type { Models } from './models.ts'
 import { tune } from './game/rules.ts'
 
@@ -182,6 +183,7 @@ export function fountainArt(m: Models) {
   gloss.emissive.setHex(0x260b03)
   gloss.specular.setHex(0xffd39b)
   gloss.onBeforeCompile = m.jam.onBeforeCompile
+  const spray = forInstances(gloss)
   const empty = m.painted.clone()
   empty.color.setHex(0x766c85)
   const drops = painted()
@@ -206,7 +208,7 @@ export function fountainArt(m: Models) {
     const { falls, heart } = kit(group)
     const jets = 6,
       beads = 10
-    const rain = new T.InstancedMesh(bead, gloss, jets * beads)
+    const rain = new T.InstancedMesh(bead, spray, jets * beads)
     rain.boundingSphere = new T.Sphere(new T.Vector3(0, 1.75, 0), 3.9)
     rain.instanceMatrix.setUsage(T.DynamicDrawUsage)
     group.add(rain)
@@ -248,5 +250,15 @@ export function fountainArt(m: Models) {
       rain.instanceMatrix.needsUpdate = true
     }
   }
-  return { kit, place }
+  function warm(ghost: T.Material) {
+    // Load the shared buffers and draw each shader variant on the loading
+    // pixel. The jets use an instanced program distinct from the pools.
+    kit(m.warmup)
+    m.warmup.add(
+      new T.Mesh(body, ghost),
+      new T.InstancedMesh(bead, spray, 1),
+      new T.Mesh(jewel, empty),
+    )
+  }
+  return { kit, place, warm }
 }

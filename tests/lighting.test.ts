@@ -204,7 +204,8 @@ test('all halo sources share one additive draw and follow the workshop cutaway',
   assert.equal(world.children.length, 1)
   const batch = world.children[0] as T.InstancedMesh<T.PlaneGeometry, T.ShaderMaterial>
   assert(batch.isInstancedMesh)
-  assert.equal(batch.count, 48)
+  // Five cabin fixtures, five workshop lanterns and four strands of nine bulbs.
+  assert.equal(batch.count, 5 + 5 + 4 * 9)
   assert(!batch.material.depthWrite && batch.material.depthTest)
   assert.equal(batch.material.blending, T.AdditiveBlending)
   const uniforms = batch.material.uniforms

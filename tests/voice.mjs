@@ -167,6 +167,8 @@ try {
   const a = red.page,
     b = blue.page
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  assert(await a.isHidden('#voice-reminder'))
+  assert(await b.isHidden('#voice-reminder'))
   await shot(red, 'lobby')
   await a.click('#voice')
   const tips = a.locator('#voice-settings + p:has(+ .voice-privacy)')
@@ -193,11 +195,19 @@ try {
   await a.waitForSelector('#voice-settings')
   assert.equal(await a.isVisible('#voice-input'), false)
   assert.deepEqual(await a.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  await b.bringToFront()
+  await b.locator('#voice-reminder').filter({ hasText: 'Press Y to join' }).waitFor({ timeout: 8000 })
+  await b.waitForSelector('#voice.inviting')
+  assert.deepEqual(await b.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  assert(await a.isHidden('#voice-reminder'))
+  await shot(blue, 'invite')
   const caller = red.id < blue.id ? a : b
   await caller.evaluate(() => {
     window.failNextCall = true
   })
   await b.keyboard.press('y')
+  assert(await b.isHidden('#voice-reminder'))
+  assert.equal(await b.locator('#voice.inviting').count(), 0)
   // Blue's first call uses the default effect without touching the switch.
   await b.waitForSelector('#voice-elf[aria-checked=true]')
   assert.equal(await b.evaluate(() => window.mics.length), 0)
@@ -831,6 +841,14 @@ try {
   const green = await scene.open(a.url(), 2, 820, 580)
   const c = green.page
   await c.waitForSelector('#play:visible')
+  await c.waitForSelector('#voice-reminder', { timeout: 8000 })
+  assert.deepEqual(await c.evaluate(() => [window.mics.length, window.calls.length]), [0, 0])
+  await shot(green, 'join-working')
+  await c.locator('#voice-reminder').waitFor({ state: 'hidden', timeout: 7000 })
+  // Another heartbeat must not restart the invitation.
+  await sleep(2200)
+  assert(await c.isHidden('#voice-reminder'))
+  assert.equal(await c.locator('#voice.inviting').count(), 0)
   room.pose(2, red.p.x + 2, red.p.z)
   await agree(scene.crew, (p) => dist(p.s.players[green.id], red.p) < 3)
   assert.equal(green.p.hand, null)

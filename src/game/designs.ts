@@ -202,7 +202,7 @@ export const designs: Record<Design, Plan> = {
   ),
   walk: {
     family: 'Mobility',
-    name: 'Walk faster',
+    name: 'Nimbleness',
     price: 4,
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],
@@ -225,7 +225,7 @@ export const designs: Record<Design, Plan> = {
     'Mobility',
     'skis',
     6,
-    `Pick up with E. +${tune.snowGain * 100}% speed on snow. Glide over drifts and downhill. Pull back to brake. Hard crashes cost ${tune.maxHealth * tune.crashDamage} HP.`,
+    `Pick up with E. +${tune.snowGain * 100}% speed on snow. Glide over drifts and downhill. Pull back to brake. Halve the risk of breaking thin ice. Hard crashes cost ${tune.maxHealth * tune.crashDamage} HP.`,
     'walk',
   ),
   millinery: {

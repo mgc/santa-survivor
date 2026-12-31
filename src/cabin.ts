@@ -1,4 +1,4 @@
-import { kitchen, loftScale, loftX } from './game/interior.ts'
+import { loftScale, loftX } from './game/interior.ts'
 import { crownFor, online, type Crown, type World } from './game/world.ts'
 import * as T from 'three'
 import { crownMount } from './crown.ts'
@@ -281,7 +281,7 @@ function winter(scene: T.Object3D, age: { value: number }, m: Models) {
   scene.add(snow)
 }
 
-function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitchen = false) {
+function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, dayRoom = false) {
   function light(
     x: number,
     y: number,
@@ -337,7 +337,7 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
     gl_FragColor=vec4(1.,.99-.53*d,.8-.78*d,1.-smoothstep(.68,.91,d));`,
     )
   }
-  if (kitchen) {
+  if (dayRoom) {
     light(
       1.661,
       2.968,
@@ -387,7 +387,7 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
   // The flame sits behind the grate. Its halo faces the camera and the
   // reflected light in the room follows the same point on the door.
   const firebox = door.getWorldPosition(new T.Vector3())
-  for (const [x, y, z] of kitchen ? [firebox.toArray()] : [lantern.toArray(), firebox.toArray()]) {
+  for (const [x, y, z] of dayRoom ? [firebox.toArray()] : [lantern.toArray(), firebox.toArray()]) {
     light(
       x,
       y,
@@ -406,8 +406,8 @@ function fires(scene: T.Object3D, age: { value: number }, stove: T.Group, kitche
 }
 
 // The day camera sits on the west side of the loft. Keep this lighting in
-// cabinet coordinates so contact patches and the pools follow the scenery.
-const kitchenFragment = /* glsl */ `
+// room coordinates so contact patches and the pools follow the scenery.
+const roomFragment = /* glsl */ `
   uniform float age, sleeper, metal;
   uniform sampler2D paint;
   varying vec3 point, local, N, pigment, occlusion;
@@ -461,29 +461,16 @@ const kitchenFragment = /* glsl */ `
     spec+=gloss*(yellow*.73*warm*pow(max(0.,dot(n,normalize(vec3(-.38,.47,1.)))),48.)
       +blue*.27*pow(max(0.,dot(n,normalize(vec3(.59,.073,1.)))),36.));
     vec3 c=(albedo*light+spec)*ao;
-    if(p.z< -1.455) {
-      float shelf=pool(vec2(max(abs(p.x-1.34)-1.41,0.),p.y),vec2(0.,2.23),vec2(.24,.18));
-      c*=.65-.38*shelf;
-    }
-    if(p.y>1.149 && p.y<1.17 && p.x>-.67 && p.x<3.85 && n.y>.8) {
-      float churn=pool(p.xz,vec2(2.89,-.785),vec2(.438,.351));
-      c*=1.-.79*churn;
-      c+=yellow*.226*pool(p.xz,vec2(1.536,-.62),vec2(1.53,.57))*(1.+streak);
-    }
+    if(p.z< -1.455) c*=.65;
     if (p.x< -4.046) c+=vec3(.009,.026,.074)*moon;
-    if(p.z< -.14 && p.y> .18 && p.y<1.064 && p.x>-.68 && p.x<3.743){
-      c+=yellow*.153*albedo*ao;
-    }
     if(p.y<.058 && n.y>.6) c*=.72;
     c*=1.-.22*smoothstep(3.17,5.2,abs(p.x));
     if(p.y<.058){
-      // Silhouettes beneath the bench, turned feet, hearth and slippers.
-      float shade=pool(vec2(max(abs(p.x-1.594)-1.97,0.),p.z),vec2(0.,-.68),vec2(.37,.66));
-      float feet=pool(vec2(abs(p.x-1.594),p.z),vec2(2.012,-.37),vec2(.19,.164));
+      // Silhouettes beneath the bed, hearth and slippers.
       float bed=pool(vec2(max(abs(p.x+3.18)-.986,0.),p.z),vec2(0.,-.68),vec2(.36,.88));
       float boots=pool(p.xz,vec2(-2.89,.438),vec2(.335,.19));
       float stones=pool(p.xz,vec2(-1.25,-.87),vec2(.621,.644));
-      c*=1.-.93*max(max(shade,feet),max(bed,max(stones,boots)));
+      c*=1.-.93*max(bed,max(stones,boots));
       float shafts=pool(p.xz,vec2(-3.68,1.64),vec2(1.27,.917));
       float bars=smoothstep(.025,.079,abs(mod(p.z-.52*p.x,.744)-.372));
       c+=vec3(.088,.176,.32)*shafts*bars*max(.35,1.+streak*1.42);
@@ -498,11 +485,11 @@ const kitchenFragment = /* glsl */ `
   }
 `
 
-function kitchenRoom(m: Models, age: { value: number }) {
-  const kitchenScene = new T.Scene()
-  kitchenScene.background = new T.Color(0x233856)
+function dayRoom(m: Models, age: { value: number }) {
+  const roomScene = new T.Scene()
+  roomScene.background = new T.Color(0x233856)
   const stage = new T.Group()
-  kitchenScene.add(stage)
+  roomScene.add(stage)
   const sky = new T.Group()
   sky.rotation.y = Math.PI / 2
   sky.position.set(-2.22, 0, -6.56)
@@ -522,13 +509,11 @@ function kitchenRoom(m: Models, age: { value: number }) {
         metal: { value: metal },
       },
       vertexShader: surfaceVertex,
-      fragmentShader: kitchenFragment,
+      fragmentShader: roomFragment,
     })
   }
   const painted = surface(-1)
-  const counter = new T.Mesh(m.geometry('Kitchen'), painted)
-  counter.position.set((kitchen.x - loftX) * loftScale, 0, -0.82)
-  stage.add(new T.Mesh(m.geometry('KitchenRoom'), painted), counter)
+  stage.add(new T.Mesh(m.geometry('CabinRoom'), painted))
   const blue = new T.Group()
   blue.add(
     new T.Mesh(m.geometry('DreamOak'), surface(0)),
@@ -566,7 +551,7 @@ function kitchenRoom(m: Models, age: { value: number }) {
     lens.updateMatrixWorld()
     return lens
   }
-  return { kitchenScene, enter, occupants }
+  return { roomScene, enter, occupants }
 }
 
 export function cabin(m: Models) {
@@ -666,5 +651,5 @@ export function cabin(m: Models) {
       camera.setViewOffset(aspect, 1, 0, -0.095 * portrait, aspect, 1)
     }
   }
-  return { scene, camera, update, ...kitchenRoom(m, age) }
+  return { scene, camera, update, ...dayRoom(m, age) }
 }

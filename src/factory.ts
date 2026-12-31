@@ -1,12 +1,24 @@
 import { squall } from './game/snowpack.ts'
-import { chimneys } from './chimneys.ts'
+import { cabinSmoke } from './chimneys.ts'
 import { lampShader, lampHalos } from './lamp-light.ts'
 import { finishSurface } from './surface.ts'
 import * as T from 'three'
 import { Models, glow } from './models.ts'
 import { millTank } from './mill-tank.ts'
 import type { ChaseCamera } from './camera.ts'
-import { chest, bench, wrap, paperMat, bowMat, deck, mill, porch } from './game/yard.ts'
+import {
+  chest,
+  bench,
+  wrap,
+  snackbar,
+  paperMat,
+  bowMat,
+  deck,
+  mill,
+  porch,
+  tableHeight,
+  tableRadius,
+} from './game/yard.ts'
 import { porchBell } from './game/interior.ts'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { hasBench } from './game/designs.ts'
@@ -99,10 +111,11 @@ function oak(m: Models, occupied: { value: number }) {
          vec2 u=p.xz;
          float postsY=p.z+3.72;
          float occlusion=max(shade(u-vec2(-1.7,-6.2),vec2(.873,.445)),
-           occupied*shade(u-vec2(2.6,-7.2),vec2(1.355,.606)));
+           occupied*shade(u-vec2(${bench.x - workshopOffset},${bench.z}),vec2(1.14,.51)));
          occlusion=max(occlusion,shade(u-vec2(7.3,-8.17),vec2(1.461,.99)));
          occlusion=max(occlusion,shade(u-vec2(7.3,-6.418),vec2(.477,.486)));
-         occlusion=max(occlusion,shade(u-vec2(12.5,-7.2),vec2(1.383,.61)));
+         occlusion=max(occlusion,shade(u-vec2(${wrap.x - workshopOffset},${wrap.z}),vec2(1.16,.51)));
+         occlusion=max(occlusion,shade(u-vec2(${snackbar.x - workshopOffset},${snackbar.z}),vec2(.84,.4)));
          occlusion=max(occlusion,shade(vec2(0.,p.z+11.27),vec2(.51,.244)));
          vec2 plinth=vec2(.317);
          occlusion=max(occlusion,shade(vec2(x+3.08,postsY),plinth));
@@ -130,9 +143,8 @@ function hearth(s: T.Scene, m: Models) {
   const cabinWood = oak(m, occupied),
     wood = oak(m, occupied),
     openings = m.canopy(wood, 'roof')
-  const lit = m.lit.clone(),
-    lightGlass = m.canopy(lit, 'roof')
-  for (const mat of [wood, openings, lit, lightGlass]) mat.clippingPlanes = [m.wall]
+  const lightGlass = m.canopy(m.lit, 'roof')
+  for (const mat of [wood, openings, lightGlass]) mat.clippingPlanes = [m.wall]
   const cabin = m.make('SleepingCabin', s, cabinOffset, 0, 0, 1, cabinWood)
   m.make('CabinLights', cabin, 0, 0, 0, 1, m.lit)
   const workshop = m.make('Deck', s, workshopOffset, 0, 0, 1, wood)
@@ -142,7 +154,6 @@ function hearth(s: T.Scene, m: Models) {
     p,
     mesh: m.make('PorchPost' + i, workshop, 0, 0, 0, 1, cabinWood),
   }))
-  m.make('DeckLights', workshop, 0, 0, 0, 1, lit).castShadow = false
   const eaves = m.make('Eaves', workshop, 0, 0, 0, 1, openings)
   const corners = [deck.left, deck.right].flatMap((x) =>
     [deck.north, deck.south].map((z) => ({ x, z })),
@@ -159,7 +170,7 @@ function hearth(s: T.Scene, m: Models) {
   const bulbs = m.make('GarlandLights', workshop, 0, 0, 0, 1, lightGlass)
   bulbs.castShadow = false
   const halos = lampHalos(s, m.wall, m.daylight, m.fixtures)
-  const smoke = chimneys(s, m.daylight)
+  const smoke = cabinSmoke(s, m.daylight)
   return {
     wood,
     solid: cabinWood,
@@ -185,15 +196,14 @@ function hearth(s: T.Scene, m: Models) {
         mesh.visible = cinema || (!between && !m.hidden(p))
       }
       lamps.value = level * (1 + 0.011 * Math.sin(11 * t) + 0.014 * Math.sin(18 * t))
-      lit.color.setScalar(level * 0.94 + 0.08)
-      lightGlass.color.copy(lit.color)
+      lightGlass.color.setScalar(level * 0.94 + 0.08)
       // Once the full deck is behind the cut plane, remove the last
       // unsupported edge of the roof along with the lights below it.
       eaves.visible = glass.visible = !corners.every((q) => m.hidden(q))
       festive.visible = bulbs.visible = eaves.visible && hasBench(world)
       occupied.value = Number(hasBench(world))
       halos(t, level, cabin.visible, eaves.visible, bulbs.visible)
-      smoke(t, squall(world), level, cabin.visible, eaves.visible)
+      smoke(t, squall(world), cabin.visible)
     },
   }
 }
@@ -206,22 +216,18 @@ export function factory(s: T.Scene, m: Models) {
   const workbench = m.make('Workbench', s, bench.x, deck.h, bench.z, 1, solid)
   const pegboard = m.make('ToolRack', s, bench.x, deck.h, bench.z, 1, wood)
   const wrapping = m.make('Wrapping', s, wrap.x, deck.h, wrap.z, 1, solid)
+  const counter = m.make('Snackbar', s, snackbar.x, deck.h, snackbar.z, 1, solid)
   const rolls = m.make('FancyRolls', wrapping, 0, 0, 0, 1, solid)
   const spools = m.make('RibbonSpools', wrapping, 0, 0, 0, 1, solid)
   const bags = m.make('GiftBags', wrapping, 0, 0, 0, 1, solid)
   const base = m.make('MagicMill', s, mill.x, deck.h, mill.z, 1, wood)
   const rack = m.make('LongChute', base, 0, 0, 0, 1, wood)
   const tank = millTank(base, m, wood)
-  const beacon = glow(base, 0, 8.862, -2.64, 4.81, 0xffb236)
-  const signal = new T.Mesh(
-    new T.CylinderGeometry(0.366, 0.368, 0.217, 12),
-    new T.MeshBasicMaterial({ color: 0xffdc64 }),
-  )
-  signal.position.set(0, 8.731, -2.64)
-  base.add(signal)
+  // Keep the ready light on the mill's brass crown, under the roof.
+  const beacon = glow(base, 0, 3.54, -1.95, 1.72, 0xffb236)
   const pickup = glow(base, 0, 0.548, 0.47, 1.71, 0xffac32)
-  const paper = glow(wrapping, paperMat.x - wrap.x, 1.3, 0.297, 1.78, 0xffbb45)
-  const ribbon = glow(wrapping, bowMat.x - wrap.x, 1.3, 0.297, 1.78, 0xffc445)
+  const paper = glow(wrapping, paperMat.x - wrap.x, tableHeight + 0.16, 0.25, 1.5, 0xffbb45)
+  const ribbon = glow(wrapping, bowMat.x - wrap.x, tableHeight + 0.16, 0.25, 1.5, 0xffc445)
   // Both oak shaders are prepared at load time. Use the cabin's solid
   // material on the deck and the mill when the cut plane is parked
   // below the ground. The roof and garland retain their own cutaways.
@@ -251,8 +257,9 @@ export function factory(s: T.Scene, m: Models) {
     }
     cabinChest.visible = inFront(chest, 1.33)
     pegboard.visible = hasBench(world)
-    workbench.visible = pegboard.visible && inFront(bench, 1.8)
-    wrapping.visible = inFront(wrap, 1.8)
+    workbench.visible = pegboard.visible && inFront(bench, tableRadius)
+    wrapping.visible = inFront(wrap, tableRadius)
+    counter.visible = inFront(snackbar, 1.1)
     rolls.visible = world.owned.includes('fancy')
     spools.visible = world.owned.includes('ribbon')
     bags.visible = world.owned.includes('bag')
@@ -265,10 +272,9 @@ export function factory(s: T.Scene, m: Models) {
     lid.rotation.x += ((open ? -1.08 : 0) - lid.rotation.x) * (1 - Math.exp(-dt * 12))
     hum.material.opacity = level * Math.max(0, -lid.rotation.x) * 0.79
     tank(world, now, dt, level)
-    signal.visible = beacon.visible = active && world.mill.output.length > 0
+    pickup.visible = beacon.visible = active && world.mill.output.length > 0
     const pulse = 0.5 + 0.5 * Math.sin(t * 7.8)
-    beacon.material.opacity = 0.623 + pulse * 1.38
-    pickup.visible = signal.visible
+    beacon.material.opacity = 0.38 + pulse * 0.68
     pickup.material.opacity = 0.33 + 0.48 * pulse
     paper.visible = active && !!world.fold
     ribbon.visible = active && !!world.tying

@@ -77,6 +77,7 @@ function drawValley(v: Valley) {
   const yard = box({ x: 0, z: 6 }, 46, 40)
   const occupied = [
     compassPosition(v),
+    box(places.cabin, 5, 5),
     box(places.kitchen, 5, 5),
     box(places.chest, 5, 5),
     box(bridge, 10, 6),
@@ -109,13 +110,13 @@ function drawValley(v: Valley) {
   const leaders: [number, number, number, number][] = []
   function place(p: Vec, labelWidth: number, heightHint = 10) {
     const [u, v] = xy(p)
-    const station = p === places.kitchen || p === places.chest
-    const side = p === places.kitchen ? -1 : 1
+    const station = p === places.cabin || p === places.kitchen || p === places.chest
+    const side = p === places.kitchen ? 1 : -1
     const preferBelow = v > 54
     const best = { x: u, y: v, w: labelWidth, h: heightHint }
     let cost = Infinity
     function tryAt(x: number, y: number, w: number, h: number, penalty: number) {
-      // The two workshop labels can tuck into the edges of the yard.
+      // The cabin and workshop labels can tuck into the edges of the yard.
       // Keep the doors, player lineup and gate mouths unobstructed.
       if (station && (side * (x - yard.x) < w / 2 + 5 || y < yard.y + 4)) return
       const distance2 = (x - u) ** 2 + (y - v) ** 2
@@ -175,11 +176,13 @@ function drawValley(v: Valley) {
     leaders.push([best.x, best.y, u, v])
     return best
   }
-  const kitchen = place(places.kitchen, 23, 9)
+  const cabin = place(places.cabin, 21, 9)
   const chest = place(places.chest, 27, 11)
+  const kitchen = place(places.kitchen, 26, 9)
   let anchors = '',
     buttons = ''
   for (const [id, b] of [
+    ['cabin', cabin],
     ['kitchen', kitchen],
     ['chest', chest],
   ] as const) {
@@ -289,7 +292,7 @@ export function movePins(root: HTMLElement, s: World, p: Elf, pinned?: Destinati
   const place = (hovered?.dataset.pin as Destination | undefined) ?? pinned
   const marker = root.querySelector<HTMLElement>('.map-target')!
   const goal = place ? destination(place, s, p) : undefined
-  const target = goal && indoors(goal) ? places.kitchen : goal
+  const target = goal && indoors(goal) ? places.cabin : goal
   marker.hidden = !target
   let caption = place ? 'No supplies left here.' : 'Choose a waypoint. Outpost signs lead home.'
   if (target) {

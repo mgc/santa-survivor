@@ -1,8 +1,11 @@
+import { carried } from './cannon-body.ts'
+import { above } from './hauling.ts'
+import { ice } from './ice.ts'
 import { clearLanding, flightTime, landing, limitBundle } from './drops.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { isFootwear, isWearable, type Wearable } from './items.ts'
 import { clear } from './movement.ts'
-import type { Elf } from './player.ts'
+import { trapped, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import { crownFor, maxHealth, type Corpse, type Crown, type World } from './world.ts'
 
@@ -20,6 +23,37 @@ export function dropWearable(
     at: s.now,
     item,
   })
+}
+
+export function canUnstrap(s: World, p: Elf) {
+  return (
+    !!p.footwear &&
+    p.hp > 0 &&
+    !p.tryOn &&
+    !p.slip &&
+    !trapped(p, s.now) &&
+    !p.sled &&
+    !p.horse &&
+    !p.y &&
+    !p.vy &&
+    !p.on &&
+    !above(s, p) &&
+    !carried(s, p.id)
+  )
+}
+
+export function unstrap(s: World, p: Elf) {
+  if (!p.footwear || !canUnstrap(s, p)) return
+  dropWearable(s, p, p.footwear)
+  p.footwear = null
+  p.skiGlide = false
+  // Plant the boots before sitting down so the elf stays near the pair
+  // even at downhill speed. Share the ordinary slip pose and stand unaided.
+  const brake = Math.min(1, tune.speed / Math.hypot(p.vx, p.vz))
+  p.vx *= brake
+  p.vz *= brake
+  p.iceSteps = 0
+  p.slip = { at: s.now, riseAt: s.now + ice.landing + 100 }
 }
 
 // Release the bindings at impact. Aim for clear snow beside the fallen

@@ -208,7 +208,7 @@ L.build("CabinLights")
 
 # Deck and rear wall, assembled in the yard coordinate system. Deck height
 # .15 matches terrain.ts. Distinct layers allow cutaway on the boom.
-M,L=Clay(),Clay()
+M=Clay()
 M.box((6,-.017,-7.375),(19,.231,8.25),"221b20",.009)
 for i in range(51):
     x=-3.5+(i+.5)*19/51
@@ -255,17 +255,14 @@ for x in [.592,4.22,9.96,14.9]:
     M.beam((x,3.698,-10.833),(x+(-1 if x>2 else 1)*1.98,1.217,-10.833),.234,.228,oak)
 for sign in [-1,1]:
     x=6+9.29*sign
-    with turn([M,L],x,-9.698,pi/2*sign):
+    with turn([M],x,-9.698,pi/2*sign):
         boards(0,2.282,0,3.36,4.546,9)
         M.box((0,.241,.078),(3.497,.343,.284),bark,.026)
         for dx in [-1.48,1.48]:
             M.box((dx,2.281,.073),(.296,4.565,.299),wood,.026)
-        window(0,2.29,.17,1.349,1.886)
-        with turn([M,L],0,-.309,pi):
+        with turn([M],0,-.309,pi):
             M.box((0,.266,.052),(3.59,.278,.136),wood)
-            window(0,2.29,.012,1.349,1.886)
 M.build("Deck")
-L.build("DeckLights")
 
 M,L=Clay(),Clay()
 for index,x in enumerate([-3.08,4.73,15.08]):
@@ -322,26 +319,8 @@ for x in [-1.426,1.989,6.197,10.463,13.413]:
     for j in range(4):
         M.torus((x,3.958+.136*j,-4.231),.082,.023,bronze,8,4,rot(j*pi/2))
     lamp(M,L,x,3.493,-4.231,1.279)
-with turn([M,L],15.914,-7.397,pi/2):
+with turn([M],15.914,-7.397,pi/2):
     roof(0,0,4.549,4.707,3.19,19.828)
-    window(0,5.757,-.036,1.219,1.593)
-with turn([M,L],-3.914,-7.397,-pi/2):
-    window(0,5.757,-.036,1.219,1.593)
-# The delivery-end dormer turns out over the eaves. Double carving and a
-# tall diamond-paned window keep the gable legible from the cabin lane.
-with turn([M,L],13.47,-2.368,-.121):
-    roof(0,0,4.654,2.377,2.995,4.724,1.174)
-    window(0,5.624,.073,1.156,1.619)
-    sprig(M,0,6.867,.061,.588)
-    for sign in [-1,1]:
-        M.tube([(0,7.941,.146),(.37*sign,7.039,.127),(.973*sign,5.917,.108),
-                (1.729*sign,5.047,.083),(2.284*sign,4.739,.054)],.128,wood,8,curve=3)
-        M.tube([(0,7.941,.264),(.37*sign,7.039,.245),(.973*sign,5.917,.226),
-                (1.729*sign,5.047,.201),(2.284*sign,4.739,.172)],.022,"db8641",6,curve=3)
-        M.beam((1.493*sign,4.366,-.133),(.832*sign,5.208,-.127),.19,.183,oak)
-# The mill flue reaches the beacon. Upgrading the mill keeps the same chimney.
-for y,w,h,c in [(7.78,.29,1.904,bronze),(7.63,.328,.16,iron),(8.47,.36,.215,brass),(8.691,.41,.181,bronze)]:
-    M.tube([(7.3,y-h/2,-9.24),(7.3,y+h/2,-9.24)],w,c,12)
 M.build("Eaves")
 L.build("LanternGlass")
 

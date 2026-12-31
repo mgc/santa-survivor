@@ -1,6 +1,5 @@
 import { presentSpots, spawnPresent } from './big-present.ts'
 import { carried, loadInWay, newSaw, sawSlots, station, type Mount } from './cannon-body.ts'
-import { atCounter, kitchen } from './interior.ts'
 import { dropWearable } from './wearables.ts'
 import {
   ingredientIds,
@@ -44,7 +43,7 @@ import { tune } from './rules.ts'
 import { above } from './hauling.ts'
 import { aiming, clear } from './movement.ts'
 import { clearLanding, landing, preparePickup, spawnBarrel, takeBarrel } from './drops.ts'
-import { bench, deck, mill, wrap } from './yard.ts'
+import { bench, deck, mill, stations, wrap } from './yard.ts'
 import { dist } from './geometry.ts'
 
 export type Job = { id: number; kind: Product; qty: number; owner?: string }
@@ -109,18 +108,17 @@ export function takeToy(s: World, p: Elf, coordinator = true) {
   if (coordinator) start(s)
 }
 
-const stations = { mill, bench, kitchen }
-type SupplyStation = keyof typeof stations
+type SupplyStation = 'mill' | 'bench' | 'kitchen'
 
 function atStation(s: World, p: Elf, station: SupplyStation | 'wrap') {
-  const pos = station === 'wrap' ? wrap : stations[station]
+  const pos = stations[station]
   return (
     p.connected &&
     p.hp > 0 &&
     !p.sled &&
     !p.horse &&
     !p.on &&
-    (station === 'kitchen' ? atCounter(p) : dist(p, pos) <= tune.reach[station]) &&
+    dist(p, pos) <= tune.reach[station] &&
     !above(s, p) &&
     clear(p, pos, station, s)
   )

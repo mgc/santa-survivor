@@ -4,7 +4,10 @@ import { bearing, dist, type Vec } from './geometry.ts'
 import type { Elf } from './player.ts'
 import type { EnemyKind, World } from './world.ts'
 
-export const trials = ['wolf', 'bear', 'minion', 'crows', 'santa'] as const
+export const trials = ['wolf', 'bear', 'minion', 'crows', 'yardCrows', 'santa'] as const
+export type TrialKind = (typeof trials)[number]
+export const crowTrial = (kind?: TrialKind) => kind === 'crows' || kind === 'yardCrows'
+export const practiceDuration = (kind?: TrialKind) => (crowTrial(kind) ? 141000 : 49000)
 // Menu order is also the number-key layout and the room's kit index.
 export const practiceKits = [
   'axe',

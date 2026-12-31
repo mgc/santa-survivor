@@ -5,7 +5,7 @@ import { spawnEnemy } from '../src/game/combat.ts'
 import { contact, fire, weaponStats } from '../src/game/damage.ts'
 import { melee, swings } from '../src/game/duel.ts'
 import { target } from '../src/game/interaction.ts'
-import { kitchen } from '../src/game/interior.ts'
+import { snackbar } from '../src/game/yard.ts'
 import { weapons } from '../src/game/items.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
@@ -13,7 +13,7 @@ import { Trial } from './simulation.ts'
 test('a Wisp cocktail uses the whole recipe, belongs to the drinker and refreshes for a minute', () => {
   const t = new Trial()
   const { a, b, s } = t
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   const recipe = { choice: 'cocktail' }
   Object.assign(s.stock, { berry: 2, ice: 2, wisp: 3 })
   assert.match(t.send('a', 'craft', recipe)!, /Need 1 wisp/)

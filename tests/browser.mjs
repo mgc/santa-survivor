@@ -28,7 +28,7 @@ const seed = mode === 'christmas' ? 20 : undefined
 const game = await browserGame({ staged: isolated, seed })
 // Red keeps the same page open throughout all three pair campaigns.
 const survey = fullCalendar || mode === 'recovery' || mode === 'skirmish'
-const d = await driver(game, { audio: mode === 'full', survey })
+const d = await driver(game, { audio: mode === 'full' || mode === 'field', survey })
 try {
   const report = { mode, seed, clock: isolated ? 'isolated fixture' : 'live', errors: d.errors }
   if (mode === 'panel') {
