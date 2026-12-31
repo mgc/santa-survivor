@@ -34,7 +34,7 @@ const shift = { ...world, phase: 'working', day: 2, started: 0, now: 75, deadlin
 const clearDay = voiceConditions(shift, bench)
 const weather = {
   storm: voiceConditions({ ...shift, weather: 'storm' }, bench),
-  drifts: voiceConditions({ ...shift, day: 3, lastStormDay: 2 }, bench),
+  drifts: voiceConditions({ ...shift, weather: 'storm', day: 3, lastStormDay: 2 }, bench),
 }
 const landmarks = Object.entries({
   'Holly Hollow': holly,
@@ -95,7 +95,7 @@ const comparisons = {
   hrtf: ['Stereo', 'HRTF'],
   echo: ['No reflections', 'Tree reflections'],
   storm: ['Clear day', 'Full storm'],
-  drifts: ['Clear day', 'Deep drifts'],
+  drifts: ['Clear day', 'Second storm'],
   gentle: ['Gentle snow', 'Strong snow damping'],
   snow: ['No snow damping', 'Strong snow damping'],
 }
@@ -451,7 +451,7 @@ if (document.body.hasAttribute('data-elf')) {
 } else if (document.body.hasAttribute('data-storm')) {
   document.querySelector('h1').textContent = 'Calling through a snowstorm'
   el('intro').textContent =
-    'Compare a clear day with a full storm at 16 m. Try 32 m for a faint call, Wisp Fen for the cutoff or Clear vs deep drifts for the next morning.'
+    'Compare a clear day with a full storm at 16 m. Try 32 m for a faint call or Wisp Fen for the cutoff. Choose Clear vs second storm to hear back-to-back storms.'
   reference.value = 'storm'
   pin.value = 'near'
 } else pin.value = 'woodland'

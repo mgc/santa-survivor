@@ -487,14 +487,12 @@ export function voiceChat(toast: (message: string) => void) {
         button.classList.toggle('speaking', speaking.has(room.sessionId))
       }
       if (dialog.open && !document.hidden && time >= renderAt) {
-        const { storm, range, snow } = conditions
+        const { storm, range } = conditions
         txt(
           reach,
           storm
             ? `Voices carry ${Math.round(range)} m in the storm.`
-            : snow
-              ? 'Snowdrifts muffle distant voices.'
-              : `Voices carry up to ${range} m.`,
+            : `Voices carry up to ${range} m.`,
         )
         showAudio()
         roster(people, conditions, time)

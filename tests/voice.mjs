@@ -616,15 +616,30 @@ try {
   })
   await a.waitForFunction(() => {
     const { gain, snow, cutoff, peak } = window.sampleVoice()
-    return gain > 0.73 && snow < -21 && cutoff < 2500 && peak > 0.001
+    return gain > 0.73 && Math.abs(snow + 9.3) < 0.2 && cutoff > 7300 && peak > 0.001
   })
+  await across(30)
+  await a.waitForFunction(() => {
+    const { gain, snow, cutoff, peak } = window.sampleVoice()
+    return (
+      gain > 0.27 &&
+      gain < 0.29 &&
+      Math.abs(snow + 15.45) < 0.2 &&
+      cutoff > 3400 &&
+      cutoff < 3500 &&
+      peak > 0.001
+    )
+  })
+  await a.keyboard.press('y')
+  await a.locator('#voice-range').filter({ hasText: '70 m' }).waitFor()
+  await a.keyboard.press('y')
   await across(2)
   await a.waitForFunction(
     () => window.sampleVoice().gain > 0.99 && window.sampleVoice().snow > -0.1,
   )
   await sound(a)
   assert.equal(await b.evaluate(() => window.calls.length), 1)
-  console.log('Full storm, faint speech at 32–34 m, silence at 35 m and deep drifts OK.')
+  console.log('Storm cutoff at 35 m and clear-day speech over deep drifts OK.')
   staged.room.pose(0, bedside.x, bedside.z)
   await sending(false)
   await quiet(a)

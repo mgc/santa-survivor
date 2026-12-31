@@ -178,6 +178,7 @@ try {
   await page.selectOption('#reference', 'drifts')
   await page.waitForFunction(() => window.snowResponse()[1] < -24)
   assert.equal(await page.textContent('#pathLabel'), '1.7 kHz low-pass')
+  assert.equal(await page.textContent('#level'), '-8 dB')
   await page.selectOption('#pin', 'Wisp Fen')
   await page.check('#workNoise')
   await page.selectOption('#reference', 'storm')

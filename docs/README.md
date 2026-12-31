@@ -216,7 +216,7 @@ On either calendar the chance of a snowstorm is **40% on Day 2 and 80% on Day 3*
 
 In boots you’ll slow down and push a trench through the deepest patches. **Follow another elf’s tracks** to keep your speed, or take the same path home. Fresh snowfall gradually fills the trench.
 
-[Proximity voice](voice.md#what-carries-across-the-valley) fades from a 70 m range to **35 m in a full storm**. Press **Y** to check the range. Drifts muffle distant calls for several days after the storm. Stay within **3 m** for clear speech or use a **Walkie Talkie** to reach the workshop from Wisp Fen.
+[Proximity voice](voice.md#what-carries-across-the-valley) fades from a 70 m range to **35 m in a full storm**. Press **Y** to check the range. Clear-day sound and range return as soon as the storm ends, even in deep drifts. Stay within **3 m** for clear speech or use a **Walkie Talkie** to reach the workshop from Wisp Fen.
 
 After **Walk faster**, Quick Game lets you unlock **Snowshoes** for 3 points solo, 4 with two to four elves or 5 with five to ten. **Cross-country skis** cost 6. See [12 Days prices](difficulty-tuning.md#tuning-a-workshop-together) for the longer calendar. Each elf needs a pair from the Workbench. Snowshoes cost **3 sticks**. Skis cost **2 sticks and 2 wood**. Press **E** to wear a finished pair. Switching drops your old pair for a teammate and keeps your hat and belt in place.
 

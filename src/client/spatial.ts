@@ -65,17 +65,17 @@ export function voiceDistance(me: Position, source: Position) {
 }
 
 // Both peers use the shared shift clock, independent of graphics quality.
-// Blowing snow shortens the range. Once the sky clears, distant voices
-// carry again, but settled drifts muffle them more than falling snow.
+// Only an active squall changes the clear-day range and snow filters.
 export function voiceConditions(world: World, me: Vec | undefined) {
   const spatial = live(world)
   const outdoors = spatial && !!me && !indoors(me)
   const storm = outdoors ? squall(world) : 0
   const range = voiceRange + (35 - voiceRange) * storm
-  // Keep the storm's acoustic effect at 40% of the overnight deposit,
-  // independent of the height of the visual layer at the bell.
-  const settled = outdoors ? settledSnow(world) : 0
-  const snow = outdoors ? settled + 0.4 * (1 - settled) * stormProgress(world) : 0
+  let snow = 0
+  if (storm) {
+    const settled = settledSnow(world)
+    snow = settled + 0.4 * (1 - settled) * stormProgress(world)
+  }
   return { spatial, outdoors, storm, range, snow }
 }
 export type VoiceConditions = ReturnType<typeof voiceConditions>

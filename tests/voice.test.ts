@@ -19,8 +19,20 @@ import { voiceRates, voiceStats } from '../src/client/voice-stats.ts'
 import { validVoice, type VoiceMessage } from '../src/coop/voice.ts'
 import { bedside } from '../src/game/interior.ts'
 import { saddleDrop, saddleHeight } from '../src/game/horse.ts'
+import { settledSnow } from '../src/game/snowpack.ts'
 import { fell, timberById, trunkSize } from '../src/game/timber.ts'
-import { bench, chest, fen, holly, mill, pond, split, timber, wrap } from '../src/game/yard.ts'
+import {
+  bench,
+  chest,
+  fen,
+  holly,
+  mill,
+  pond,
+  selectValley,
+  split,
+  timber,
+  wrap,
+} from '../src/game/yard.ts'
 import { newWorld } from '../src/game/world.ts'
 
 test('prefer a manual mic, then the system default, then a non-virtual fallback', () => {
@@ -159,40 +171,25 @@ test('a growing squall shuts out the Fen but leaves a faint call at the edge of 
   assert.equal(voiceConditions(world, bench).snow, 0)
 })
 
-test('deep drifts muffle speech for two full mornings, then settle at dawn', () => {
+test('voice returns to the clear-day mix as soon as the storm ends, even over deep drifts', () => {
   const world = newWorld()
   world.phase = 'working'
+  const clear = voiceConditions(world, bench)
+  assert.equal(clear.range, 70)
+  assert.equal(clear.snow, 0)
   world.weather = 'storm'
   world.day = 2
   world.now = world.deadline = 100000
   const storm = voiceConditions(world, bench)
   assert.equal(storm.snow, 0.4)
   world.lastStormDay = world.day
-  world.weather = 'sun'
-  let previous = 0
-  for (let day = 3; day <= 7; day++) {
-    world.day = day
-    const { range, snow } = voiceConditions(world, bench)
-    assert.equal(range, 70)
-    assert.equal(snowGainDb(3, snow), 0)
-    assert.equal(voiceCutoff(3, 0, 48000, snow), 24000)
-    if (day <= 5) {
-      assert(snowGainDb(10, snow) < snowGainDb(10, storm.snow))
-      assert(voiceCutoff(10, 0, 48000, snow) < voiceCutoff(10, 0, 48000, storm.snow))
-    }
-    if (day <= 4) {
-      assert.equal(snow, 1)
-      assert(snowGainDb(10, snow) < -21)
-      assert(voiceCutoff(10, 0, 48000, snow) < 2500)
-    } else {
-      assert(snowGainDb(10, snow) > snowGainDb(10, previous))
-      assert(voiceCutoff(10, 0, 48000, snow) > voiceCutoff(10, 0, 48000, previous))
-    }
-    previous = snow
-  }
-  assert.equal(previous, 0)
-  // A consecutive storm starts with peak wind and full drifts.
   world.day = 3
+  assert.equal(settledSnow(world), 1)
+  for (const weather of ['sun', 'fog', 'snow'] as const) {
+    world.weather = weather
+    assert.deepEqual(voiceConditions(world, bench), clear)
+  }
+  // A consecutive storm starts with peak wind and full drifts.
   world.weather = 'storm'
   world.now = world.started
   const repeat = voiceConditions(world, bench)
@@ -200,14 +197,29 @@ test('deep drifts muffle speech for two full mornings, then settle at dawn', () 
   assert.equal(repeat.snow, 1)
   // A later storm builds up over the partially settled layer.
   world.day = 5
-  world.weather = 'sun'
-  const morning = voiceConditions(world, bench)
-  world.weather = 'storm'
-  world.now = world.started
-  assert.deepEqual(voiceConditions(world, bench), morning)
+  assert.deepEqual(voiceConditions(world, bench), clear)
   world.now = world.deadline
-  assert(voiceConditions(world, bench).snow > morning.snow)
+  assert(voiceConditions(world, bench).snow > storm.snow)
   assert.equal(voiceConditions(world, bench).range, 35)
+})
+
+test('snow on a random map only affects voice once the forecast storm starts', (t) => {
+  const world = newWorld()
+  world.phase = 'working'
+  world.deadline = 100000
+  const clear = voiceConditions(world, bench)
+  t.after(() => selectValley())
+  selectValley(7)
+  const settled = settledSnow(world)
+  assert(settled > 0)
+  assert.deepEqual(voiceConditions(world, bench), clear)
+  world.weather = 'storm'
+  world.stormTiming = { onset: 0.1, peak: 0.7 }
+  assert.deepEqual(voiceConditions(world, bench), clear)
+  world.now = 40000
+  const squall = voiceConditions(world, bench)
+  assert(Math.abs(squall.range - 52.5) < 0.01)
+  assert(squall.snow > settled)
 })
 
 test('only audible, strong, distant calls make room in the background mix', () => {
