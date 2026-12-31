@@ -12,7 +12,7 @@ Keep the first two beds on either side of the glass, with the pillows against th
 
 Run `bash scripts/art.sh cabin` to rebuild the [room and furniture](../../art/loft.py) or to refresh the sleepers after a change to the [character lab](../characters.md). The [exporter](../../art/sleepers.mjs) holds all ten default heads in a blink. [Blender](../../art/cabin.py) tapers the jaw and brings the nose tip forward slightly so the profile stays clear from the cabin camera. It also fits the nightcaps, tucks the braids behind the quilt and bakes the contact shadows.
 
-[The cabin scene](../../src/cabin.ts) has two cameras. During play the [raised camera](../../src/camera.ts) follows the elf along and across the runner. It stops at the entrance so the elf can walk out of view. On the porch the elf faces down the steps with the wreath behind them. In Slumber the camera frames the two beds by the window.
+[The cabin scene](../../src/cabin.ts) has two cameras. During play the [raised camera](../../src/camera.ts) follows the elf along and across the runner. It stops at the entrance so the elf can walk out of view. On the porch the elf faces down the steps with the wreath behind them. During Slumber, the camera frames the two beds by the window.
 
 Both views use the same [bed assignments and footprints](../../src/game/interior.ts). Seat numbers alternate left and right from the window toward the door. A quilt, stocking and nightcap take their color from the elf’s outfit. Vacant beds and stockings are grey. Equipped trophies replace the nightcaps. Custom faces and baked heads share one pose, scaled independently of the mattress. A vertex weight lifts the quilt, embroidery and resting hands with each breath while the pillow and head stay still.
 

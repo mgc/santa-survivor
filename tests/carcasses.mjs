@@ -58,7 +58,7 @@ try {
       q.s.phase === 'working' && q.s.owned.includes('millinery') && q.s.owned.includes('boneKnife'),
     'shared upgrades',
   )
-  console.log('✓ The bench starts locked. Red bought both recipes for the team in Slumber.')
+  console.log('✓ The bench starts locked. Red bought both recipes for the team during Slumber.')
   const here = { x: 0, z: 6 }
   await near(red, here, 4.8)
   let id

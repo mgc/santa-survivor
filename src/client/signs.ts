@@ -75,7 +75,7 @@ export function huntingTip(s: World, material: BenchMaterial) {
     tip:
       s.day < s.days
         ? 'Save it in the chest. Dream of ' + name + ' tonight.'
-        : 'Requires ' + name + ' in Slumber.',
+        : 'Requires ' + name + ' during Slumber.',
   }
 }
 export const foodEffect = {

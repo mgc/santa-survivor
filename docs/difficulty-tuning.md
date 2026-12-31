@@ -4,7 +4,7 @@ Walk up to the Workbench during a campaign, press **E** or **Tab**, and select *
 
 ![Upgrade pricing in the Workshop tab with a proposed 140% cost beside the live 100% price, Snowflake branches and yard supplies](difficulty-tuning/upgrade-pricing.png)
 
-In **Workshop**, adjust **Upgrade costs** to preview prices in Slumber. The dashed lines mark live prices. Select a branch to see the cost of each design.
+In **Workshop**, adjust **Upgrade costs** to preview prices during Slumber. The dashed lines mark live prices. Select a branch to see the cost of each design.
 
 Quick Game starts at 100%. In 12 Days the defaults are 120% on Easy, 130% on Medium and 140% on Hard. The percentage applies separately to each design. Snowshoes use the dawn crew size before rounding. Changing the preview crew updates the price, branch totals and simulated purchases. Each elf still needs three sticks per pair.
 

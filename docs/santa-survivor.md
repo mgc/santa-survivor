@@ -114,7 +114,7 @@ Follow the **Snack bar** pin to the red counter at the right end of the workshop
 
 Face a fallen wolf or bear and click or press **C** with an axe or sword. One chop yields one block of meat and one bone. Anyone can harvest the carcass. Press **E** to pick up the meat and carry it to the counter or store it in the shared chest. Pick up a snowball at the pile between the cabin and the west fence. The cook can use meat and snowballs from their hand or belt, a helper’s hand at the counter or the chest shelf. After eating a hotdog or while wearing a crow hat, jump with **Space** and press **E** at the top of the jump to pick a low pinecone.
 
-In Slumber, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
+During Slumber, unlock **Bone knife** after Sharpened candy cane or **Millinery** after Cross-country skis. The Workbench uses parts from your hand or belt, a nearby helper’s hand or the shared chest. A bone makes a knife with the same swing and knockback as the cane.
 
 Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to collect its **crow body**. Each part makes one hat under Millinery at the Workbench. Press **E** to wear the finished hat beside the bench. Equipping a new trophy leaves the previous one on the ground for another elf. The starting cap is your default. Hats survive revivals and stay on overnight.
 
@@ -196,7 +196,7 @@ Keep the toy’s identity and finish through handoffs, storage, drops, slaps and
 
 ### Building and placing defenses
 
-Unlock a design in Slumber, pay materials for each unit at the Workbench, carry the kit to open snow, turn to aim the preview and press **E**. A blocked placement keeps the kit in hand. **X** drops an inactive kit. Leave the deck, fir, spawn area, resources and occupied ground clear. The valley holds up to 36 placed defenses and six sleds.
+Unlock a design during Slumber, pay materials for each unit at the Workbench, carry the kit to open snow, turn to aim the preview and press **E**. A blocked placement keeps the kit in hand. **X** drops an inactive kit. Leave the deck, fir, spawn area, resources and occupied ground clear. The valley holds up to 36 placed defenses and six sleds.
 
 | Defense | Effect |
 |---|---|
