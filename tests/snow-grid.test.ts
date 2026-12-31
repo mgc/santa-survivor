@@ -2,25 +2,79 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { coarseStep, dense, side, snowGrid, stride } from '../src/snow-grid.ts'
-import { nearIce } from '../src/game/ice.ts'
+import { icePatches, nearIce } from '../src/game/ice.ts'
+import { mapCenter } from '../src/game/terrain.ts'
+import { selectValley } from '../src/game/yard.ts'
 
 const powder = new T.MeshLambertMaterial()
 const ice = new T.MeshLambertMaterial()
-const scene = new T.Scene()
-const grid = snowGrid(scene, powder, ice)
-for (const { tiles, position } of grid.rows) {
-  for (const { x, z, column, bounds } of tiles) {
-    bounds.min.set(x - side / 2, -1, z - side / 2)
-    bounds.max.set(x + side / 2, 1, z + side / 2)
-    for (let j = 0; j <= dense; j++)
-      for (let i = 0; i <= dense; i++) {
-        const u = x + (i / dense - 0.5) * side
-        const v = z + (j / dense - 0.5) * side
-        position.setXYZ(j * stride + column * dense + i, u, Math.sin(v * 1.4) * Math.cos(u), v)
-      }
+function landscape() {
+  const scene = new T.Scene()
+  const grid = snowGrid(scene, powder, ice)
+  for (const { tiles, position } of grid.rows) {
+    for (const { x, z, column, bounds } of tiles) {
+      bounds.min.set(x - side / 2, -1, z - side / 2)
+      bounds.max.set(x + side / 2, 1, z + side / 2)
+      for (let j = 0; j <= dense; j++)
+        for (let i = 0; i <= dense; i++) {
+          const u = x + (i / dense - 0.5) * side
+          const v = z + (j / dense - 0.5) * side
+          position.setXYZ(j * stride + column * dense + i, u, Math.sin(v * 1.4) * Math.cos(u), v)
+        }
+    }
   }
+  grid.finish()
+  return { grid, scene }
 }
-grid.finish()
+const { grid, scene } = landscape()
+
+test('the fine patch follows boots into the shifted valley on both graphics settings', (t) => {
+  t.after(() => selectValley())
+  const camera = new T.PerspectiveCamera()
+  for (const seed of [38, 180]) {
+    selectValley(seed)
+    const { grid, scene } = landscape()
+    const { x, z } = mapCenter
+    const tiles = grid.rows.flatMap((row) => row.tiles)
+    assert.equal(tiles[0].bounds.min.x, x - 72)
+    assert.equal(tiles.at(-1)!.bounds.max.z, z + 72)
+    for (const p of icePatches) {
+      const tile = tiles.find(
+        (t) => Math.abs(t.x - p.x) <= side / 2 && Math.abs(t.z - p.z) <= side / 2,
+      )
+      assert.equal(tile?.mesh.material, ice)
+    }
+    const focus = new T.Vector3(x + Math.sign(x) * 62, 0, z + 61)
+    for (const low of [false, true]) {
+      grid.setLow(low ? { snow: powder, ice } : undefined)
+      grid.update(camera, 1, focus)
+      const region = new T.Box3()
+      for (const o of scene.children.slice(tiles.length)) {
+        if (!o.visible || !(o instanceof T.Mesh)) continue
+        const g: T.BufferGeometry = o.geometry
+        g.computeBoundingBox()
+        const box = g.boundingBox!
+        const center = box.getCenter(new T.Vector3())
+        assert.equal(center.x, g.boundingSphere!.center.x)
+        assert.equal(center.z, g.boundingSphere!.center.z)
+        region.union(box)
+      }
+      assert(region.containsPoint(focus))
+    }
+  }
+})
+
+test('the fast slope pass matches Three before smoothing the seam between strips', () => {
+  const { position, normal, tiles } = grid.rows[0]
+  const reference = new T.BufferGeometry().setAttribute('position', position)
+  reference.setIndex(tiles[0].base.index)
+  reference.computeVertexNormals()
+  const seam = dense * stride * 3
+  assert.deepEqual(
+    normal.array.subarray(0, seam),
+    reference.attributes.normal.array.subarray(0, seam),
+  )
+})
 
 test('snow shares its normals across strips and reserves headroom for both parts of a print', () => {
   for (const { row, tiles, normal, position } of grid.rows) {

@@ -1,6 +1,7 @@
 import { indoors, loftScale, loftX, porchDoor } from './game/interior.ts'
 import { isSaw, carried } from './game/cannon-body.ts'
 import { saddleDrop } from './game/horse.ts'
+import { horseSlots, riderSlot } from './game/mounts.ts'
 import { hitchedSled } from './game/tow.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
@@ -168,16 +169,18 @@ export class Follow {
       carrying && isSaw(carrying) && carrying.stroke?.release
         ? timberById.get(carrying.stroke.site)
         : undefined
+    const slot = p.horse && p.id && state ? riderSlot(state, p.id) : 'horse'
+    const mount = p.horse && state ? state[slot] : undefined
     const focus =
       cut ||
       carrying?.motion ||
-      (p.horse && state?.horse?.motion) ||
+      mount?.motion ||
       (p.sled && state?.sleds.find((v) => v.id === p.sled)) ||
       p
     // Frame the runner tips and rear seat above the driving controls.
     // Return to the rider's shoulder for the bow's aiming ray.
-    const sled = state && hitchedSled(state)
-    const towing = !!(p.horse && sled && p.hand?.kind !== 'bow')
+    const sled = mount && state && hitchedSled(state, slot)
+    const towing = !!(sled && p.hand?.kind !== 'bow')
     this.towing += (Number(towing) - this.towing) * (1 - Math.exp(-dt * 6.5))
     const center = towing ? 0.44 * this.towing : 0
     a.x += (MathUtils.lerp(focus.x, sled?.x ?? focus.x, center) - a.x) * k
@@ -255,10 +258,7 @@ export class Follow {
       across *= MathUtils.lerp(1, 0.29, MathUtils.smoothstep(fromDeck, 4, 8))
     }
     this.crosswise += (across - this.crosswise) * (1 - Math.exp(-dt * 5.4))
-    const alongHorse =
-      p.horse && state?.horse
-        ? MathUtils.smoothstep(Math.cos(yaw - state.horse.motion.yaw), 0.32, 1)
-        : 0
+    const alongHorse = mount ? MathUtils.smoothstep(Math.cos(yaw - mount.motion.yaw), 0.32, 1) : 0
     let extra = this.hauling * 0.923 + this.riding * 0.88 + this.towing * 2.75 + battle * 2.73
     let layers = 0
     let under = p.id
@@ -343,10 +343,13 @@ export class Follow {
       if (weight > Math.abs(pass)) pass = sign * weight
     }
     if (still) {
-      if (sled && state?.horse) {
-        const m = state.horse.motion
-        shoulder({ x: (m.x + sled.x) / 2, z: (m.z + sled.z) / 2 }, 1.7, 2.45)
-      }
+      if (state)
+        for (const key of horseSlots) {
+          const m = state[key]?.motion
+          const trailer = m && hitchedSled(state, key)
+          if (m && trailer)
+            shoulder({ x: (m.x + trailer.x) / 2, z: (m.z + trailer.z) / 2 }, 1.7, 2.45)
+        }
       // At pickup range a barrel can fit entirely behind the elf's coat.
       if (state && !p.sled)
         for (const b of state.barrels)

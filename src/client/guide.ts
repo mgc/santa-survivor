@@ -27,8 +27,12 @@ import {
 } from '../game/items.ts'
 import { contributing, emerging, millStock, missing, stationSupplies } from '../game/machine.ts'
 import { match, starLit, unmade, wispMissing } from '../game/orders.ts'
+import { approach } from '../game/trail-network.ts'
+import { departureFor, trailMetres } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
+import { snowCover } from '../game/snowpack.ts'
+import { valley } from '../game/terrain.ts'
 import { recipeFor } from '../game/tuning.ts'
 import { crafts, recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
@@ -38,7 +42,9 @@ import {
   chest,
   fen,
   holly,
+  inSquare,
   mill,
+  onYard,
   patches,
   redwoods,
   smallTrees,
@@ -57,6 +63,7 @@ export type Guide = Vec & {
   label: string
   tip: string
   playerId?: string
+  onward?: string
   tool?: 'axe' | 'pickaxe'
   high?: number
   radius?: number
@@ -68,19 +75,21 @@ const mark = (pos: Vec, icon: Icon, label: string, tip = ''): Guide => ({
   label,
   tip,
 })
-export const places = {
+const landmarks = () => ({
   holly: mark(holly, 'berry', 'Holly Hollow'),
   split: mark(split, 'ore', 'Split Crown'),
   timber: mark(timber, 'wood', 'Timber Run'),
   fen: mark(fen, 'wisp', 'Wisp Fen'),
-  redwoods: mark(redwoods[0], 'saw', 'Redwoods'),
+  redwoods: mark(valley?.nodes.grove ?? redwoods[0], 'saw', 'Redwoods'),
+  ...(valley?.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
   kitchen: mark(porchDoor, 'popsicle', 'Kitchen', 'Make treats or rest in the blue bed.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
   mill: mark(mill, 'mill', 'Magic Mill'),
   wrap: mark(wrap, 'basic', 'Wrapping table'),
   tree: mark(tree, 'tree', 'Courtyard fir'),
-}
+})
+export let places: ReturnType<typeof landmarks>
 export const branches = {
   cone2: 'Holly bough',
   switchback: 'West switchback',
@@ -89,14 +98,50 @@ export const branches = {
 }
 export type Destination = keyof typeof places | keyof typeof branches | Ingredient
 
+const departures = new Map<Destination, Vec & { label: string }>()
+export function departure(where: Destination, p: Vec) {
+  return inSquare(p) ? departures.get(where) : undefined
+}
+// Lead to the actual opening first. On a winding route the final
+// destination can be directly behind a locked section of fence.
+function outbound(where: Destination, p: Vec, target: Guide): Guide {
+  const via = departure(where, p)
+  return via ? { ...mark(via, target.icon, via.label, target.tip), onward: target.label } : target
+}
+
+let fenMetres = 0
+onYard(() => {
+  places = landmarks()
+  fenMetres = valley ? trailMetres(fen) : 0
+  branches.switchback = valley ? 'Switchback' : 'West switchback'
+  departures.clear()
+  if (!valley) return
+  for (const id of ['holly', 'split', 'fen', 'redwoods', 'timber', 'meadow'] as const) {
+    const gate = departureFor(id === 'redwoods' ? 'grove' : id)
+    if (!gate) continue
+    const direction = gate === 'lane' ? 'North' : gate[0].toUpperCase() + gate.slice(1)
+    departures.set(id, { ...approach(gate, 1.5), label: direction + ' gate' })
+  }
+})
+
 // A day-one arrival gets the same help as a founding member of the crew.
 export const learning = (s: World) => s.phase === 'working' && s.day === 1
 
 // Allow time to run to the fen before dusk. Wisps from
 // earlier days still count even when they haven't reached the chest.
 export function fenLead(s: World) {
-  const seconds = Math.ceil((s.deadline - duskDuration(s.days, s) - s.now) / 1000)
-  if (s.phase !== 'working' || s.dusk || seconds < 1 || seconds > 28) return 0
+  const dusk = s.deadline - duskDuration(s.days, s)
+  const seconds = Math.ceil((dusk - s.now) / 1000)
+  if (s.phase !== 'working' || s.dusk || seconds < 1) return 0
+  if (seconds > 28) {
+    if (!valley) return 0
+    // Time the signed route from the chest without personal gear. The
+    // slowest full-drift runs take 60% longer. Leave five seconds to set out.
+    const cover = snowCover(s, dusk)
+    const pace = tune.speed * (s.owned.includes('walk') ? 1 + tune.walkGain : 1)
+    const travel = (fenMetres / pace) * (1 + 0.6 * cover * cover)
+    if (seconds > Math.ceil(travel + 5)) return 0
+  }
   // Include tomorrow's guaranteed console in the reminder only. A spare
   // console already in the chute covers it just as a banked wisp would.
   const save = s.days === 12 && s.day >= consoleDay - 1 && s.day < s.days
@@ -177,7 +222,7 @@ export function destination(
       nearest = mark(
         at,
         fall?.settled ? 'axe' : 'saw',
-        fall ? 'Redwood log' : 'Fen redwood',
+        fall ? 'Redwood log' : valley ? 'Redwood' : 'Fen redwood',
         tip + ' ' + s.patches[tree.id] + ' wood left.',
       )
     }
@@ -190,6 +235,7 @@ export function destination(
     !p.pack.some((t) => t?.kind === 'axe')
   )
     return { ...places.bench, tip: 'Craft an axe at the Workbench with 2 sticks and 1 stone.' }
+  if (where === 'meadow') return places.meadow
   if (Object.hasOwn(places, where)) return places[where as keyof typeof places]
   const branch = Object.hasOwn(branches, where) ? (where as keyof typeof branches) : undefined
   const k = branch ? 'cone' : (where as Ingredient)
@@ -274,7 +320,9 @@ export function destination(
           saw.motion,
           'saw',
           'Two-handled saw',
-          'Lift together and cut a redwood above Wisp Fen.',
+          valley
+            ? 'Lift together and follow the signs to the Redwoods.'
+            : 'Lift together and cut a redwood above Wisp Fen.',
         )
       }
       const source = destination('stick', s, p)
@@ -412,7 +460,9 @@ function supply(s: World, p: Elf, kind: Product | 'axe' | 'pickaxe'): Guide {
           ? first.tip
           : first.tool === 'axe'
             ? first.z < -14 && p.z > -10 && Math.abs(p.x) < 22
-              ? 'Chop wood · Take the lane between the buildings.'
+              ? valley
+                ? 'Chop wood · Follow the marker to a tall tree.'
+                : 'Chop wood · Take the lane between the buildings.'
               : 'Chop wood with a click. Pick up each log with E.'
             : 'Mine ore with a click. Pick up each piece with E.',
     }
@@ -543,7 +593,13 @@ export function guidance(
     .sort((a, b) => dist(a, p) - dist(b, p))[0]
   if (fallen) {
     const label = freezing(s, fallen.id)
-      ? fallen.name + ' is freezing at ' + (fallen.x < 0 ? 'Holly Hollow' : 'Wisp Fen')
+      ? fallen.name +
+        ' is freezing at ' +
+        (s.iceHoles.fen?.victim === fallen.id
+          ? 'Wisp Fen'
+          : valley
+            ? 'River crossing'
+            : 'Holly Hollow')
       : 'Revive ' + fallen.name
     return { ...mark(fallen, 'heart', label), playerId: fallen.id }
   }
@@ -590,7 +646,7 @@ export function guidance(
         s.sleds.some((v) => v.cargo.some(isToy)))
     if (!learning(s) || (!isToy(p.hand) && !waiting)) {
       const found = destination(pinned, s, p)
-      if (found) return found
+      if (found) return outbound(pinned, p, found)
     }
   }
   if (s.phase === 'siege' && requested) {
@@ -615,6 +671,7 @@ export function guidance(
     }
   if (!p.hand || isToy(p.hand)) {
     const box = Object.values(s.presents)
+      .filter((b) => !b.unmarked)
       .filter((b) =>
         p.hand
           ? b.toys.length < presentCapacity && !Object.keys(b.grips).length
@@ -683,7 +740,7 @@ export function guidance(
       return mark(mill, arriving.kind, 'Mill chute', 'A toy is coming out. Press E at the chute.')
     if (s.shelf.some(isToy))
       return { ...places.chest, tip: 'Open the chest with Tab to take the gift.' }
-    if (fenLead(s)) return places.fen
+    if (fenLead(s)) return outbound('fen', p, places.fen)
   }
   if (s.mill.running && available && (!learning(s) || dist(p, mill) < 4)) return
   const kind = nextJob(s, p)

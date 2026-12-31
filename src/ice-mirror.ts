@@ -129,7 +129,9 @@ export function reflectionGap(eye: T.Vector3, feet: T.Vector3, height: number) {
   const x = feet.x - eye.x,
     z = feet.z - eye.z
   let gap = Infinity
-  for (const sheet of icePatches) {
+  // Only the first two sheets share the courtyard mirror plane.
+  for (let i = 0; i < 2; i++) {
+    const sheet = icePatches[i]
     const dx = eye.x - sheet.x,
       dz = eye.z - sheet.z
     const u = (dx * sheet.cos + dz * sheet.sin) / sheet.rx
@@ -288,13 +290,15 @@ export function iceMirror(m: Models) {
   const enabled = { value: false }
   const view = new T.Frustum()
   const matrix = new T.Matrix4()
-  const areas = icePatches.map(
-    (p) =>
-      new T.Box3(
-        new T.Vector3(p.x - 7.3, -0.12, p.z - 4.5),
-        new T.Vector3(p.x + 7.3, 0.12, p.z + 4.5),
-      ),
-  )
+  const areas = icePatches
+    .slice(0, 2)
+    .map(
+      (p) =>
+        new T.Box3(
+          new T.Vector3(p.x - 7.3, -0.12, p.z - 4.5),
+          new T.Vector3(p.x + 7.3, 0.12, p.z + 4.5),
+        ),
+    )
   const crew: ReturnType<typeof reflectedElf>[] = []
   function mount(avatars: ReturnType<typeof elf>[]) {
     for (const avatar of avatars) crew.push(reflectedElf(avatar, pass))
@@ -303,6 +307,15 @@ export function iceMirror(m: Models) {
   return {
     enabled,
     texture: atlas.texture,
+    dispose() {
+      atlas.dispose()
+      for (const child of pass.children) {
+        if (child instanceof T.Mesh || child instanceof T.Points) {
+          child.geometry.dispose()
+          child.material.dispose()
+        }
+      }
+    },
     mount,
     addSuit(suit: Suit) {
       crew.push(reflectedSuit(suit, pass))

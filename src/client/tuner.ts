@@ -107,6 +107,7 @@ export function difficultyTuner(
     timber: 'saw',
   }
   let roomPreset: Preset
+  let mapSeed: number | undefined
   let ownId = '',
     viewing = ''
   let lastEditors: string | undefined
@@ -229,6 +230,7 @@ export function difficultyTuner(
     progress = 0
     request({
       id: ++queryId,
+      mapSeed,
       scenario: { ...scenario },
       rules: draft(),
       live: local().length ? live() : undefined,
@@ -506,6 +508,7 @@ export function difficultyTuner(
   }
   function show(s: World, seat: string) {
     if (dialog.open || s.trial || s.phase === 'waiting') return
+    mapSeed = s.mapSeed
     roomPreset = preset(s.difficulty, s.days)
     scenario.difficulty = s.difficulty
     scenario.days = s.days

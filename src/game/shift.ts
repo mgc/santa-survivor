@@ -12,6 +12,7 @@ import {
 import { indoors } from './interior.ts'
 import { carried, isSaw, newCannon, seatCrew } from './cannon-body.ts'
 import { requestCannon, requestPresent, settleLoads } from './cannon.ts'
+import { hidePresent } from './big-present.ts'
 import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
@@ -38,6 +39,8 @@ import { SnowPaths } from './snow-paths.ts'
 import { angle, clamp, diff, type Vec } from './geometry.ts'
 import { facingBows, settleDrink, stationAt, target, updateRevive, use } from './interaction.ts'
 import { above, board, lift, lower, moveSleds, release, syncStacks } from './hauling.ts'
+import { horseSlots, unnamedHorse, type HorseSlot } from './mounts.ts'
+import { secondPasture } from './pasture.ts'
 import { moveHorse, newHorse, requestHorse, resetHorse, seatHorse, settleHorse } from './horse.ts'
 import { limitBundle, spawnBarrel } from './drops.ts'
 import {
@@ -101,7 +104,8 @@ import { offer, orderChange, orderRolls, stockYard } from './planner.ts'
 import { settle, wispMissing } from './orders.ts'
 import { register, SledRides } from './stats.ts'
 import { canRestart, live, ended, newWorld, online, type Phase, type World } from './world.ts'
-import { patches, spawn } from './yard.ts'
+import { patches, quarryBarrels, selectValley, spawn } from './yard.ts'
+import { isMapSeed, randomMapSeed } from './map-seed.ts'
 
 type Pad = Input & {
   at: number
@@ -125,7 +129,7 @@ export class Shift {
   // additionally runs the calendar, jobs, fuses, empty sleds and creatures.
   localSeat?: string
   coordinator = true
-  private hoofprints: Vec[] = []
+  private hoofprints: Record<HorseSlot, Vec[]> = { horse: [], secondHorse: [] }
   attach(id: string, held?: Pad) {
     const p = this.s.players[id]
     if (!p) return
@@ -163,7 +167,9 @@ export class Shift {
   readonly paths = new SnowPaths()
   private flock: Flock
 
-  constructor(seed = Math.floor(Math.random() * 4294967296)) {
+  constructor(seed = Math.floor(Math.random() * 4294967296), mapSeed?: number) {
+    if (isMapSeed(mapSeed)) this.s.mapSeed = mapSeed
+    selectValley(this.s.mapSeed)
     this.seed = seed >>> 0
     this.orderRoll = orderRolls(this.seed)
     this.gateRoll = gateRolls(this.seed)
@@ -244,7 +250,7 @@ export class Shift {
     s.arrows = {}
     resetLoads(s)
     resetHorse(s)
-    this.hoofprints.length = 0
+    for (const slot of horseSlots) this.hoofprints[slot].length = 0
     this.arrowTimes.clear()
     s.phase = name
     if (name !== 'tally') s.bedtime = false
@@ -252,6 +258,7 @@ export class Shift {
     s.deadline = deadline
     s.round++
     delete s.restartRound
+    delete s.mapRequest
     for (const p of Object.values(s.players)) {
       p.ready = false
       p.drawing = null
@@ -279,7 +286,10 @@ export class Shift {
       (s.restartRound === s.round && canRestart(s)) ||
       (ended(s) && crew.length && crew.every((p) => p.ready))
     ) {
-      this.resetCampaign(crew.length)
+      this.resetCampaign(
+        crew.length,
+        s.mapSeed === undefined ? undefined : randomMapSeed(s.mapSeed),
+      )
       this.phase('waiting')
       return
     }
@@ -300,12 +310,31 @@ export class Shift {
       return
     }
     if (s.phase === 'waiting') {
+      const request = s.mapRequest
+      if (
+        request?.round === s.round &&
+        (request.seed === null || isMapSeed(request.seed)) &&
+        (request.seed ?? undefined) !== s.mapSeed
+      ) {
+        // Keep the seats but return roaming elves to the square. Their old
+        // positions may be inside trees now. A new round rejects stale votes.
+        this.resetCampaign(crew.length, request.seed ?? undefined, s.difficulty, s.days)
+        this.phase('waiting')
+        return
+      }
       if (crew.length >= 2 && crew.every((p) => p.ready)) this.startGame(crew.length)
     }
   }
-  private resetCampaign(crewSize: number, difficulty?: Difficulty, days?: CampaignDays) {
+  private resetCampaign(
+    crewSize: number,
+    mapSeed?: number,
+    difficulty?: Difficulty,
+    days?: CampaignDays,
+  ) {
     const s = this.s
+    selectValley(mapSeed)
     const fresh = (this.s = newWorld(s.round, difficulty, days))
+    if (mapSeed !== undefined) fresh.mapSeed = mapSeed
     if (this.localSeat) fresh.serial = s.serial
     fresh.now = s.now
     if (s.tuning) fresh.tuning = s.tuning
@@ -317,7 +346,7 @@ export class Shift {
   private startGame(crewSize: number) {
     const lobby = this.s
     const held = new Map(this.pads)
-    this.resetCampaign(crewSize, lobby.difficulty, lobby.days)
+    this.resetCampaign(crewSize, lobby.mapSeed, lobby.difficulty, lobby.days)
     this.morning(true)
     for (const p of Object.values(this.s.players)) {
       if (p.connected) register(this.s, p)
@@ -359,13 +388,7 @@ export class Shift {
     } else {
       s.cannon = newCannon()
       s.bedsideRecorder = ++s.serial
-      for (const pos of [
-        { x: -19, z: 4 },
-        { x: 20, z: 7.5 },
-        { x: -49.5, z: -79.5 },
-        { x: -42.75, z: -73.5 },
-      ])
-        spawnBarrel(s, pos)
+      for (const pos of [{ x: -19, z: 4 }, { x: 20, z: 7.5 }, ...quarryBarrels]) spawnBarrel(s, pos)
     }
     s.dusk = false
     s.gateWolves = 0
@@ -389,10 +412,15 @@ export class Shift {
     else delete s.stormTiming
     this.phase('working', s.now + duration)
     this.stand()
+    if (s.day === 4 && !s.secondHorse) {
+      const spot = secondPasture(s)
+      if (spot) s.secondHorse = newHorse(s.now, spot)
+    }
     recover(s)
     start(s)
     const change = orderChange(s.day, rules, this.orderRoll)
     s.orders.push(...offer(s, this.random, s.dayCrew, change))
+    if (first) hidePresent(s)
   }
   private dusk() {
     const s = this.s
@@ -456,7 +484,7 @@ export class Shift {
       else {
         this.phase('siege')
         this.stand()
-        arrive(s)
+        arrive(s, this.gateRoll)
         this.battle.waveAt = s.now + 14_000
       }
     } else if (s.bank > 0) this.phase('snowflake')
@@ -701,6 +729,7 @@ export class Shift {
     if (
       !u ||
       !keys.includes(m.key) ||
+      (m.horseSlot !== undefined && !horseSlots.includes(m.horseSlot)) ||
       (m.choice !== undefined && (typeof m.choice !== 'string' || m.choice.length > 48)) ||
       (m.qty !== undefined && !Number.isSafeInteger(m.qty)) ||
       (m.price !== undefined && !Number.isSafeInteger(m.price)) ||
@@ -711,7 +740,8 @@ export class Shift {
     const s = this.s,
       p = s.players[id]
     if (m.key === 'nameHorse') {
-      const h = s.horse
+      const slot = m.horseSlot ?? unnamedHorse(s, id)
+      const h = slot && s[slot]
       const name = m.choice?.trim()
       if (h?.tamer === id && !h.name && name) h.name = name
       return
@@ -724,6 +754,18 @@ export class Shift {
     }
     if (m.key === 'campaign') {
       if (s.phase === 'waiting' && isCampaignDays(m.qty)) s.days = m.qty
+      return
+    }
+    if (m.key === 'map') {
+      if (
+        s.phase !== 'waiting' ||
+        (m.qty !== undefined && !isMapSeed(m.qty)) ||
+        m.qty === s.mapSeed
+      )
+        return
+      // The coordinator publishes the new layout and its stock atomically.
+      s.mapRequest = { round: s.round, seed: m.qty ?? null }
+      this.checkReady()
       return
     }
     if (m.key === 'solo') {
@@ -788,10 +830,15 @@ export class Shift {
   }
   private action(p: Elf, u: Pad, m: Action): string | undefined {
     const s = this.s
-    if (s.horse?.requests[p.id]?.action === 'tame') return
+    if (horseSlots.some((slot) => s[slot]?.requests[p.id]?.action === 'tame')) return
     if (m.key === 'e' && m.horseUse) {
       const q = target(p, s)
-      if (q?.action !== m.horseUse || q.sled?.id !== m.id) return
+      if (
+        q?.action !== m.horseUse ||
+        q.sled?.id !== m.id ||
+        q.horseSlot !== (m.horseSlot ?? 'horse')
+      )
+        return
     }
     if (p.horse) {
       if (m.key === 'e') return requestHorse(s, p, 'dismount', this.coordinator)
@@ -1002,10 +1049,12 @@ export class Shift {
     seatCrew(s)
     if (s.horse) {
       if (this.coordinator) {
-        const thrown = moveHorse(s, this.pads, this.hoofprints, impacts)
-        if (thrown) {
+        for (const slot of horseSlots) {
+          const h = s[slot]
+          if (!h) continue
+          const thrown = moveHorse(s, this.pads, this.hoofprints[slot], impacts, slot)
           // Both riders and their cargo must be clear before a knockout releases gear.
-          for (const id of thrown) hurtRider(s, s.players[id], s.horse.motion, 'horse')
+          if (thrown) for (const id of thrown) hurtRider(s, s.players[id], h.motion, 'horse')
         }
       } else seatHorse(s)
     }

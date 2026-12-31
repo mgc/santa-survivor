@@ -70,7 +70,21 @@
           <div id="roster"></div>
           <div id="campaign" role="group" aria-labelledby="campaign-label">
             <span id="campaign-label">Campaign</span>
-            <div></div>
+            <div id="campaign-duration"></div>
+            <div id="map-choice" role="group" aria-label="Team map">
+              <button
+                id="random-map"
+                aria-pressed="false"
+                title="Generate a different valley for each game"
+              >Random map</button>
+              <span id="classic-map">Classic</span>
+              <button id="reroll-map" aria-label="Reroll map" title="Roll a new map" hidden>
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M17 9a7 7 0 1 0-2 6M17 4v5h-5" />
+                </svg>
+                Reroll
+              </button>
+            </div>
           </div>
           <div
             id="difficulty"
@@ -368,10 +382,12 @@
         </p>
         <h3>Recent changes:</h3>
         <ul>
+          <li>Turn on Random map under Campaign to explore a new valley. Look for signs at the gates and try a different trail home. Leave it off for Classic.</li>
+          <li>Fresh snow catches the light across the square. Watch the shadows change as you fell trees, and look for the saw cut deepening with each pull.</li>
           <li>Listen from your elf’s head and turn the camera to follow a sound. A wolf between the camera and your elf now sounds behind you. Try 3D audio with headphones.</li>
           <li>From day four, the daily target can shift by one gift either way. Dream Upgrades shows the range. The nightly tally now takes five seconds until Christmas Eve.</li>
           <li>Watch for crows at the Workbench late in the game. If the flock dives, get everyone more than six metres away or shoot the birds down.</li>
-          <li>Some evenings the gates stay quiet. Listen for a howl at dusk on Medium and Hard. On Hard, a raid at the east gate means another pack will come from the north.</li>
+          <li>Some evenings the gates stay quiet. Listen for a howl at dusk on Medium and Hard. On Hard, a dusk raid means another pack will come from the north.</li>
           <li>On Medium and Hard, a serious sled or horse crash downs everyone aboard. Hold E beside a fallen teammate to revive them.</li>
           <li>Open an invite on a phone or tablet to watch the new trailer. You can also play it directly in chats that support video previews.</li>
           <li>Day one mixes cars and trains. Teams also get pine birds. The starter pile only goes so far. Grab 2 sticks and 1 stone, craft an axe and head into the woods.</li>
@@ -409,7 +425,7 @@
           <li>A new 12 Days campaign with four-minute shifts alongside the five-day Quick Game.</li>
           <li>Larger orders and wolf attacks at the gates on Medium and Hard. The courtyard must be clear before the day ends.</li>
           <li>Horse-drawn sleds carrying up to 16 items and two passengers.</li>
-          <li>The two-player saw prompts you to move left and right together. A missed beat nudges the blade without cutting. Each of the three redwoods above Wisp Fen yields 64 wood.</li>
+          <li>The two-player saw prompts you to move left and right together. A missed beat nudges the blade without cutting. Each of the three redwoods yields 64 wood.</li>
           <li>Two players can deliver four toys in a big present for triple points. Walk around delivered boxes until collection. Robots and electronic toys earn bonus points.</li>
           <li>Chop fallen wolves and bears with an axe or sword. Unlock Bone knife and Millinery in Dream Upgrades to craft gear from bones, wolf heads and crow bodies.</li>
           <li>Wear a wolfskin hat to walk 15% faster, a crow hat to jump for low pinecones or a bear crown to carry one more material. Swapping hats drops the old one for a friend.</li>

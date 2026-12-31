@@ -9,6 +9,8 @@ import { target, toolSite } from '../src/game/interaction.ts'
 import {
   alongBole,
   boleRadius,
+  cutHeight,
+  redwoodStrokes,
   fell,
   ringsPerStick,
   timberSites,
@@ -17,7 +19,15 @@ import {
   timberLead,
 } from '../src/game/timber.ts'
 import { forward } from '../src/game/geometry.ts'
-import { birchTrees, coneSpruce, forest, patches, smallTrees, stands } from '../src/game/yard.ts'
+import {
+  birchTrees,
+  coneSpruce,
+  forest,
+  patches,
+  redwoods,
+  smallTrees,
+  stands,
+} from '../src/game/yard.ts'
 import { snowDepth } from '../src/game/snowpack.ts'
 import { elevation } from '../src/game/terrain.ts'
 import { tune } from '../src/game/rules.ts'
@@ -83,7 +93,10 @@ test('every icicle meets the shipped branch or rock and vanishes as its stock is
     const p = t.by('a', site, 1.7, 0)
     t.s.patches[site.id] = 1
     render(t.s, p, t.s.now)
-    assert.deepEqual(batch.children.filter((o) => o.visible), [batch.children[0]])
+    assert.deepEqual(
+      batch.children.filter((o) => o.visible),
+      [batch.children[0]],
+    )
     t.s.patches[site.id] = 0
     render(t.s, p, t.s.now)
     assert(!batch.visible)
@@ -364,6 +377,166 @@ test('spruce batches overlap, keep the horizon resident and drop every copy on h
   assert(has(cards, tree) && has(near, tree) && !has(batch('ForestStumps'), tree))
 })
 
+test('a first axe hit keeps the exact planted geometry and tint, including Low spruce cards', async () => {
+  const { woodland } = await import('../src/land.ts')
+  const { spruceAtlas } = await import('../src/spruce-atlas.ts')
+  const { ValleyShadows } = await import('../src/valley-shadows.ts')
+  const yard = new T.Scene()
+  const atlas = spruceAtlas(models)
+  const camera = new T.PerspectiveCamera(54, 16 / 9, 0.055, 295)
+  const shadows = new ValleyShadows(new T.Vector3(1, 2, 1).normalize(), 128)
+  models.sunlight = shadows
+  try {
+    const update = woodland(yard, models, atlas)
+    const { s } = new Trial()
+    const at = s.now + timberLead
+    const cards = yard.getObjectByName('SpruceImpostors') as T.InstancedMesh
+    for (const name of ['SpruceNear', 'FlagFir']) {
+      const species = name === 'SpruceNear' ? 'BlueSpruce' : 'FlagFir'
+      const tree = [...smallTrees.values()]
+        .filter((p) => stands.get(p.id)!.model === species)
+        .sort((a, b) => stands.get(a.id)!.height - stands.get(b.id)!.height)[0]
+      const batch = yard.getObjectByName(name) as T.InstancedMesh
+      const matrix = new T.Matrix4()
+      camera.position.set(tree.x, elevation(tree.x, tree.z) + 1.4, tree.z + 5)
+      camera.updateMatrixWorld()
+      update(camera, s, at - 1)
+      let i = 0
+      for (; i < batch.count; i++) {
+        batch.getMatrixAt(i, matrix)
+        if (Math.hypot(matrix.elements[12] - tree.x, matrix.elements[14] - tree.z) < 1e-4) break
+      }
+      assert(i < batch.count)
+      const tint = new T.Color()
+      if (batch.instanceColor) batch.getColorAt(i, tint)
+      const bite = { notch: 0.76, at }
+      s.timber[tree.id] = bite
+      s.patches[tree.id] = tree.capacity - 1
+      const f = fell(tree, bite, ++s.serial, at + 580)
+      s.timber[tree.id].fall = f
+      const active = () => yard.getObjectByName('Felling-' + tree.id)
+      update(camera, s, at - 1)
+      assert(!active())
+      for (const [time, low] of [
+        [at, false],
+        [at + 105, false],
+        [at + 210, true],
+        [f.at - 1, false],
+      ] as const) {
+        models.low = low
+        update.setLow(low)
+        update(camera, s, time)
+        const retained = active()!.getObjectByName('TimberNotch') as T.InstancedMesh
+        assert(retained.visible && !retained.castShadow)
+        assert.equal(retained.count, 1)
+        const expected = low && species === 'BlueSpruce' ? cards : batch
+        assert.equal(retained.geometry, expected.geometry)
+        const copy = new T.Matrix4()
+        retained.getMatrixAt(0, copy)
+        assert.deepEqual(copy.elements, matrix.elements)
+        if (batch.instanceColor) {
+          const color = new T.Color()
+          retained.getColorAt(0, color)
+          assert.deepEqual(color, tint)
+        }
+        assert(!active()!.getObjectByName('TimberBole')!.visible)
+      }
+      update(camera, s, f.at)
+      assert(!active()!.getObjectByName('TimberNotch')!.visible)
+      assert(active()!.getObjectByName('TimberBole')!.castShadow)
+      delete s.timber[tree.id]
+      s.patches[tree.id] = tree.capacity
+      update(camera, s, f.at + 10)
+      assert(!active())
+    }
+  } finally {
+    models.low = false
+    models.sunlight = undefined
+    shadows.dispose()
+    atlas.dispose()
+  }
+})
+
+test('the saw and axe retain standing bark, then separate the original roots and shaft at the hinge', () => {
+  const { s, a } = new Trial()
+  for (const site of [timberSites[0], ...redwoods]) {
+    const saw = site.tool === 'saw'
+    const here = (name: string) =>
+      scene
+        .getObjectsByProperty('name', name)
+        .find((o) => o.position.x === site.x && o.position.z === site.z)! as T.Mesh
+    const tree = here(saw ? 'FenRedwood' : 'MarkedPine')
+    const stump = here('CutStump')
+    const at = s.now + timberLead
+    const bite = { notch: 2.17, at, strokes: saw ? 1 : undefined }
+    s.timber[site.id] = bite
+    Object.assign(a, { x: site.x, z: site.z + 4 })
+    render(s, a, at - 1)
+    const material = tree.material as T.Material
+    const shape = tree.geometry
+    tree.updateMatrixWorld()
+    const pose = tree.matrixWorld.clone()
+    render(s, a, at)
+    const cut = saw ? tree : here('TimberNotch')
+    assert(cut.visible && !stump.visible)
+    cut.updateMatrixWorld()
+    assert.deepEqual(cut.matrixWorld.elements, pose.elements)
+    assert.equal(cut.geometry, shape)
+    const paint = cut.material as T.Material
+    assert(paint.customProgramCacheKey().startsWith(material.customProgramCacheKey()))
+    const probe = { ...T.ShaderLib.lambert, uniforms: {} } as Parameters<
+      T.Material['onBeforeCompile']
+    >[0]
+    const renderer = {
+      getRenderTarget: () => null,
+      getContext: () => ({ getContextAttributes: () => ({ antialias: true }) }),
+    } as T.WebGLRenderer
+    paint.onBeforeCompile(probe, renderer)
+    assert.equal(probe.uniforms.eyeTarget, models.eyeTarget)
+    assert.equal(probe.uniforms.freshPowder, models.powder)
+    assert('treeBark' in probe.uniforms)
+    if (saw) {
+      const plane = probe.uniforms.sawPlane.value as T.Vector4
+      const angle = tree.rotation.y + bite.notch
+      assert.equal(plane.x, Math.sin(angle) * tree.scale.x)
+      assert.equal(plane.y, -Math.cos(angle) * tree.scale.z)
+      const first = plane.z
+      bite.strokes = redwoodStrokes
+      render(s, a, at + 500)
+      assert(plane.z < first)
+    } else {
+      assert.deepEqual(
+        probe.uniforms.blade.value,
+        new T.Vector2(Math.sin(bite.notch), -Math.cos(bite.notch)),
+      )
+    }
+    const fall = fell(site, bite, ++s.serial, at + 700)
+    s.timber[site.id].fall = fall
+    render(s, a, fall.at)
+    scene.updateMatrixWorld()
+    const log = scene
+      .getObjectsByProperty('name', 'TimberBole')
+      .find((o) => o.parent!.visible) as T.Mesh
+    assert(!cut.visible && stump.visible && log.visible)
+    for (const piece of [stump, log]) {
+      piece.matrixWorld.elements.forEach((v, i) => assert(Math.abs(v - pose.elements[i]) < 1e-6))
+      const source = shape.getAttribute('position')
+      const pos = piece.geometry.getAttribute('position')
+      const xyz = (a: typeof source, i: number) => [a.getX(i), a.getY(i), a.getZ(i)].join(',')
+      const kept = new Set(Array.from({ length: pos.count }, (_, i) => xyz(pos, i)))
+      for (let i = 0; i < source.count; i++) {
+        const y = source.getY(i)
+        if (y > 3.7 || y * tree.scale.y < cutHeight !== (piece === stump)) continue
+        assert(kept.has(xyz(source, i)), site.id + ' lost a vertex at ' + y)
+      }
+    }
+    delete s.timber[site.id]
+    render(s, a, fall.end)
+    assert(tree.visible && !stump.visible)
+    assert.equal(tree.material, material)
+  }
+})
+
 test('small landings keep the snow crunch and use one quieter, shorter thump', async () => {
   const { timberEffects } = await import('../src/timber-effects.ts')
   function landing(p: (typeof timberSites)[number]) {
@@ -416,7 +589,7 @@ test('only timber pines have a tall straight trunk clear of side branches', () =
   for (const name of ['BirchPair', 'BirchPairFar']) assert(profile(name).branch < 3, name)
 })
 
-test('each tall tree swaps its trunk for a wedge, splits over a stump, then yields the remaining log', () => {
+test('each tall tree gains a wedge, splits over a stump, then yields the remaining log', () => {
   const sites = patches.filter((p) => p.tool === 'axe')
   const trees = scene.getObjectsByProperty('name', 'MarkedPine')
   const stumps = scene.getObjectsByProperty('name', 'CutStump')

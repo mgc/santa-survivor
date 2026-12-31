@@ -12,12 +12,13 @@ import { indoors } from '../game/interior.ts'
 import { reservationSeconds } from '../coop/reopen.ts'
 import { keyHint, keyName, layout } from './keys.ts'
 import { Vector3, type Camera } from 'three'
-import { elevation } from '../game/terrain.ts'
+import { elevation, openFlank } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import { musicMuted, muted, needsAudioGesture, toggleMusic, toggleSound } from '../audio.ts'
 import { designs, type Design } from '../game/designs.ts'
 import { rulesFor } from '../game/tuning.ts'
 import { difficulties, gatePackSize } from '../game/difficulty.ts'
+import { randomMapSeed } from '../game/map-seed.ts'
 import { dist } from '../game/geometry.ts'
 import { stationAt, target } from '../game/interaction.ts'
 import {
@@ -92,7 +93,14 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
   html(el('.wordmark span'), icon('tree'))
   const dates = el('.wordmark small')
   const shifts = el('#shift-count')
-  const campaign = el('#campaign div')
+  const randomMap = el<HTMLButtonElement>('#random-map')
+  const reroll = el<HTMLButtonElement>('#reroll-map')
+  const classic = el('#classic-map')
+  let mapSeed: number | undefined
+  randomMap.onclick = () =>
+    send({ key: 'map', qty: mapSeed === undefined ? randomMapSeed() : undefined })
+  reroll.onclick = () => send({ key: 'map', qty: randomMapSeed(mapSeed) })
+  const campaign = el('#campaign-duration')
   const modes = campaignDays.map((days) => {
     const button = document.createElement('button')
     button.dataset.days = String(days)
@@ -145,6 +153,12 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
     const order = openingSize(Math.max(total, 1), s.difficulty, s.days, rule)
     txt(dates, 'December ' + december(s, 1) + ' – 24')
     txt(shifts, s.days === 5 ? 'five' : 'twelve')
+    mapSeed = s.mapSeed
+    const generated = mapSeed !== undefined
+    randomMap.disabled = reroll.disabled = !!preview
+    if (randomMap.ariaPressed !== String(generated)) randomMap.ariaPressed = String(generated)
+    classic.hidden = generated
+    reroll.hidden = !generated
     for (const button of modes) {
       button.disabled = !!pending
       const days = Number(button.dataset.days) as 5 | 12
@@ -183,9 +197,10 @@ function lobbyView(send: Send, camera: Camera, speaking: ReadonlySet<string>) {
               ? 'No gate raids'
               : rule.gateWaves === 2
                 ? wolves + (wolves === 1 ? ' wolf' : ' wolves') + ' per gate'
-                : wolves === 1
-                  ? 'Wolf at east gate'
-                  : wolves + ' wolves at east gate') +
+                : (wolves === 1 ? 'Wolf' : wolves + ' wolves') +
+                  ' at ' +
+                  openFlank('east') +
+                  ' gate') +
             odds +
             '<br>Enemies move ' +
             Math.abs(rule.speedPercent) +
@@ -594,7 +609,7 @@ export function createHud(
         const before = previous.players[p.id]
         const boxes = Object.values(s.presents)
         const previousBoxes = previous.presents
-        if (boxes.some((b) => !previousBoxes[b.id]))
+        if (boxes.some((b) => !b.unmarked && !previousBoxes[b.id]))
           toast('Big present outside the Workbench · Pack 4 loose toys')
         const packed = before?.hand
         if (
@@ -656,7 +671,7 @@ export function createHud(
                 ? s.owned.includes('ribbon') && !hasBow(p.hand) && !s.tying
                   ? ' · Add a bow on the right or deliver'
                   : ' · Deliver under the tree'
-                : boxes.some((b) => b.toys.length < presentCapacity)
+                : boxes.some((b) => !b.unmarked && b.toys.length < presentCapacity)
                   ? ' · Pack in the big present or wrap'
                   : ' · Take to the wrapping table'),
           )
@@ -770,10 +785,9 @@ export function createHud(
       if (pinned === 'kitchen' && indoors(p)) pinned = undefined
       if (pinned) {
         const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
+        const landmark = places[pinned as keyof typeof places]
         const reached =
-          pinned === 'bench'
-            ? stationAt(p, s) === 'bench'
-            : Object.hasOwn(places, pinned) && dist(p, places[pinned as keyof typeof places]) < 2.8
+          pinned === 'bench' ? stationAt(p, s) === 'bench' : landmark && dist(p, landmark) < 2.8
         const gathered = p.hand?.kind === 'bundle' && p.hand.items.some((k) => k === item)
         if (reached || (gathered && (learning(s) || item === 'cone'))) pinned = undefined
       }

@@ -88,8 +88,14 @@ export function resultPortraits(renderer: T.WebGLRenderer, models: Models) {
   const size = 224
   const target = new T.WebGLRenderTarget(size, size, { samples: 4, colorSpace: T.SRGBColorSpace })
   const pose = (profile: Profile) => poseElf(profile, 700, 1 / 30, 0.83, -0.12, true)
-  renderer.domElement.addEventListener('webglcontextlost', () => target.dispose())
+  const release = () => target.dispose()
+  renderer.domElement.addEventListener('webglcontextlost', release)
   return {
+    scene,
+    dispose() {
+      renderer.domElement.removeEventListener('webglcontextlost', release)
+      release()
+    },
     prepare() {
       compilePass(renderer, target, scene, camera)
       if (renderer.getContext().isContextLost()) return

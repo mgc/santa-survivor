@@ -1,3 +1,4 @@
+import type { Vec } from './game/geometry.ts'
 import type { Models } from './models.ts'
 
 // Blue is pigment, red and green are signed slopes. Blend the two
@@ -59,6 +60,7 @@ export const treeSurface = /* glsl */ `
 // side to pick out short horizontal pores in the silvery outer skin.
 const birchSkin = /* glsl */ `
   uniform bool silverBark;
+  uniform float woodSeed;
   vec3 birchMarks(vec3 p,float detail,inout vec3 color) {
     vec2 across=vec2(p.y*1.72,(p.x-.63*p.z)*.58);
     vec3 scale=texture2D(treeBark,across).rgb-.5;
@@ -72,9 +74,10 @@ const birchSkin = /* glsl */ `
 // Keep the same relief on the bark either side of an axe notch.
 // The rings, splinters and bright sapwood keep their original paint.
 export function woodMaterial(
-  m: Pick<Models, 'painted' | 'bark' | 'powder'>,
+  m: Pick<Models, 'painted' | 'bark' | 'powder' | 'low'>,
   base = m.painted,
   silver = false,
+  root?: Vec,
 ) {
   const mat = base.clone()
   mat.customProgramCacheKey = () => base.customProgramCacheKey() + '-wood'
@@ -83,6 +86,9 @@ export function woodMaterial(
     s.uniforms.treeBark = { value: m.bark }
     s.uniforms.freshPowder = m.powder
     s.uniforms.silverBark = { value: silver }
+    // Keep the standing tree's pigment offset as the log moves away.
+    const seed = root ? root.x * 0.117 + root.z * 0.389 : 0
+    s.uniforms.woodSeed = { value: root && m.low ? -1 : seed - Math.floor(seed) }
     s.fragmentShader =
       treeSurface +
       birchSkin +
@@ -90,11 +96,11 @@ export function woodMaterial(
         '#include <normal_fragment_maps>',
         `
         #include <normal_fragment_maps>
-        float detail=1.-smoothstep(10.,20.,length(vViewPosition));
+        float detail=woodSeed<0.?0.:1.-smoothstep(10.,20.,length(vViewPosition));
         bool pale=silverBark && vColor.r>.29 && vColor.r>vColor.b && vColor.g>.66*vColor.r;
         if (detail>0. && (pale || barkPaint(vColor.rgb))) {
           vec3 pigment=diffuseColor.rgb;
-          vec3 slope=pale ? birchMarks(brush,detail,pigment) : barkPlates(brush,0.,detail,pigment);
+          vec3 slope=pale ? birchMarks(brush,detail,pigment) : barkPlates(brush,woodSeed,detail,pigment);
           diffuseColor.rgb=mix(diffuseColor.rgb,pigment,detail);
           normal=treeNormal(normal,brush,-vViewPosition,slope);
           diffuseColor.rgb=dustBark(diffuseColor.rgb,normal,detail);

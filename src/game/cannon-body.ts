@@ -5,7 +5,7 @@ import type { Elf } from './player.ts'
 import { snowDepth } from './snowpack.ts'
 import { elevation } from './terrain.ts'
 import type { World } from './world.ts'
-import { tree } from './yard.ts'
+import { cannonOrigin as cannonSite, tree } from './yard.ts'
 
 export type Mount = Vec & { yaw: number }
 export type Shot = {
@@ -49,7 +49,12 @@ export type CarryRig<Request = Order> = {
   motion: LoadMotion // ephemeral, omitted from the document
 }
 export type Cannon = CarryRig & { readyAt: number; shot: Shot | null }
-export type BigPresent = CarryRig & { id: number; toys: Toy[] }
+export type BigPresent = CarryRig & {
+  id: number
+  toys: Toy[]
+  // A valley find has no waypoint, even after being moved or repacked.
+  unmarked?: true
+}
 export type SawDirection = 'sawLeft' | 'sawRight'
 export type SawOrder = Omit<Order, 'action' | 'toy'> & {
   action: 'grab' | 'leave' | 'lower' | SawDirection
@@ -105,7 +110,7 @@ export function carriedSaw(s: World, id: string) {
   for (const k in s.saws) if (s.saws[k].grips[id]) return s.saws[k]
 }
 
-export const cannonSite: Mount = { x: 42, z: -50.5, yaw: 2.47 }
+export { cannonOrigin as cannonSite } from './yard.ts'
 export const liftWindow = 1000
 export const reloadMs = 60_000
 export const halfWidth = 1.01

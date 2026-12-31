@@ -4,6 +4,9 @@ import * as T from 'three'
 import { fixedInstances, SceneryView } from '../src/scenery-view.ts'
 import {
   sceneryTravel,
+  groundRangeSquared,
+  cardReachSquared,
+  lowSpruce,
   spruceNear,
   spruceFar,
   spruceRanges,
@@ -154,6 +157,8 @@ test('both tree programs cover the cut during cached travel, without duplicating
     const scale = f(1 + f(0.05 * Math.sin(f(f(f(x) * f(2.37)) + f(f(z) * f(3.71))))))
     const ranges = spruceRanges(x, z)
     assert(Math.sqrt(ranges.nearEnd) > spruceNear[1] / scale + sceneryTravel)
+    assert(Math.sqrt(cardReachSquared) > lowSpruce[1] / scale + sceneryTravel)
+    assert(Math.sqrt(groundRangeSquared([43, 58], x, z)) > 58 / scale + sceneryTravel)
     assert(Math.sqrt(ranges.midEnd) > spruceFar[1] / scale + sceneryTravel)
     assert(Math.sqrt(ranges.midStart) < spruceNear[1] / scale - sceneryTravel)
     assert(Math.sqrt(ranges.midStart) > spruceNear[0] / scale)

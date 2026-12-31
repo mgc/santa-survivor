@@ -42,7 +42,7 @@ export function shadeIcicle(s: T.WebGLProgramParametersWithUniforms, ripples: T.
       sky += vec3(.42,.57,.68)*(1.-smoothstep(-.38,-.08,ray.y));
       vec3 light = mix(vec3(.26,.39,.65),vec3(1.),daylight);
       outgoingLight += light * (diffuseColor.rgb * (.31+veins) + sky*(.18+.88*fresnel)
-        + iceGlints(ray, .32*sky, fresnel, frost.r-.5, 1.65*daylight));
+        + iceGlints(ray, .32*sky, fresnel, frost.r-.5, 1.65*daylight, skySun));
       #include <opaque_fragment>
       `,
     )

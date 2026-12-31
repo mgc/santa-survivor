@@ -124,7 +124,7 @@ const groups = {
     [
       'Gate wolves',
       ['gateWaves', 'gateChance', 'crewPerWolf'],
-      'One roll each dusk covers both gates. On raid days, wolves arrive from the east first, then the north if enabled. Set elves per wolf to 0 for one per gate.',
+      'One roll each dusk covers both gates. Wolves try the east gate, or the south if the east is shut. A second wave uses the north. Set elves per wolf to 0 for one per gate.',
     ],
     [
       'Bear chance',
@@ -184,7 +184,7 @@ export function describe(key: Setting): [string, string?] {
 }
 
 export function display(key: Setting, value: number) {
-  if (key === 'gateWaves') return ['None', 'East', 'Both'][value]
+  if (key === 'gateWaves') return ['None', 'One', 'Both'][value]
   if (key === 'extraWood') return value ? 'Can require' : 'Optional'
   const unit = describe(key)[1]
   return value + (unit ? (unit === '%' ? unit : ' ' + unit) : '')
@@ -216,7 +216,7 @@ function field(key: Setting, caption?: string) {
   const attributes = `min="${min}" max="${max}" step="1" data-field="${key}"`
   const choices =
     key === 'gateWaves'
-      ? ['None', 'East', 'East + north']
+      ? ['None', 'One wave', 'Two waves']
       : key === 'extraWood'
         ? ['Optional', 'Can require']
         : undefined

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { compilePass } from './scene-draw.ts'
 import type { Models } from './models.ts'
+import { mapCenter } from './game/terrain.ts'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
 import { arch, birches, crane, forest, orchard, patches, porch, runes, tree } from './game/yard.ts'
 import { lampReach, trailLamps } from './lamp-light.ts'
@@ -10,6 +11,8 @@ import { lampReach, trailLamps } from './lamp-light.ts'
 // slopes. Accumulate the strongest contact rather than blackening overlaps.
 export function groundLight() {
   const n = 1536
+  const west = mapCenter.x - 72,
+    north = mapCenter.z - 72
   const pixels = new Uint8Array(n * n * 2)
   const texture = new T.DataTexture(pixels, n, n, T.RGFormat)
   texture.magFilter = T.LinearFilter
@@ -25,8 +28,8 @@ export function groundLight() {
     lamp = false,
   ) {
     const k = n / 144
-    const cx = k * (x + 72) - 0.5,
-      cz = k * (z + 108) - 0.5
+    const cx = k * (x - west) - 0.5,
+      cz = k * (z - north) - 0.5
     const radius = Math.ceil(k * Math.max(w, d))
     const c = Math.cos(yaw),
       s = Math.sin(yaw)
@@ -59,13 +62,15 @@ export function groundLight() {
   // irradiance channel, including on sloping snow below the window.
   function windowLight() {
     const k = n / 144
-    for (let v = Math.floor(104 * k); v < 111 * k; v++) {
-      const d = (v + 0.5) / k - 104.08
+    const left = cabinOffset - 19 - west,
+      top = -4 - north
+    for (let v = Math.floor(top * k); v < (top + 7) * k; v++) {
+      const d = (v + 0.5) / k - (top + 0.08)
       if (d < 0.41) continue
       const width = 0.713 + 0.229 * d
       const y = (d - 3.49) / 2.72
-      for (let u = Math.floor((53 + cabinOffset) * k); u < (59 + cabinOffset) * k; u++) {
-        const x = ((u + 0.5) / k - cabinOffset - 56.83 + d * 0.134) / width
+      for (let u = Math.floor(left * k); u < (left + 6) * k; u++) {
+        const x = ((u + 0.5) / k - (left + 3.83) + d * 0.134) / width
         const arch = 1 - 0.78 * Math.abs(x) ** 1.42
         const edge = Math.min(1 - Math.abs(x), 1 + y, arch - y)
         if (edge < -0.1) continue
@@ -82,7 +87,7 @@ export function groundLight() {
       }
     }
   }
-  function paint(m: Models) {
+  function paint(m: Pick<Models, 'batches'>) {
     for (const [name, batch] of m.batches) {
       const size = footprint[name.split(':')[0]]
       if (!size) continue
@@ -224,6 +229,7 @@ export function movingShadows() {
   quads.instanceMatrix.setUsage(T.DynamicDrawUsage)
   pass.add(quads)
   return {
+    pass,
     center,
     half,
     setLow(low: boolean) {

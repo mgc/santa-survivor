@@ -8,6 +8,7 @@ import { markUse, stopAt, trapped, type Control, type Elf, type HorseUse } from 
 import { tune } from './rules.ts'
 import { credit } from './stats.ts'
 import { holly } from './terrain.ts'
+import { horseSlots, riderSlot, type HorseSlot } from './mounts.ts'
 import { behindHorse, hitchedSled, hitchTarget, pullSled, setHitch } from './tow.ts'
 import type { Sled, World } from './world.ts'
 
@@ -50,6 +51,7 @@ export type Horse = {
   requests: Record<string, Order>
   revision: number
   parked: Mount
+  home?: Mount
   motion: HorseMotion
 }
 
@@ -73,8 +75,14 @@ function random(m: HorseMotion) {
   return m.seed / 4294967296
 }
 
-export function newHorse(now: number): Horse {
-  const parked = { ...holly, yaw: 1.93 }
+export function newHorse(now: number, home?: Mount): Horse {
+  const parked = home ? { ...home } : { ...holly, yaw: 1.93 }
+  const motion = atRest(parked, now)
+  if (home) {
+    // Stagger the grazing cycle even when both horses wake up at dawn.
+    motion.seed ^= 0x75a341ac
+    motion.until += 1470
+  }
   return {
     parked,
     name: null,
@@ -83,14 +91,20 @@ export function newHorse(now: number): Horse {
     riders: [],
     revision: 0,
     requests: {},
-    motion: atRest(parked, now),
+    motion,
+    ...(home && { home }),
   }
 }
 
 // Only the ordered IDs are durable. Derive both riders from the same pose
 // after a simulation step, an incoming motion packet or a driver handoff.
-export function seatHorse(s: World) {
-  const h = s.horse
+export function seatHorse(s: World, slot?: HorseSlot) {
+  if (!slot) {
+    seatHorse(s, 'horse')
+    if (s.secondHorse) seatHorse(s, 'secondHorse')
+    return
+  }
+  const h = s[slot]
   if (!h) return
   const m = h.motion
   for (const [i, id] of h.riders.entries()) {
@@ -127,15 +141,19 @@ function wait(h: Horse, now: number) {
 }
 
 export function resetHorse(s: World) {
-  const h = s.horse
-  if (!h) return
-  h.requests = {}
-  h.riders = []
+  if (!s.horse) return
   for (const p of Object.values(s.players)) p.horse = null
-  if (h.tamedAt === null) s.horse = newHorse(s.now)
-  else {
-    checkpoint(h)
-    h.motion = atRest(h.parked, s.now)
+  for (const slot of horseSlots) {
+    const h = s[slot]
+    if (!h) continue
+    h.requests = {}
+    h.riders = []
+    if (h.tamedAt === null) s[slot] = newHorse(s.now, h.home)
+    else {
+      checkpoint(h)
+      h.motion = atRest(h.parked, s.now)
+      if (slot === 'secondHorse') h.motion.seed ^= 0x75a341ac
+    }
   }
 }
 
@@ -147,6 +165,8 @@ export function riderLanding(s: World, p: Elf, m: Mount, side: number, crash: bo
       for (const ahead of crash ? [0.72, 0, -0.83, -1.52] : [0, -0.88, 0.88, -1.48]) {
         const q = offset(m, d * width, ahead)
         if (!clearLanding(s, q, tune.radius)) continue
+        const other = s.secondHorse && (s.horse?.motion === m ? s.secondHorse : s.horse)
+        if (other && dist(q, other.motion) < 1.45) continue
         if (!free(q, tune.radius, s) || !clear(p, q, undefined, s, undefined, tune.radius)) continue
         if (Object.values(s.players).some((e) => e !== p && e.connected && dist(e, q) < 0.76))
           continue
@@ -168,21 +188,37 @@ function jumpOff(s: World, p: Elf, m: Mount, crash: boolean) {
 }
 
 export function leaveHorse(s: World, p: Elf) {
-  const h = s.horse
+  const slot = riderSlot(s, p.id)
+  const h = s[slot]
   if (!h || !p.horse) return
   jumpOff(s, p, h.motion, false)
   h.riders = h.riders.filter((id) => id !== p.id)
   checkpoint(h)
-  if (h.riders.length) seatHorse(s)
+  if (h.riders.length) seatHorse(s, slot)
   else if (h.motion.mode !== 'bounce') wait(h, s.now)
 }
 
 export function horseTarget(s: World, p: Elf) {
-  const h = s.horse
+  if (p.horse) return interaction(s, p, riderSlot(s, p.id))
+  const first = interaction(s, p, 'horse')
+  if (!s.secondHorse) return first
+  const second = interaction(s, p, 'secondHorse')
+  if (!first || !second) return first ?? second
+  // When two horses stand together, look at the one you want. A sled
+  // hitch remains reachable from the space between the team and the load.
+  const score = (q: typeof first) =>
+    dist(p, q.pos) -
+    Math.cos(p.yaw - bearing(p, q.pos)) -
+    (q.action === 'hitch' || q.action === 'unhitch' ? 2 : 0)
+  return score(second) < score(first) ? second : first
+}
+
+function interaction(s: World, p: Elf, horseSlot: HorseSlot) {
+  const h = s[horseSlot]
   if (!h) return
   const pos = h.motion
   const kind = 'horse' as const
-  if (p.horse) return { kind, pos, label: 'Dismount', action: 'dismount' as const }
+  if (p.horse) return { kind, horseSlot, pos, label: 'Dismount', action: 'dismount' as const }
   if (
     (p.sled && !p.pushing) ||
     p.on ||
@@ -200,14 +236,15 @@ export function horseTarget(s: World, p: Elf) {
   )
     return
   if (h.tamedAt !== null) {
-    const link = hitchTarget(s, p, pos, horseName(h))
-    if (link) return link
+    const link = hitchTarget(s, p, pos, horseName(h), horseSlot)
+    if (link) return { ...link, horseSlot }
   }
   if (p.sled || !near(p, pos, 2.85, undefined, s)) return
   if (h.tamedAt === null) {
     const hasBerry = p.hand?.kind === 'bundle' && p.hand.items.includes('berry')
     return {
       kind,
+      horseSlot,
       pos,
       label: 'Tame ' + horseName(h),
       action: 'tame' as const,
@@ -216,6 +253,7 @@ export function horseTarget(s: World, p: Elf) {
   }
   return {
     kind,
+    horseSlot,
     pos,
     label: 'Ride ' + horseName(h),
     action: 'ride' as const,
@@ -232,12 +270,13 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
     return
   }
   const target = horseTarget(s, p)
-  if (!target || target.blocked || target.action !== order.action) return
+  if (!target || s[target.horseSlot] !== h || target.blocked || target.action !== order.action)
+    return
   if (order.action === 'dismount') return leaveHorse(s, p)
   if (order.action === 'hitch' || order.action === 'unhitch') {
     if (!('sled' in target) || order.sled !== target.sled.id || order.revision !== h.revision)
       return
-    setHitch(s, p, target.sled, order.action === 'hitch')
+    setHitch(s, p, target.sled, order.action === 'hitch', target.horseSlot)
     checkpoint(h)
     if (!h.riders.length) wait(h, s.now)
     return
@@ -267,7 +306,7 @@ function apply(s: World, h: Horse, p: Elf, order: Order) {
   h.riders.push(p.id)
   credit(s, p.id, 'horseRides')
   checkpoint(h)
-  seatHorse(s)
+  seatHorse(s, target.horseSlot)
 }
 
 export function requestHorse(
@@ -276,9 +315,11 @@ export function requestHorse(
   action: Order['action'],
   coordinator: boolean,
   sled?: number,
+  slot: HorseSlot = riderSlot(s, p.id),
 ): undefined {
-  const h = s.horse
+  const h = s[slot]
   if (!h) return
+  if (s.secondHorse && s[slot === 'horse' ? 'secondHorse' : 'horse']?.requests[p.id]) return
   const pending = h.requests[p.id]
   if (pending && !(pending.action === 'spur' && action === 'dismount')) return
   const order: Order = { at: s.now, round: s.round, action }
@@ -292,7 +333,10 @@ export function requestHorse(
 }
 
 export function settleHorse(s: World) {
-  const h = s.horse
+  for (const slot of horseSlots) if (s[slot]) settleSaddle(s, slot)
+}
+function settleSaddle(s: World, slot: HorseSlot) {
+  const h = s[slot]
   if (!h) return
   for (const id of [...h.riders]) {
     const p = s.players[id]
@@ -309,7 +353,7 @@ export function settleHorse(s: World) {
     delete h.requests[id]
     apply(s, h, s.players[id], order)
   }
-  seatHorse(s)
+  seatHorse(s, slot)
 }
 
 function crash(s: World, h: Horse, rammedBarrel: boolean) {
@@ -329,7 +373,7 @@ function crash(s: World, h: Horse, rammedBarrel: boolean) {
 
 // Three overlapping discs cover the chest, saddle and haunches. Correct
 // the whole body so a slow brush with a post slides around its edge.
-function move(s: World, h: Horse, impacts?: Impacts) {
+function move(s: World, h: Horse, slot: HorseSlot, impacts?: Impacts) {
   const m = h.motion
   const next = { x: m.x + m.vx * dt, z: m.z + m.vz * dt, yaw: m.yaw }
   const speed = Math.hypot(m.vx, m.vz)
@@ -353,6 +397,9 @@ function move(s: World, h: Horse, impacts?: Impacts) {
       return 0
     }
     for (const v of s.sleds) repel(v, radius + 0.8)
+    const other = s.secondHorse && (slot === 'horse' ? s.secondHorse : s.horse)
+    if (other && dist(at, other.motion) < 2.2)
+      for (const along of [0.78, 0, -0.68]) repel(offset(other.motion, 0, along), 2 * radius)
     // Solid barrels stop the horse short of the swept path used by skis and sleds.
     for (const b of s.barrels) {
       if (b.carrier) continue
@@ -383,7 +430,7 @@ function move(s: World, h: Horse, impacts?: Impacts) {
   m.z = next.z
   if (fast && (rammedBarrel || impact > crashSpeed)) {
     // The runners finish this tick's tow before we eject their passengers.
-    const sled = hitchedSled(s)
+    const sled = hitchedSled(s, slot)
     if (s.difficulty !== 'easy' && sled?.riders.length) impacts?.crashes.push(sled)
     return crash(s, h, rammedBarrel)
   }
@@ -488,7 +535,7 @@ function roam(s: World, h: Horse, hitched: boolean) {
     if (m.vx || m.vz) return
   }
   if (m.mode === 'flee' || m.mode === 'slide') {
-    // Once safe, linger here. Wild horses return to Holly Hollow at dawn.
+    // Once safe, linger here. Wild horses return to their own pastures at dawn.
     checkpoint(h)
     wait(h, s.now)
     return
@@ -534,11 +581,17 @@ function roam(s: World, h: Horse, hitched: boolean) {
   m.vx = m.vz = m.turnRate = 0
 }
 
-export function moveHorse(s: World, pads: Map<string, Control & { at: number }>, path: Vec[] = [], impacts?: Impacts) {
-  const h = s.horse
+export function moveHorse(
+  s: World,
+  pads: Map<string, Control & { at: number }>,
+  path: Vec[] = [],
+  impacts?: Impacts,
+  slot: HorseSlot = 'horse',
+) {
+  const h = s[slot]
   if (!h) return
   const m = h.motion
-  const sled = hitchedSled(s)
+  const sled = hitchedSled(s, slot)
   const from = sled && { x: m.x, z: m.z, yaw: m.yaw }
   if (!sled) path.length = 0
   if (m.mode === 'bounce') {
@@ -553,10 +606,11 @@ export function moveHorse(s: World, pads: Map<string, Control & { at: number }>,
     }
   } else if (h.riders.length) drive(m, s.now, pads.get(h.riders[0]), sled)
   else roam(s, h, !!sled)
-  const thrown = h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h, impacts) : undefined
+  const thrown =
+    h.motion === m && (m.vx || m.vz || m.turnRate) ? move(s, h, slot, impacts) : undefined
   if (sled && from) pullSled(s, sled, from, h.motion, path)
   // A snag can correct the horse's position on the impact tick.
   if (thrown) checkpoint(h)
-  seatHorse(s)
+  seatHorse(s, slot)
   return thrown
 }

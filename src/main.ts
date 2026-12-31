@@ -6,6 +6,7 @@ import { carried, carriedSaw } from './game/cannon-body.ts'
 import * as T from 'three'
 import { Session } from './coop/session.ts'
 import { analytics } from './client/analytics.ts'
+import { paintLoading } from './client/paint-loading.ts'
 import { reservationSeconds } from './coop/reopen.ts'
 import './hud.css'
 import { difficultyTuner } from './client/tuner.ts'
@@ -14,12 +15,15 @@ import { clamp, diff, dist } from './game/geometry.ts'
 import { isToolWeapon, shotTargets } from './game/damage.ts'
 import { driver } from './game/hauling.ts'
 import { horsePress, target, toolSite } from './game/interaction.ts'
+import { riderSlot, unnamedHorse, type HorseSlot } from './game/mounts.ts'
 import { sawWork } from './game/saw.ts'
 import { isHandheldGear } from './game/items.ts'
 import { canRestart, live, ended, online, type World } from './game/world.ts'
 import { trapped, type Action, type Elf } from './game/player.ts'
 import { tune } from './game/rules.ts'
-import { spawn } from './game/yard.ts'
+import { selectValley, spawn } from './game/yard.ts'
+import { valley } from './game/terrain.ts'
+import { requestedMapSeed } from './game/map-seed.ts'
 import { createHud, el } from './client/hud.ts'
 import { voiceChat } from './client/voice.ts'
 import { listenerView } from './client/spatial.ts'
@@ -35,6 +39,7 @@ import {
   destination,
   enterRoom,
   inviteError,
+  rememberMap,
   rememberRoom,
   saveSeat,
 } from './client/invite.ts'
@@ -63,8 +68,7 @@ const canvas = el<HTMLCanvasElement>('#yard'),
   invite = el<HTMLButtonElement>('#invite'),
   retry = el<HTMLButtonElement>('#retry'),
   interruption = el('#interrupted')
-const scene = new T.Scene(),
-  follow = new Follow(),
+const follow = new Follow(),
   camera = follow.camera,
   ears = new T.Matrix4()
 const lowPreference = 'santa-survivor:low-graphics'
@@ -108,7 +112,7 @@ function selectGraphics(low: boolean) {
     button.setAttribute('aria-pressed', String((button.dataset.graphics === 'low') === low))
   resize()
   check?.restart()
-  if (art) void applyGraphics()
+  if (yardReady) void applyGraphics()
 }
 async function applyGraphics() {
   try {
@@ -133,7 +137,7 @@ function warn(issue: 'software' | 'slow') {
 let room: Session | undefined, state: World | undefined, art: Awaited<ReturnType<typeof build>>
 let preview: LobbyPreview | undefined
 let yardReady = false
-const interactive = () => connected || !!preview
+const interactive = () => (connected && yardReady) || !!preview
 let last = performance.now(),
   received = 0,
   seq = 0,
@@ -277,7 +281,7 @@ function playInSnow() {
   return true
 }
 function send() {
-  if (!room || !state || !connected || !inControl(state)) return
+  if (!room || !state || !connected || !yardReady || !inControl(state)) return
   const msg = {
     ...control(),
     round,
@@ -310,7 +314,15 @@ function press(action: Press) {
     if (action.key === 'solo' && preview.canStart) preview.solo = true
     return
   }
-  if (!room || !state || !connected || !interruption.hidden || performance.now() < readyAt) return
+  if (
+    !room ||
+    !state ||
+    !connected ||
+    !yardReady ||
+    !interruption.hidden ||
+    performance.now() < readyAt
+  )
+    return
   if (action.key === 'ready' && ended(state) && !state.players[room.sessionId]?.ready)
     analytics?.replay()
   if (action.key === 'click' && action.choice === undefined)
@@ -508,6 +520,7 @@ const bindings: Record<string, Action['key']> = {
 addEventListener('hashchange', () => location.reload())
 const horseNaming = el<HTMLDialogElement>('#horse-naming')
 const horseInput = el<HTMLInputElement>('#horse-name')
+let namingSlot: HorseSlot | undefined
 const suggestions = [
   '420BLAZEIT',
   'Dr. Neigh',
@@ -522,17 +535,17 @@ horseNaming.oncancel = (event) => event.preventDefault()
 horseInput.form!.onsubmit = (event) => {
   event.preventDefault()
   const choice = horseInput.value.trim()
-  if (choice) press({ key: 'nameHorse', choice })
+  if (choice && namingSlot) press({ key: 'nameHorse', horseSlot: namingSlot, choice })
   else horseInput.focus()
 }
 
 function updateHorseNaming(s: World, id: string) {
-  if (!live(s) || s.horse?.tamer !== id || s.horse.name) {
-    if (horseNaming.open) horseNaming.close()
-    return
-  }
-  if (openDialog() || hud.modal) return
-  horseInput.value = suggestions[Math.floor(Math.random() * suggestions.length)]
+  const pending = live(s) ? unnamedHorse(s, id) : undefined
+  if (horseNaming.open && pending !== namingSlot) horseNaming.close()
+  if (!pending || openDialog() || hud.modal) return
+  namingSlot = pending
+  const names = suggestions.filter((name) => name !== s.horse?.name && name !== s.secondHorse?.name)
+  horseInput.value = names[Math.floor(Math.random() * names.length)]
   horseInput.onfocus = () => {
     horseInput.value = ''
     horseInput.onfocus = null
@@ -1071,12 +1084,13 @@ function snapshot(s: World) {
   if (editor.dialog.open && s.round !== round) editor.dialog.close()
   if (restart.open && s.round !== round) restart.close()
   if (solo.open && (s.phase !== 'waiting' || online(s).length > 1)) solo.close()
-  if (s.round !== round) {
+  const newMap = prev?.mapSeed !== s.mapSeed
+  if (s.round !== round || newMap) {
     if (s.phase === 'tally' && s.bedtime && prev?.phase === 'working') crossThreshold(true)
-    const joiningLobby = prev?.phase === 'waiting' && s.phase === 'waiting'
+    const joiningLobby = !newMap && prev?.phase === 'waiting' && s.phase === 'waiting'
     chopping = undefined
     const startingShift =
-      prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
+      !newMap && prev?.phase === 'waiting' && !!prev.players[me.id] && s.phase === 'working'
     const keepPlaying = startingShift && prediction.local.roaming
     drawingWith = undefined
     round = s.round
@@ -1093,7 +1107,7 @@ function snapshot(s: World) {
     }
     anticipation = new Anticipation()
     // A new round resets inputs and poses. The snow lasts until dawn.
-    prediction = new Prediction(me, prediction?.paths)
+    prediction = new Prediction(me, newMap ? undefined : prediction?.paths)
     lifts = new Lifts()
     art?.reset(
       !prev || (s.phase === 'working' && !startingShift) || (s.phase === 'waiting' && !joiningLobby),
@@ -1121,8 +1135,10 @@ function snapshot(s: World) {
   // Opposite handles are usually approached from opposite directions. Give
   // the crew a common "forward" just once, then leave everyone's look free.
   const c = carried(s, me.id)
-  if (me.horse && s.horse) {
-    if (!prev?.players[me.id]?.horse) turnToLoad = diff(s.horse.motion.yaw, follow.yaw)
+  const mount = me.horse && riderSlot(s, me.id)
+  if (mount && s[mount]) {
+    if (!prev?.players[me.id]?.horse || riderSlot(prev, me.id) !== mount)
+      turnToLoad = diff(s[mount].motion.yaw, follow.yaw)
   } else if (c && c.liftedAt !== null) {
     if (carried(prev, me.id)?.liftedAt !== c.liftedAt) turnToLoad = diff(c.motion.yaw, follow.yaw)
   } else turnToLoad = 0
@@ -1297,9 +1313,9 @@ async function connect(session = new Session()) {
   saveSeat(room)
   voice.attach(room)
   room.on('blocked', toast)
-  room.on('snap', (s) => {
-    if (connected && s.players[session.sessionId]?.connected) analytics?.observe(s)
-    const local = preview
+  let local = preview
+  function present(s: World) {
+    if (local || state?.mapSeed !== s.mapSeed) rememberMap(s.mapSeed)
     if (local) {
       preview = undefined
       el('#lobby').removeAttribute('aria-busy')
@@ -1311,6 +1327,59 @@ async function connect(session = new Session()) {
       if (local.choice) press({ key: 'difficulty', choice: local.choice })
       if (local.days) press({ key: 'campaign', qty: local.days })
       if (local.solo && online(s).length === 1) press({ key: 'solo' })
+    }
+    local = undefined
+  }
+  // Leave the worker, room and seat running during a map switch. Only the
+  // latest snapshot matters. Never mutate the shared terrain bindings while
+  // an earlier scene is still sampling them asynchronously.
+  let pending: World | undefined
+  async function rebuild() {
+    preview = undefined
+    yardReady = false
+    clear()
+    releaseMouse()
+    openDialog()?.close()
+    const lobby = el('#lobby')
+    if (lobby.hidden) hud.reset(performance.now())
+    else lobby.setAttribute('aria-busy', 'true')
+    lobby.inert = true
+    canvas.hidden = true
+    el('#loading label').textContent = 'Preparing the valley…'
+    el('#loading').hidden = false
+    try {
+      progress.value = 10
+      await paintLoading()
+      while (pending && pending.mapSeed !== valley?.seed) {
+        const release = art.retire()
+        try {
+          selectValley(pending.mapSeed)
+          await prepareYard(Promise.resolve(art.models.forValley()))
+        } finally {
+          release()
+        }
+      }
+    } finally {
+      lobby.inert = false
+      lobby.removeAttribute('aria-busy')
+    }
+    const latest = pending
+    pending = undefined
+    yardReady = true
+    rate.reset()
+    if (latest && connected) present(latest)
+  }
+  room.on('snap', (s) => {
+    if (connected && s.players[session.sessionId]?.connected) analytics?.observe(s)
+    if (pending) pending = s
+    else if (s.mapSeed === valley?.seed) present(s)
+    else {
+      pending = s
+      void rebuild().catch((error) => {
+        console.error(error)
+        session.terminate()
+        fail('Unable to load this valley', 'Reload to rejoin your crew.', 'Reload')
+      })
     }
   })
   room.on('drop', () => {
@@ -1349,6 +1418,9 @@ async function boot() {
     analytics?.error('invite')
     return fail('This invite is invalid', 'Ask your friend to send the full invite link.')
   }
+  const params = new URLSearchParams(location.search)
+  if (!params.has('practice') && (!targetRoom || params.has('seed')))
+    selectValley(requestedMapSeed(params))
   try {
     renderer = gameRenderer(canvas)
   } catch (error) {
@@ -1410,7 +1482,9 @@ async function boot() {
   // An invite or remembered room can be checked while the models download.
   // Fresh rooms and practice still wait to create a document until ready.
   if (!targetRoom) await models
-  const prepared = prepareYard(models)
+  const prepared = prepareYard(models).then(() => {
+    yardReady = true
+  })
   const session = new Session(targetRoom ? prepared : undefined)
   try {
     if (!targetRoom) await prepared
@@ -1421,6 +1495,7 @@ async function boot() {
   }
 }
 async function prepareYard(models: ReturnType<typeof loadModels>) {
+  const scene = new T.Scene()
   art = await build(
     scene,
     renderer,
@@ -1442,7 +1517,6 @@ async function prepareYard(models: ReturnType<typeof loadModels>) {
   // otherwise wait synchronously behind the same queue on the first input.
   if (!graphics.low) await finishWarmup(renderer)
   if (preview) art.reset(true)
-  yardReady = true
 }
 boot().catch((error) => {
   analytics?.error('boot')

@@ -27,7 +27,7 @@ import { tune } from './rules.ts'
 import { fell } from './timber.ts'
 import { preset, recipeFor, type Rules } from './tuning.ts'
 import { newWorld, type Order, type World } from './world.ts'
-import { bench, patches, redwoods, smallTrees } from './yard.ts'
+import { bench, onYard, type Patch, patches, redwoods, smallTrees } from './yard.ts'
 
 // Plan in an isolated, fully stocked valley. Never sample the room's
 // private RNG, reveal upcoming offers or spend a player's supplies.
@@ -76,7 +76,7 @@ export type Forecast = {
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 const wisps = patches.filter((p) => p.item === 'wisp').length
-const saplingSticks = sum([...smallTrees.values()].map((p) => p.capacity))
+let saplingSticks: number
 const redwoodLogs = sum(redwoods.map((p) => p.capacity))
 
 function random(seed: number) {
@@ -105,11 +105,14 @@ function upgrade(s: World, priority: readonly Design[]) {
   return bought
 }
 
-const benchSources = patches
-  .filter((p) => !p.starter && !p.high && p.tool !== 'saw')
-  .map((p) => ({ p, metres: trailMetres(p) }))
-  .sort((a, b) => a.metres - b.metres)
-
+let benchSources: { p: Patch; metres: number }[]
+onYard(() => {
+  saplingSticks = sum([...smallTrees.values()].map((p) => p.capacity))
+  benchSources = patches
+    .filter((p) => !p.starter && !p.high && p.tool !== 'saw')
+    .map((p) => ({ p, metres: trailMetres(p) }))
+    .sort((a, b) => a.metres - b.metres)
+})
 // The order arrives before anyone can craft last night's designs. Charge
 // the same round trips and bench time as the planner does for other tools.
 function equip(s: World, used: Stock) {

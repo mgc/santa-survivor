@@ -1,15 +1,28 @@
 import * as T from 'three'
+import type { ValleyShadows } from './valley-shadows.ts'
+import { valley } from './game/terrain.ts'
+
+export function winterWind() {
+  return valley ? new T.Vector2(1, valley.snow.wind).normalize() : new T.Vector2(0.98744, 0.15799)
+}
+
+export function winterSun() {
+  return new T.Vector3().fromArray(valley?.sun ?? [-0.315, 0.192, -1])
+}
 
 // Approximate single scattering in the low sun's direction. Use the same
 // angular lobe across snow, impostors and painted meshes, in display space
 // alongside Three's exponential fog. No second scene render or history.
 export function winterAir(shader: T.WebGLProgramParametersWithUniforms) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <fog_fragment>',
-    `
+  shader.uniforms.skySun = { value: winterSun() }
+  shader.fragmentShader =
+    'uniform vec3 skySun;\n' +
+    shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `
     #include <fog_fragment>
     #ifdef FOG_EXP2
-      vec3 sunRay = mat3(viewMatrix) * normalize(vec3(-.315,.192,-1.));
+      vec3 sunRay = mat3(viewMatrix) * normalize(skySun);
       float cosSun = max(0., dot(-geometryViewDir, sunRay));
       float clearDay = daylight*(1.-smoothstep(.013,.028,fogDensity));
       float forwardScatter = cosSun*cosSun;
@@ -22,7 +35,7 @@ export function winterAir(shader: T.WebGLProgramParametersWithUniforms) {
         skyLight*(.14*lowSun+.29*distanceFog));
     #endif
   `,
-  )
+    )
 }
 
 // Combine neighboring texels with hardware depth comparisons. A 3×3
@@ -63,8 +76,39 @@ const visible = T.ShaderChunk.lights_fragment_begin
       }
     }`,
   )
-export function winterShadows(shader: T.WebGLProgramParametersWithUniforms) {
+// Reuse the interpolated, normal-biased light coordinate. The two views
+// have parallel axes and differ only in their origins and scale.
+const combined = /* glsl */ `
+#if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF) && NUM_DIR_LIGHT_SHADOWS > 0
+  uniform highp sampler2DShadow valleyMap;
+  uniform mat4 liveToMap;
+  uniform bool inValley;
+  float winterShadow(sampler2DShadow live, vec2 size, float power, float bias,
+                     float radius, vec4 coord) {
+    if (!inValley) return getShadow(live,size,power,bias,radius,coord);
+    vec4 fixedCoord=liveToMap*coord;
+    float still=getShadow(valleyMap,vec2(textureSize(valleyMap,0)),power,-.00017,1.,fixedCoord);
+    vec2 edge=abs(coord.xy-.5);
+    float fade=1.-smoothstep(.415,.5,max(edge.x,edge.y));
+    if(still<=0. || fade<=0.) return still;
+    return min(still,getShadow(live,size,power*fade,bias,radius,coord));
+  }
+#else
+  #define winterShadow getShadow
+#endif
+`
+export function winterShadows(shader: T.WebGLProgramParametersWithUniforms, cache?: ValleyShadows) {
+  if (cache) {
+    shader.uniforms.valleyMap = { value: cache.target.depthTexture }
+    shader.uniforms.liveToMap = { value: cache.liveToMap }
+    shader.uniforms.inValley = cache.active
+  }
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <shadowmap_pars_fragment>', filtered)
-    .replace('#include <lights_fragment_begin>', visible)
+    .replace('#include <shadowmap_pars_fragment>', cache ? filtered + combined : filtered)
+    .replace(
+      '#include <lights_fragment_begin>',
+      cache
+        ? visible.replace('getShadow( directionalShadowMap', 'winterShadow( directionalShadowMap')
+        : visible,
+    )
 }

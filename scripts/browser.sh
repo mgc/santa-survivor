@@ -19,7 +19,7 @@ case "$suite" in
   big-present|carcasses|footwear|cannon|fountain|saw|redwoods|fen-sightlines) runner=tests/$suite.mjs ;;
   voice|recorder|hrtf) runner=tests/$suite.mjs ;;
   horse|tow|quality|clearing|winter|winter-trail) runner=tests/$suite.mjs ;;
-  gamepad) runner=tests/gamepad.mjs ;;
+  gamepad|map-room|atlas) runner=tests/$suite.mjs ;;
 esac
 export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"
 mkdir -p "$EVIDENCE_DIR" .work

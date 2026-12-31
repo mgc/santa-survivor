@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { snowFrame, snowSpace } from './snow-frame.ts'
 import { type Elf } from './game/player.ts'
 import { type World } from './game/world.ts'
 import type { PathHistory } from './client/path-history.ts'
@@ -38,13 +39,15 @@ export function tracks(
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
-      vertexShader: `varying vec2 q; varying float shape,cut;
+      uniforms: { mapCenter: snowFrame() },
+      vertexShader: `${snowSpace}
+  varying vec2 q; varying float shape,cut;
   void main(){
     q=position.xy*2.;
     shape=instanceMatrix[2][2];
     cut=instanceMatrix[3][2];
     vec2 p=(instanceMatrix*vec4(position,1.)).xy;
-    gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
+    gl_Position=snowClip(p);
   }`,
       fragmentShader: `varying vec2 q; varying float shape,cut;
   void main(){
@@ -96,6 +99,7 @@ export function tracks(
       blendDst: T.OneMinusSrcAlphaFactor,
       blendSrcAlpha: T.ZeroFactor,
       blendDstAlpha: T.OneFactor,
+      uniforms: brush.material.uniforms,
       vertexShader: brush.material.vertexShader,
       fragmentShader: `varying vec2 q; varying float shape;
   // Distance to a limb swept between two angles, in metres.
@@ -250,6 +254,7 @@ export function tracks(
   // Allocate on the first prepare or quality selection. A Low start
   // never needs the 4096² footprint target.
   return {
+    pass,
     texture: field.texture,
     dispose: () => field.dispose(),
     setLow(low: boolean) {

@@ -39,7 +39,7 @@ function home(id: number, s?: World) {
   return c
 }
 
-const inRange = (p: Vec) => p.z <= -70 && dist(p, timber) <= 13.7
+const inRange = (p: Vec) => p.z <= timber.z + 9 && dist(p, timber) <= 13.7
 
 function openFlight(leg: Crow, s: World) {
   // Don't aim through tree trunks, the trail sign or a placed barricade.

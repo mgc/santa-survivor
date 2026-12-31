@@ -103,7 +103,7 @@ export type Sled = Vec & {
   vz: number
   riders: string[]
   pusher: string
-  hitched?: true
+  hitched?: true | 'secondHorse'
 }
 export type EnemyKind = 'wolf' | 'bear' | 'minion' | 'santa'
 export type Enemy = Vec & {
@@ -273,6 +273,9 @@ export type World = {
   defeated?: Elf[]
   difficulty: Difficulty
   days: CampaignDays
+  // Missing in classic valleys and saves made before the map selector.
+  mapSeed?: number
+  mapRequest?: { round: number; seed: number | null }
   tuning?: Tuning
   // Pin the dusk window when the shift starts, even if the preset changes.
   shiftDuskMs?: number
@@ -325,6 +328,7 @@ export type World = {
   chosenPrices: Partial<Record<Design, number>>
   sleds: Sled[]
   horse: Horse | null
+  secondHorse?: Horse
   cannon: Cannon | null
   presents: Record<number, BigPresent>
   // Keep the existing document key. Older orders are all big presents.

@@ -1,3 +1,5 @@
+import { mapCenter } from './terrain.ts'
+
 // A byte per 14 cm of snow. The movement field and the renderer's
 // finer set of cosmetic marks use the same swept strips and interpolation.
 const cells = 7
@@ -23,8 +25,8 @@ export class SnowPressure {
   ) {
     if (pressure < 1 / 255) return false
     const field = (this.marks ??= new Uint8Array(n * n))
-    const u = (x + 72) * cells
-    const v = (z + 108) * cells
+    const u = (x - mapCenter.x + 72) * cells
+    const v = (z - mapCenter.z + 72) * cells
     const a = dx * cells,
       b = dz * cells
     const length2 = a * a + b * b
@@ -58,9 +60,9 @@ export class SnowPressure {
 
   pressure(x: number, z: number) {
     const field = this.marks
-    if (!field || Math.abs(x) >= 72 || Math.abs(z + 36) >= 72) return 0
-    const u = (x + 72) * cells,
-      v = (z + 108) * cells
+    if (!field || Math.abs(x - mapCenter.x) >= 72 || Math.abs(z - mapCenter.z) >= 72) return 0
+    const u = (x - mapCenter.x + 72) * cells,
+      v = (z - mapCenter.z + 72) * cells
     const i = Math.floor(u),
       j = Math.floor(v),
       k = j * n + i

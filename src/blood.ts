@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { snowFrame, snowSpace } from './snow-frame.ts'
 import type { Spill } from './game/world.ts'
 import { tune } from './game/rules.ts'
 import { elevation, onDeck } from './game/terrain.ts'
@@ -109,7 +110,9 @@ export function blood(scene: T.Scene, pass: T.Scene) {
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
+      uniforms: { mapCenter: snowFrame() },
       vertexShader: `
+      ${snowSpace}
       attribute vec4 mark;
       varying vec2 q;
       varying float spin;
@@ -118,7 +121,7 @@ export function blood(scene: T.Scene, pass: T.Scene) {
         float c=cos(mark.z),s=sin(mark.z);
         vec2 d=mat2(c,s,-s,c)*(position.xy*vec2(1.52,1.))*mark.w;
         spin=mark.x*4.91+mark.y*8.26;
-        gl_Position=vec4((mark.xy+d-vec2(0.,-36.))/72.,0.,1.);
+        gl_Position=snowClip(mark.xy+d);
       }`,
       fragmentShader: `
       varying vec2 q;

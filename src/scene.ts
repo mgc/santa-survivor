@@ -18,6 +18,7 @@ import { cannonView } from './cannon-view.ts'
 import { sawView } from './saw-view.ts'
 import { horseView } from './horse-view.ts'
 import { hitchedSled } from './game/tow.ts'
+import { horseSlots, riderSlot, type HorseSlot } from './game/mounts.ts'
 import { visibility } from './visibility.ts'
 import { crows } from './crows.ts'
 import { guardRanks } from './guard-ranks.ts'
@@ -51,6 +52,53 @@ export async function loadModels(progress: (fraction: number) => void) {
   return models
 }
 
+// Instanced batches often share both a material and a geometry with other
+// passes. Release each only once, including the hidden shadow and portrait
+// passes. Three can re-upload the decoded model buffers in the next scene.
+function releaseDraws(...roots: T.Object3D[]) {
+  const geometries = new Set<T.BufferGeometry>()
+  const materials = new Set<T.Material>()
+  const textures = new Set<T.Texture>()
+  for (const root of roots)
+    root.traverse((obj) => {
+      if (
+        obj instanceof T.DirectionalLight ||
+        obj instanceof T.SpotLight ||
+        obj instanceof T.PointLight
+      )
+        obj.shadow.dispose()
+      if (obj instanceof T.InstancedMesh) obj.dispose()
+      if (
+        obj instanceof T.Mesh ||
+        obj instanceof T.Line ||
+        obj instanceof T.Points ||
+        obj instanceof T.Sprite
+      ) {
+        geometries.add(obj.geometry)
+        if (Array.isArray(obj.material)) for (const mat of obj.material) materials.add(mat)
+        else materials.add(obj.material)
+        if (obj.customDepthMaterial) materials.add(obj.customDepthMaterial)
+      }
+    })
+  for (const geometry of geometries) geometry.dispose()
+  for (const material of materials) {
+    if ('map' in material && material.map instanceof T.CanvasTexture) textures.add(material.map)
+    if (material instanceof T.ShaderMaterial)
+      for (const uniform of Object.values(material.uniforms))
+        if (uniform.value instanceof T.CanvasTexture || uniform.value instanceof T.DataTexture)
+          textures.add(uniform.value)
+  }
+  for (const texture of textures) texture.dispose()
+  // Three releases a WebGL program with its last material. Keep one
+  // generation of materials alive until their replacements have drawn.
+  // This transfers shared program references without retaining old maps
+  // between rerolls or touching renderer internals.
+  return () => {
+    for (const material of materials) material.dispose()
+    materials.clear()
+  }
+}
+
 export async function build(
   scene: T.Scene,
   renderer: T.WebGLRenderer,
@@ -60,12 +108,22 @@ export async function build(
   style: FaceStyle = 'light',
   startLow = false,
 ) {
+  // Leave room for input and newer room snapshots between the layout,
+  // landscape, actor and shader work. Snow preparation yields per row.
+  async function checkpoint(fraction: number) {
+    progress(fraction)
+    if (!document.hidden) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  }
   renderer.localClippingEnabled = true
   const fx = effects(scene)
   const arrivals = arrivalMagic(scene)
   let lobbySlaps = new LobbySlaps()
   const trail = tracks(renderer, scene, fx.step, m.powder)
-  const environment = createEnvironment(scene, m, renderer, trail.texture)
+  await checkpoint(0.06)
+  const environment = await createEnvironment(scene, m, renderer, trail.texture, () =>
+    checkpoint(0.14),
+  )
+  await checkpoint(0.22)
   m.flush(scene)
   m.view.filterCasters(scene)
   const avatars = spawn.map((_, i) => elf(scene, m, i, style, fx.plant))
@@ -92,6 +150,7 @@ export async function build(
   const cannon = cannonView(scene, m, assaultFX.spill)
   const saws = sawView(scene, m)
   const horse = horseView(scene, m, trail.hoof, fx.hoof)
+  const horses: Partial<Record<HorseSlot, typeof horse>> = { horse }
   const endings = finales(scene, m, [environment.treeLight, assaultFX.spill])
   const loft = cabin(m)
   let intruders: ReturnType<typeof visitor> | undefined
@@ -129,11 +188,16 @@ export async function build(
   let low: Awaited<ReturnType<typeof simplify>> | undefined
   // Three keeps the old driver's disposal callbacks on render targets
   // across a context reset. Detach them before the next resize or switch.
-  renderer.domElement.addEventListener('webglcontextlost', () => {
+  function releaseTargets() {
     trail.dispose()
     m.shadows.dispose()
     low?.dispose()
-  })
+  }
+  function contextLost() {
+    releaseTargets()
+    m.sunlight?.reset()
+  }
+  renderer.domElement.addEventListener('webglcontextlost', contextLost)
   let requested = false
   async function setLow(value: boolean) {
     requested = value
@@ -153,6 +217,7 @@ export async function build(
     }
   }
   function render(world: T.Scene, eye: T.Camera) {
+    if (m.sunlight) m.sunlight.active.value = world === scene
     if (low) low.render(world, eye)
     else renderer.render(world, eye)
   }
@@ -171,13 +236,43 @@ export async function build(
     m.shadows.compile(renderer)
     m.mirror.compile(renderer)
   }
-  await Promise.all([startLow ? undefined : finishWarmup(renderer), environment.shapeSnow(progress)])
+  await Promise.all([
+    startLow ? undefined : finishWarmup(renderer),
+    environment.shapeSnow((t) => progress(0.32 + t * 0.68)),
+  ])
   return {
     avatars,
     portraits,
     models: m,
     setLow,
     render,
+    retire() {
+      requested = false
+      fx.silence()
+      renderer.domElement.removeEventListener('webglcontextlost', contextLost)
+      // Low temporarily swaps index buffers on the shared model library.
+      low?.select(false)
+      releaseTargets()
+      portraits.dispose()
+      environment.dispose()
+      m.mirror.dispose()
+      m.trail.dispose()
+      m.firelight.dispose()
+      m.reeds.map.dispose()
+      const release = releaseDraws(
+        scene,
+        animals,
+        casters,
+        loft.scene,
+        loft.kitchenScene,
+        vacation.scene,
+        portraits.scene,
+        trail.pass,
+        m.shadows.pass,
+      )
+      renderer.renderLists.dispose()
+      return release
+    },
     // Some drivers defer pipeline setup until the first actual draw, even
     // after linking. Pay that cost during loading on one hidden pixel.
     prepare(camera: T.Camera) {
@@ -240,6 +335,7 @@ export async function build(
       emptyLobby = false,
       paths?: PathHistory,
     ) {
+      if (m.sunlight) m.sunlight.active.value = false
       const age = Math.max(0, now - s.started) / 1000
       if (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0)
         vacation.prepare(s.round, people, age, renderer, low?.frame ?? null)
@@ -333,8 +429,20 @@ export async function build(
       })
       props.begin()
       props.update(s, me, now, dt, fx.delivered)
-      const hitched = hitchedSled(s)
-      horse.update(s, now, dt, camera, hitched && props.runner(hitched.id))
+      // The original rig warms all variants. Build a second rig only
+      // when its horse arrives, including a join after the fourth dawn.
+      for (const slot of horseSlots) {
+        let mount = horses[slot]
+        if (!s[slot] && !mount?.root.visible) continue
+        if (!mount) {
+          mount = horses[slot] = horseView(scene, m, trail.hoof, fx.hoof, slot)
+          // Keep the new animated material and depth pass reachable for
+          // disposal even if Low or distance has hidden the moving locks.
+          warmPart(mount.root.getObjectByName('HorseTail'))
+        }
+        const hitched = hitchedSled(s, slot)
+        mount.update(s, now, dt, camera, hitched && props.runner(hitched.id))
+      }
       const throws = projectiles(s)
       for (const p of actors) {
         if (!cinema && indoors(p)) continue
@@ -355,7 +463,7 @@ export async function build(
           item,
           s.phase === 'freedom' ? age : null,
           live(s) || (waiting && p.roaming) ? trail.stamp : undefined,
-          p.horse ? horse.body : p.sled ? props.runner(p.sled) : undefined,
+          p.horse ? horses[riderSlot(s, p.id)]?.body : p.sled ? props.runner(p.sled) : undefined,
           s.phase === 'defeat' ? age : undefined,
           work?.owner === p.id ? work : undefined,
           toss?.releaseAt,

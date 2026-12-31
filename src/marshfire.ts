@@ -8,6 +8,7 @@ import type { World } from './game/world.ts'
 // removes the wisp, its light and its reflection in the same frame.
 export function marshLights() {
   return {
+    fenCenter: { value: new T.Vector2(pond.x, pond.z) },
     fireCount: { value: 0 },
     fires: { value: wispSites.map(() => new T.Vector4()) },
   }
@@ -16,6 +17,7 @@ type Lights = ReturnType<typeof marshLights>
 const sources = /* glsl */ `
   uniform vec4 fires[${wispSites.length}];
   uniform int fireCount;
+  uniform vec2 fenCenter;
 `
 
 // Limit the lighting work to the fen. Use the actual surface normals on the
@@ -29,7 +31,7 @@ export function lightFen(shader: T.WebGLProgramParametersWithUniforms, lights: L
       `
       if(fireCount>0){
         vec3 pos=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
-        vec2 local=pos.xz-vec2(${pond.x},${pond.z});
+        vec2 local=pos.xz-fenCenter;
         if(dot(local,local)<64.){
           float flux=0.;
           for(int i=0;i<fireCount;i++){

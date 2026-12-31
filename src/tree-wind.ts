@@ -1,13 +1,13 @@
 import type * as T from 'three'
 import type { Models } from './models.ts'
+import { winterWind } from './air.ts'
 
 // A slow travelling gust bends the leader. Boughs then swing across
 // their axes and lift into the wind. Only the light, exposed sprays
 // ripple independently of the snow and cone stems on each bough.
 // All wave frequencies are integers so the short clock wraps cleanly.
 export const gust = /* glsl */ `
-  uniform vec2 breeze;
-  const vec2 downwind = vec2(.98744, .15799);
+  uniform vec2 breeze,downwind;
   float pressure(float lag) {
     return .5+.5*sin(2.*breeze.x-lag+.43*sin(breeze.x-.562*lag));
   }
@@ -19,6 +19,13 @@ export const gust = /* glsl */ `
     return .028+.148*load+.022*sin(3.*breeze.x-lag);
   }
 `
+
+// Use the same travelling wave on the full crown, the distant card
+// and both shadow casters, even when a roll turns the prevailing wind.
+export function treeWind(shader: T.WebGLProgramParametersWithUniforms, breeze: Models['breeze']) {
+  shader.uniforms.breeze = breeze
+  shader.uniforms.downwind = { value: winterWind() }
+}
 
 // In tree space the maximum displacement is bounded by .198 m of
 // shared bend, .19 m of limb motion and .032 m of spray flutter.
@@ -51,7 +58,7 @@ const localWind = /* glsl */ `
 // position field bends connected twigs, fruit and snow crust together.
 // Leave the full-detail silhouette at rest before its distance fade.
 export function bendGrove(shader: T.WebGLProgramParametersWithUniforms, breeze: Models['breeze']) {
-  shader.uniforms.breeze = breeze
+  treeWind(shader, breeze)
   shader.vertexShader =
     gust +
     shader.vertexShader.replace(
@@ -75,7 +82,7 @@ export function bendTree(
   tied: boolean,
   shadow = false,
 ) {
-  shader.uniforms.breeze = breeze
+  treeWind(shader, breeze)
   shader.vertexShader =
     gust +
     (tied ? '' : 'attribute vec4 _wind;\n') +

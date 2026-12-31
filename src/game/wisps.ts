@@ -1,5 +1,5 @@
 import { stepLength, tune } from './rules.ts'
-import { pond } from './terrain.ts'
+import { onTerrain, pond } from './terrain.ts'
 import type { World } from './world.ts'
 import type { Patch } from './yard.ts'
 
@@ -11,16 +11,19 @@ const rim = 9
 const inset = 2 * stepLength(tune.speed) + tune.speed / tune.hz + tune.reach.wisp
 const drift = 0.19
 const radius = pond.r - inset - drift
-export const wispSites: Patch[] = Array.from({ length: rim + 1 }, (_, i) => {
-  const a = (2 * Math.PI * i) / rim
-  const r = i === rim ? 0 : radius
-  return {
-    x: pond.x + r * Math.sin(a),
-    z: pond.z + r * Math.cos(a),
-    id: 'wisp' + i,
-    item: 'wisp',
-    capacity: 1,
-  }
+export let wispSites: Patch[]
+onTerrain(() => {
+  wispSites = Array.from({ length: rim + 1 }, (_, i) => {
+    const a = (2 * Math.PI * i) / rim
+    const r = i === rim ? 0 : radius
+    return {
+      x: pond.x + r * Math.sin(a),
+      z: pond.z + r * Math.cos(a),
+      id: 'wisp' + i,
+      item: 'wisp',
+      capacity: 1,
+    }
+  })
 })
 
 // The shift start and clock are shared, including on a late join. Resolving

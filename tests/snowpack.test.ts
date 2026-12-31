@@ -21,6 +21,7 @@ import { cabin, patches, tree } from '../src/game/yard.ts'
 import { bridge, deck, pond, routes } from '../src/game/terrain.ts'
 import { speed } from '../src/game/movement.ts'
 import { board, moveSleds } from '../src/game/hauling.ts'
+import { newHorse } from '../src/game/horse.ts'
 import { snowLayer } from '../src/snow-layer.ts'
 import { PackedSnow } from '../src/packed-snow.ts'
 import { PathHistory } from '../src/client/path-history.ts'
@@ -397,6 +398,30 @@ test('a boot stroke clears the shoulders but only opens the next step as the elf
     wake.update(s, [], s.now, 1 / 60, paths)
     check()
   }
+})
+
+test('a pair of horses cuts separate tracks and only stamps again when moving', () => {
+  const { s } = new Trial(1)
+  s.day = 4
+  s.sleds = []
+  const left = (s.horse = newHorse(s.now)).motion
+  const right = (s.secondHorse = newHorse(s.now)).motion
+  Object.assign(left, ridge, { x: ridge.x - 1.25 })
+  Object.assign(right, ridge, { x: ridge.x + 1.25 })
+  const pack = new PackedSnow()
+  pack.value = 1
+  const wake = snowWake(new T.Scene(), new T.Scene(), pack)
+  const stamp = (ms: number) => {
+    wake.brush.count = 0
+    wake.update(s, [], s.now + ms, 1 / 60)
+    return wake.brush.count
+  }
+  assert.equal(stamp(0), 2)
+  for (const p of [left, right]) assert(Math.abs(pack.remaining(p.x, p.z) - support.horse) < 0.005)
+  close(pack.pressure(ridge.x, ridge.z), 0)
+  assert.equal(stamp(40), 0)
+  right.z += 0.3
+  assert.equal(stamp(80), 1)
 })
 
 test('a clean atlas reconstructs the whole fallen pose without a spill or a connected seat', () => {

@@ -1,6 +1,17 @@
 import { workshopOffset } from './outpost.ts'
 import { indoors } from './interior.ts'
 import { clamp, type Vec } from './geometry.ts'
+import { alongTrail, east, generateValley, lane, west, type Trails, type Valley } from './valley.ts'
+
+export { east, lane, west }
+const classic = { x: 0, z: -36, left: -70, right: 70, north: -100, south: 27 }
+export const mapCenter = { x: classic.x, z: classic.z }
+export const limits = {
+  left: classic.left,
+  right: classic.right,
+  north: classic.north,
+  south: classic.south,
+}
 
 // One heightfield shared by the renderer, camera, movement and runners.
 // North is -Z. The crown and spruce arch both sit on the high ridge.
@@ -11,11 +22,11 @@ export const deck = {
   south: -3.25,
   h: 0.15,
 }
-export const pond = { x: 55, z: -48, r: 5.85, h: 3.29 }
-export const bridge = { x: -37, z: -10, w: 5, d: 2.7, h: 0.67 }
+export let pond = { x: 55, z: -48, r: 5.85, h: 3.29 }
+export let bridge = { x: -37, z: -10, w: 5, d: 2.7, h: 0.67 }
 // The water mesh extends under the banks. Only the exposed channel
 // between the stone sides and the snow is slippery.
-export const creek = { x: bridge.x, z: bridge.z, w: 3.43, d: 13.05, h: bridge.h - 0.939 }
+export let creek = { x: bridge.x, z: bridge.z, w: 3.43, d: 13.05, h: bridge.h - 0.939 }
 // Offsets from the bridge, width and height. Keep a channel through
 // the middle and leave space for broken ice around the snow caps.
 export const creekRocks = [
@@ -28,17 +39,13 @@ export const creekRocks = [
   [2.108, 9.294, 0.422, 0.546],
   [-2.34, 12.442, 0.719, 0.842],
 ] as const
-export const limits = { left: -70, right: 70, north: -100, south: 27 }
-export const west = { x: -23, z: 0 }
-export const east = { x: 23, z: 1 }
-export const timber = { x: 12, z: -79 }
-export const split = { x: -44, z: -77 }
-export const holly = { x: -49, z: -19 }
-export const fen = { x: pond.x, z: pond.z + 8 }
-export const fork = { x: -6.5, z: -28 }
-export const lane = { x: -6.5, z: -8 }
+export let timber = { x: 12, z: -79 }
+export let split = { x: -44, z: -77 }
+export let holly = { x: -49, z: -19 }
+export let fen = { x: pond.x, z: pond.z + 8 }
+export let fork = { x: -6.5, z: -28 }
 
-export const routes: Record<'west' | 'east' | 'ridge' | 'split' | 'timber' | 'lane', Vec[]> = {
+export let routes: Trails = {
   west: [
     west,
     { x: -27, z: -0.5 },
@@ -127,14 +134,57 @@ export const routes: Record<'west' | 'east' | 'ridge' | 'split' | 'timber' | 'la
 }
 
 // Distance to a marked route. Used at world construction only.
-const segments = Object.values(routes).flatMap((path) =>
-  path.slice(1).map((b, i) => {
-    const a = path[i],
-      dx = b.x - a.x,
-      dz = b.z - a.z
-    return { x: a.x, z: a.z, dx, dz, k: 1 / (dx * dx + dz * dz) }
-  }),
-)
+const trailSegments = () =>
+  Object.values(routes).flatMap((path) =>
+    path.slice(1).map((b, i) => {
+      const a = path[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z
+      return { x: a.x, z: a.z, dx, dz, k: 1 / (dx * dx + dz * dz) }
+    }),
+  )
+let segments = trailSegments()
+// Foliage, loot and snow make thousands of exact nearest-point queries.
+// Cache the potentially closest segments once per visited 8-metre cell.
+const neighbourhood = new Map<number, typeof segments>()
+const original = { pond, bridge, creek, timber, split, holly, fen, fork, routes }
+export let valley: Valley | undefined
+// One active room per simulation worker, or per renderer. All consumers
+// see the same live bindings, including a host inheriting an existing room.
+const listeners = new Set<() => void>()
+export function onTerrain(change: () => void) {
+  listeners.add(change)
+  change()
+}
+export function setTerrain(seed?: number) {
+  valley = seed === undefined ? undefined : generateValley(seed)
+  const { x, z, left, right, north, south } = valley?.frame ?? classic
+  Object.assign(mapCenter, { x, z })
+  Object.assign(limits, { left, right, north, south })
+  const layout = valley
+    ? { ...valley.nodes, ...valley.river, pond: valley.pond, routes: valley.routes }
+    : original
+  ;({ pond, bridge, creek, timber, split, holly, fen, fork, routes } = layout)
+  segments = trailSegments()
+  neighbourhood.clear()
+  for (const change of listeners) change()
+}
+// A closed side moves that approach to the south gate. Both siege
+// reinforcements and their HUD callouts use the same opening.
+export function openFlank(side: 'east' | 'west') {
+  return valley?.frame.closed === side ? 'south' : side
+}
+
+export function outsideGate(side: 'east' | 'west', metres = 0): Vec {
+  if (!valley) {
+    const gate = side === 'east' ? east : west
+    return metres ? { x: gate.x + Math.sign(gate.x) * metres, z: gate.z } : gate
+  }
+  const exit = openFlank(side)
+  const road = valley.links.find((l) => l.from === exit || l.to === exit)!
+  return alongTrail(road.path, road.from === exit ? metres : road.length - metres)
+}
+
 function segmentDistanceSq(x: number, z: number, v: (typeof segments)[number]) {
   const u = x - v.x,
     w = z - v.z,
@@ -143,7 +193,19 @@ function segmentDistanceSq(x: number, z: number, v: (typeof segments)[number]) {
     dz = w - t * v.dz
   return dx * dx + dz * dz
 }
-export function trailDistance(x: number, z: number, candidates = segments) {
+function localSegments(x: number, z: number): typeof segments {
+  if (Math.abs(x) > 128 || Math.abs(z) > 128) return segments
+  const i = Math.floor(x / 8),
+    j = Math.floor(z / 8)
+  const key = i + 64 * j
+  let local = neighbourhood.get(key)
+  if (!local) {
+    local = tileTrails(i * 8 + 4, j * 8 + 4, 8)
+    neighbourhood.set(key, local)
+  }
+  return local
+}
+export function trailDistance(x: number, z: number, candidates = localSegments(x, z)): number {
   let best = Infinity
   for (const v of candidates) best = Math.min(best, segmentDistanceSq(x, z, v))
   return Math.sqrt(best)
@@ -153,7 +215,7 @@ export function trailDistance(x: number, z: number, candidates = segments) {
 // to corner. A segment more than a diagonal behind the closest at the
 // centre cannot be closest anywhere on this square.
 export function tileTrails(x: number, z: number, side: number) {
-  const limit = trailDistance(x, z) + Math.SQRT2 * side
+  const limit = trailDistance(x, z, segments) + Math.SQRT2 * side
   return segments.filter((v) => segmentDistanceSq(x, z, v) <= limit * limit)
 }
 function smooth(from: number, to: number, t: number) {
@@ -176,7 +238,19 @@ export function nearPond(x: number, z: number) {
   return Math.abs(x - pond.x) < pond.r + 2 && Math.abs(z - pond.z) < pond.r + 2
 }
 export function surfaceHeight(x: number, z: number, h: number) {
-  if (nearPond(x, z)) return Math.max(pond.h, h)
+  if (nearPond(x, z) && (!valley || (x - pond.x) ** 2 + (z - pond.z) ** 2 < (pond.r + 0.78) ** 2))
+    return Math.max(pond.h, h)
+  if (valley) {
+    const r = valley.river
+    if (
+      Math.abs(x - creek.x) < 12 &&
+      z >= r.north - 1.25 &&
+      z <= r.south + 1.25 &&
+      r.bank(x, z) < 1.25
+    )
+      return Math.max(r.level(z), h)
+    return h
+  }
   if (Math.abs(x - creek.x) < 5 && Math.abs(z - creek.z) < 16) return Math.max(creek.h, h)
   return h
 }
@@ -200,6 +274,21 @@ export function groundElevation(x: number, z: number) {
   if (edge <= 0) {
     const outside = Math.max(deck.left - x, x - deck.right, deck.north - z, z - deck.south)
     return deck.h * (1 - smooth(0, 0.35, outside))
+  }
+  if (valley) {
+    const river = valley.river
+    let y = valley.hills(x, z)
+    if (Math.abs(x - bridge.x) < 12 && z > river.north - 2 && z < river.south + 2) {
+      if (Math.abs(x - bridge.x) <= bridge.w && Math.abs(z - bridge.z) <= bridge.d)
+        return bridgeRise(x)
+      const shoreline = river.bank(x, z)
+      if (shoreline < 1.6) {
+        const bed = creek.h - 0.65
+        y = bed + (y - bed) * smooth(-0.65, 1.6, shoreline)
+      }
+    }
+    if (nearPond(x, z)) y -= 0.65 * smooth(6.46, 5.35, Math.hypot(x - pond.x, z - pond.z))
+    return y
   }
   const ridge = smooth(13, 94, -z)
   const high = 14.8 + 4.9 * smooth(-15, -47, x) - 4 * smooth(28, 52, x)

@@ -1,8 +1,22 @@
+import {
+  fen,
+  holly,
+  timber,
+  split,
+  fork,
+  routes,
+  onTerrain,
+  valley,
+  limits,
+  outsideGate,
+} from './terrain.ts'
+import { alongTrail, east, west, southGate } from './valley.ts'
+import { approach, entrances, openGates, type Entrance } from './trail-network.ts'
 import { splitMix } from '../random.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { crowPosition } from './crow-flight.ts'
 import { defense } from './duel.ts'
-import { bearing, dist, forward, type Vec } from './geometry.ts'
+import { bearing, clamp, dist, forward, type Vec } from './geometry.ts'
 import {
   bodyRadius,
   clearShot,
@@ -22,7 +36,7 @@ import { hearsRecorder, pin, recorderLure, trapped, type Elf } from './player.ts
 import { tune } from './rules.ts'
 import { reinforcements, rulesFor, santaHit, santaStats } from './tuning.ts'
 import { enemyDamage, gatePackSize } from './difficulty.ts'
-import { deck, east, inSquare, lane, spawn, west } from './yard.ts'
+import { deck, inSquare, lane, spawn } from './yard.ts'
 import { online, type World, type Enemy, type EnemyKind, type Defense } from './world.ts'
 
 // Compress the attack sequence and its animation together, leaving the
@@ -86,6 +100,15 @@ const crewSize = (s: World) => s.dayCrew || online(s).length
 
 export function spawnEnemy(s: World, kind: EnemyKind, pos: Vec, delay = 1700) {
   const radius = bodyRadius(kind)
+  // A clearing can lie on either margin. Start the search for patrol
+  // space on playable snow, even if its usual offset reaches the trees.
+  if (valley && !indoors(pos)) {
+    const pad = radius + 1.5
+    pos = {
+      x: clamp(pos.x, limits.left + pad, limits.right - pad),
+      z: clamp(pos.z, limits.north + pad, limits.south - pad),
+    }
+  }
   const spot = { x: pos.x, z: pos.z }
   for (let i = 0; i < 48; i++) {
     if (free(spot, radius, s) && s.enemies.every((q) => dist(q, spot) > 1.5)) break
@@ -128,16 +151,19 @@ export function squareThreats(s: World) {
   return threats
 }
 
-export const fenWolves = [
-  { x: 43, z: -46 },
-  { x: 63, z: -36 },
-] as const
+function nearSite(site: Vec, u: number, v: number) {
+  return { x: site.x + u, z: site.z + v }
+}
+export const fenWolves: Vec[] = []
+onTerrain(() => {
+  fenWolves[0] = nearSite(fen, -12, -6)
+  fenWolves[1] = nearSite(fen, 8, 4)
+})
 
 function attackGate(s: World, gate: 'east' | 'north') {
   for (let i = 0; i < s.gateWolves; i++) {
     // File in from the trail, giving the crew a chance to parry each bite.
-    const pos =
-      gate === 'east' ? { x: east.x + 2 + 2 * i, z: east.z } : { x: lane.x, z: -17 - 2 * i }
+    const pos = gate === 'east' ? outsideGate('east', 2 + 2 * i) : { x: lane.x, z: -17 - 2 * i }
     const wolf = spawnEnemy(s, 'wolf', pos, (gate === 'east' ? 3000 : 2000) + i * 1000)
     wolf.raider = true
     if (i === 0) flash(s, 'wolfHowl', wolf)
@@ -157,13 +183,13 @@ export function wildlife(s: World, roll: () => number, gateRoll = roll) {
   spawnEnemy(
     s,
     roll() < bearChance ? 'bear' : 'wolf',
-    roll() < 0.5 ? { x: 3, z: -72 } : { x: 23, z: -75 },
+    roll() < 0.5 ? nearSite(timber, -9, 7) : nearSite(timber, 11, 4),
   )
-  if (s.day >= 2) spawnEnemy(s, 'bear', { x: -53, z: -39 })
-  if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', { x: -46, z: -16 })
-  if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', { x: 27, z: -60 })
+  if (s.day >= 2) spawnEnemy(s, 'bear', nearSite(holly, -4, -20))
+  if (s.day >= 3 || crewSize(s) >= 4) spawnEnemy(s, 'wolf', nearSite(holly, 3, 3))
+  if (crewSize(s) >= 5) spawnEnemy(s, 'wolf', valley?.nodes.grove ?? { x: 27, z: -60 })
   const { extraEnemies } = rules
-  if (extraEnemies >= 1) spawnEnemy(s, 'wolf', { x: -12, z: -38 })
+  if (extraEnemies >= 1) spawnEnemy(s, 'wolf', nearSite(fork, -5.5, -10))
   // Save the pack size even on a quiet night. A coordinator change or
   // killing the first wave must never reroll the second gate.
   s.gateWolves =
@@ -171,18 +197,28 @@ export function wildlife(s: World, roll: () => number, gateRoll = roll) {
       ? gatePackSize(s.difficulty, crewSize(s), rules)
       : 0
   attackGate(s, 'east')
-  if (extraEnemies >= 3) spawnEnemy(s, 'bear', { x: -36, z: -31 })
+  if (extraEnemies >= 3)
+    spawnEnemy(s, 'bear', nearSite(holly, valley ? -7 * Math.sign(holly.x) : 13, -12))
   if (s.day < 3) return
 
   // A new hunter above the mine. The other either patrols a return
   // trail or joins one of three wolves, approaching from a different
   // angle with a slight delay so the two bites don't land as one.
-  spawnEnemy(s, 'wolf', { x: -39, z: -74 })
+  spawnEnemy(s, 'wolf', nearSite(split, 5, 3))
   const route = roll()
-  if (route < 0.5) spawnEnemy(s, 'wolf', route < 0.25 ? { x: -20, z: -43 } : { x: 5, z: -50 })
-  else if (route < 2 / 3) spawnEnemy(s, 'wolf', { x: -34, z: -70 }, 2430)
-  else if (route < 5 / 6) spawnEnemy(s, 'wolf', { x: -49, z: -21 }, 2430)
-  else spawnEnemy(s, 'wolf', nearStones ? { x: 46, z: -42 } : { x: 59, z: -40 }, 4530)
+  if (route < 0.5)
+    spawnEnemy(
+      s,
+      'wolf',
+      valley
+        ? alongTrail(route < 0.25 ? routes.split : routes.timber, 22)
+        : route < 0.25
+          ? { x: -20, z: -43 }
+          : { x: 5, z: -50 },
+    )
+  else if (route < 2 / 3) spawnEnemy(s, 'wolf', nearSite(split, 10, 7), 2430)
+  else if (route < 5 / 6) spawnEnemy(s, 'wolf', nearSite(holly, 0, -2), 2430)
+  else spawnEnemy(s, 'wolf', nearStones ? nearSite(fen, -9, -2) : nearSite(fen, 4, 0), 4530)
 }
 
 // The second attack uses the shared clock so a host handoff cannot repeat it.
@@ -192,22 +228,39 @@ export function northRaid(s: World) {
   attackGate(s, 'north')
 }
 
-// Leave room for the trailing glove to swing past the porch as Santa turns.
+// Run straight until the trailing glove clears the posts. The narrow
+// approach from the north also needs to clear the porch before turning.
 const squareEntrance = { x: lane.x, z: 1 }
+function throughGate(e: Vec, target: Vec) {
+  if (Math.abs(e.x - lane.x) < 1 && target.z >= deck.south && e.z < Math.min(1, target.z))
+    return squareEntrance
+  if (!valley || !inSquare(target)) return target
+  if (e.x > 18 && Math.abs(e.z - east.z) < 1.2 && target.x < e.x) return approach('east', -5)
+  if (e.x < -18 && Math.abs(e.z - west.z) < 1.2 && target.x > e.x) return approach('west', -5)
+  if (e.z > southGate.z - 5 && Math.abs(e.x) < 1.2 && target.z < e.z) return approach('south', -5)
+  return target
+}
 
-export function arrive(s: World) {
+export function arrive(s: World, roll: () => number) {
   s.enemies = []
-  spawnEnemy(s, 'santa', { x: lane.x, z: -18.6 }, 2600)
+  const gates = valley ? openGates(valley) : undefined
+  const entrance = gates ? gates[Math.floor(roll() * gates.length)] : 'lane'
+  const santa = spawnEnemy(s, 'santa', approach(entrance, 4.35), 2600)
+  if (entrance !== 'lane') santa.yaw = bearing(santa, entrances[entrance])
   s.retreat = santaStats(rulesFor(s), crewSize(s)).retreat
-  spawnEnemy(s, 'minion', east, 1550)
-  // A lone elf cannot revive. Send one guard from each pair.
+
+  // Send the first two guards through the other openings, so Santa's
+  // charge is clear. A lone elf cannot revive and faces one guard.
+  const order: Entrance[] = ['east', 'west', 'south', 'lane']
+  const [first, second] = order.filter((g) => g !== entrance && (!gates || gates.includes(g)))
   const solo = crewSize(s) === 1
-  if (!solo) spawnEnemy(s, 'minion', west, 1950)
+  spawnEnemy(s, 'minion', approach(first, 0), 1550)
+  if (!solo) spawnEnemy(s, 'minion', approach(second, 0), 1950)
   const { extraEnemies } = rulesFor(s)
   if (extraEnemies >= 1) spawnEnemy(s, 'minion', { x: -10.6, z: -19.8 }, 3500)
   if (!solo && extraEnemies >= 2) spawnEnemy(s, 'minion', { x: -2.1, z: -20.4 }, 4300)
-  if (extraEnemies >= 3) spawnEnemy(s, 'minion', { x: east.x + 3, z: east.z }, 6800)
-  if (!solo && extraEnemies >= 4) spawnEnemy(s, 'minion', { x: west.x - 3, z: west.z }, 7900)
+  if (extraEnemies >= 3) spawnEnemy(s, 'minion', approach(first, 3), 6800)
+  if (!solo && extraEnemies >= 4) spawnEnemy(s, 'minion', approach(second, 3), 7900)
 }
 
 function spring(s: World, v: Defense, elves: Elf[]) {
@@ -477,8 +530,13 @@ export class Battle {
     const player = recorderLure(crew, s.now)
     const hunt = s.recorderHunt
     if (hunt && !hunt.wolf) {
-      // In the trees beside the first bend past the east gate on the Fen trail.
-      const wolf = spawnEnemy(s, 'wolf', { x: 29, z: -15 }, tune.recorderDelay)
+      // Use a gate trail with a clear first bend before the river crossing.
+      const wolf = spawnEnemy(
+        s,
+        'wolf',
+        valley ? outsideGate(valley.side < 0 ? 'east' : 'west', 18) : { x: 29, z: -15 },
+        tune.recorderDelay,
+      )
       hunt.wolf = wolf.id
       flash(s, 'wolfHowl', wolf)
     }
@@ -504,8 +562,8 @@ export class Battle {
       const count = s.enemies.filter((e) => e.kind === 'minion').length
       const wave = reinforcements(rules, crew, crewSize(s))
       if (count < wave.cap) {
-        const at = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? west : east
-        spawnEnemy(s, 'minion', at)
+        const side = Math.floor((s.now - s.started) / 1000) % 3 === 0 ? 'west' : 'east'
+        spawnEnemy(s, 'minion', outsideGate(side))
       }
       this.waveAt = s.now + wave.interval
     }
@@ -581,17 +639,10 @@ export class Battle {
         moveEnemy(s, e)
         continue
       }
-      // The pathfinder clears Santa's boots, but his arms swing much wider.
-      // Finish the opening walk down Timber Run before turning across the square.
-      const entering =
-        siege &&
-        e.kind === 'santa' &&
-        this.opening(s) &&
-        !musician &&
-        Math.abs(e.x - lane.x) < 1 &&
-        target.z >= deck.south &&
-        e.z < Math.min(squareEntrance.z, target.z)
-      const destination = entering ? squareEntrance : target
+      const destination =
+        siege && e.kind === 'santa' && this.opening(s) && !musician
+          ? throughGate(e, target)
+          : target
       e.yaw = bearing(e, next ?? this.pursuit.next(e, destination, r, s.now))
       const dir = forward(e.yaw)
       const pace = cfg.speed * (1 + speedPercent / 100)

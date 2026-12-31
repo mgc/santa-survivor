@@ -2,6 +2,7 @@ import { squall, weatherNow } from './game/snowpack.ts'
 import { duskDuration } from './game/campaign.ts'
 import { carried } from './game/cannon-body.ts'
 import { onSnow } from './game/movement.ts'
+import { horseSlots } from './game/mounts.ts'
 import { indoors } from './game/interior.ts'
 import { drawTime } from './game/bow.ts'
 import * as T from 'three'
@@ -22,8 +23,11 @@ import { elevation } from './game/terrain.ts'
 import { ice, nearbyHole, onIce, sheets, weakIce } from './game/ice.ts'
 import { tune } from './game/rules.ts'
 
+// A valley can change while the tab stays open. Keep one audio context and
+// one set of sound controls, independent of the scene's particles and cues.
+let mixer: ReturnType<typeof audio> | undefined
 export function effects(s: T.Scene) {
-  const sounds = audio()
+  const sounds = (mixer ??= audio())
   const timber = timberEffects(s, sounds)
   const shotgun = shotgunEffects(s)
   // Use the short crack at the start of the coal recording and the tearing
@@ -149,11 +153,11 @@ export function effects(s: T.Scene) {
         0.25,
       )
     },
-    hoof(at: Vec, hind: boolean) {
+    hoof(at: Vec, hind: boolean, riders: string[]) {
       if (!me) return
       const distance = soundDistance(me, at, 0)
       if (distance > 26) return
-      const riderGain = me.horse ? 10 ** (3 / 20) : 1
+      const riderGain = riders.includes(me.id) ? 10 ** (3 / 20) : 1
       const volume = riderGain / (1 + 0.19 * distance)
       const hoof = pan(at, 1, 0, 0)
       const rate = (hind ? 0.69 : 0.79) + Math.random() * 0.059
@@ -199,16 +203,18 @@ export function effects(s: T.Scene) {
         indoors(me!) !== indoors(v) ? 0 : 1 / (1 + 0.135 * soundDistance(me!, v))
       sounds.updatePans(me, ears)
       timber(state, me, now)
-      const horse = state.horse
-      if (horse && playing && outside) {
-        const pos = horse.motion
-        if (horse.tamedAt && now - horse.tamedAt < 800 && changed('tame', horse.tamedAt)) {
-          sounds.play('glitter', 0.42 * close(pos), 1.06, pan(pos))
-          burst(pos.x, elevation(pos.x, pos.z) + 2.55, pos.z, 18, 0.86)
+      if (playing && outside)
+        for (const slot of horseSlots) {
+          const horse = state[slot]
+          if (!horse) continue
+          const pos = horse.motion
+          if (horse.tamedAt && now - horse.tamedAt < 800 && changed('tame' + slot, horse.tamedAt)) {
+            sounds.play('glitter', 0.42 * close(pos), 1.06, pan(pos))
+            burst(pos.x, elevation(pos.x, pos.z) + 2.55, pos.z, 18, 0.86)
+          }
+          if (pos.mode === 'bounce' && changed('crash' + slot, pos.until))
+            sounds.play('horse-crash', 0.82 * close(pos), 1, pan(pos))
         }
-        if (pos.mode === 'bounce' && changed('crash', pos.until))
-          sounds.play('horse-crash', 0.82 * close(pos), 1, pan(pos))
-      }
       const open = clamp((Math.hypot(me.x, me.z) - 13) / 23, 0, 1)
       const weather = weatherNow(state, now)
       const storm = weather === 'storm'
@@ -235,10 +241,12 @@ export function effects(s: T.Scene) {
           slide = speed
         }
       }
-      const hooves = horse?.motion
-      if (hooves && onIce(hooves.x, hooves.z)) {
-        scrape = Math.hypot(hooves.vx, hooves.vz) * close(hooves) * 0.46
-        if (scrape > slide) runners = hooves
+      for (const slot of horseSlots) {
+        const hooves = state[slot]?.motion
+        if (!hooves || !onIce(hooves.x, hooves.z)) continue
+        const speed = Math.hypot(hooves.vx, hooves.vz) * close(hooves) * 0.46
+        if (speed > Math.max(slide, scrape)) runners = hooves
+        scrape = Math.max(scrape, speed)
       }
       for (const p of people) {
         // Feather the runners under a brighter, speed-sensitive powder hiss.

@@ -25,9 +25,12 @@ import {
   type Point,
 } from './timber.ts'
 import type { World } from './world.ts'
-import { hangingTargets, type Patch } from './yard.ts'
+import { hangingTargets, onYard, type HangingTarget, type Patch } from './yard.ts'
 
-const icyBranches = hangingTargets.filter((q) => q.patch.iceMount && q.patch.trunk)
+let icyBranches: HangingTarget[]
+onYard(() => {
+  icyBranches = hangingTargets.filter((q) => q.patch.iceMount && q.patch.trunk)
+})
 
 // A fallen log can run up against another trunk. The axe only needs
 // an unobstructed path to the exposed bark, even if its centre is hidden.

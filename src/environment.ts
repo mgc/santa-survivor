@@ -15,15 +15,17 @@ import { spruceAtlas } from './spruce-atlas.ts'
 import { factory } from './factory.ts'
 import { resources, landmarks } from './trails.ts'
 
-export function createEnvironment(
+export async function createEnvironment(
   scene: T.Scene,
   m: Models,
   renderer: T.WebGLRenderer,
   trackTexture: T.Texture,
+  terrainReady: () => Promise<void>,
 ) {
   const illumination = lighting(scene, renderer, m)
   const contact = groundLight()
   const ground = snow(scene, trackTexture, m, contact.texture, m.shadows, m.mirror)
+  await terrainReady()
   const blowing = spindrift(scene, m, ground.maps.layer)
   const atlas = spruceAtlas(m)
   const scenery = landscape(scene, m, atlas)
@@ -35,9 +37,17 @@ export function createEnvironment(
   contact.paint(m)
   let fraction = 0
   return {
+    dispose() {
+      m.sunlight?.dispose()
+      atlas.dispose()
+      contact.texture.dispose()
+      ground.maps.frost.dispose()
+      ground.maps.layer.map.dispose()
+    },
     prepare() {
       atlas.prepare(renderer)
       illumination.prepare()
+      if (!m.low) m.sunlight?.prepare(renderer)
     },
     maps: ground.maps,
     treeLight: tree.light,
@@ -76,6 +86,9 @@ export function createEnvironment(
       workshop(s, now, dt, camera, me)
       tree(camera, starLit(s), fraction, now, s.phase === 'siege' || s.phase === 'defeat')
       starter(s)
+      if (!m.low) m.sunlight?.update(renderer, m.sun, s, now)
     },
   }
 }
+
+export type Environment = Awaited<ReturnType<typeof createEnvironment>>

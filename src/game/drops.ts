@@ -1,3 +1,4 @@
+import { horseSlots } from './mounts.ts'
 import { random } from '../random.ts'
 import { bearing, dist, forward, type Vec } from './geometry.ts'
 import { loadInWay, offset } from './cannon-body.ts'
@@ -96,7 +97,7 @@ function pileSite(s: World, vein: Patch, barrel: Barrel, roll: () => number) {
       if (
         spread &&
         (!clearLanding(s, pos, spread + tune.radius) ||
-          (s.horse && dist(s.horse.motion, pos) < spread + 1.48) ||
+          horseSlots.some((slot) => s[slot] && dist(s[slot].motion, pos) < spread + 1.48) ||
           s.dropped.some((d) => dist(d, pos) < spread + 0.45) ||
           logRise(s, pos) > 0.045)
       )
@@ -295,7 +296,9 @@ export function spillRider(s: World, p: Elf, to: Vec) {
     { aim: p.face },
     to,
     s,
-    (q) => clearLanding(s, q, 0.47) && (!s.horse || dist(q, s.horse.motion) > 1.48),
+    (q) =>
+      clearLanding(s, q, 0.47) &&
+      horseSlots.every((slot) => !s[slot] || dist(q, s[slot].motion) > 1.48),
     [0.79, 0.62, 0.43, 0.24],
   )
   if (item.kind === 'barrel') {

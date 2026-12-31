@@ -1,16 +1,18 @@
 import { marshLights, lightFen } from './marshfire.ts'
 import { lampLight, lampShader, trailLight, trailShader } from './lamp-light.ts'
+import { snowFrame } from './snow-frame.ts'
 import { fixedInstances, SceneryView } from './scenery-view.ts'
 import { forInstances } from './scene-draw.ts'
+import type { ValleyShadows } from './valley-shadows.ts'
 import { winterAir, winterShadows } from './air.ts'
+import { valley } from './game/terrain.ts'
 import { finishSurface } from './surface.ts'
 import {
   type Band,
   branchDepth,
-  furthest,
   groundMaterial,
+  groundRangeSquared,
   needleDepth,
-  sceneryTravel,
 } from './scenery-lod.ts'
 import { movingShadows } from './groundlight.ts'
 import { PackedSnow } from './packed-snow.ts'
@@ -79,10 +81,12 @@ export class Models {
   readonly flashEnergy = { value: new T.Color(0) }
   readonly mirror = iceMirror(this)
   readonly firelight = lampLight()
+  readonly mapCenter = snowFrame()
   readonly trail = trailLight()
   eyeTarget = { value: new T.Vector3() }
   readonly sceneryEye = new T.Vector2()
   readonly sun = new T.DirectionalLight()
+  sunlight?: ValleyShadows
   readonly view = new SceneryView()
   private scenery: ((view: SceneryView) => void)[] = []
   // Hollow out just the obstructing foreground foliage along the boom.
@@ -242,17 +246,43 @@ export class Models {
     relief.anisotropy = 2
     this.paint = paint
     paint.anisotropy = 4
+    this.materials()
+  }
+  // A reroll needs fresh light fields, mirrors, instance batches and shader
+  // uniforms. Keep the decoded assets so it never downloads a second copy.
+  forValley() {
+    const next = new Models()
+    next.meshes = this.meshes
+    next.sunFaces = this.sunFaces
+    next.horizon = this.horizon
+    for (const key of [
+      'paint',
+      'relief',
+      'ripples',
+      'needles',
+      'workshop',
+      'banks',
+      'bark',
+    ] as const)
+      next[key] = this[key]
+    next.materials()
+    return next
+  }
+  private materials() {
+    const { paint, ripples } = this
     // Keep the shared winter lighting on faces without projecting the
     // scenery's paint grain across the cheeks and animated features.
+    const rim = new T.Vector3().fromArray(valley?.sun ?? [-0.85, 0.43, -0.47])
     this.smooth.onBeforeCompile = (s) => {
       s.uniforms.daylight = this.daylight
+      s.uniforms.rimSun = { value: rim }
       s.fragmentShader =
-        'uniform float daylight;\n' +
+        'uniform vec3 rimSun; uniform float daylight;\n' +
         s.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
     vec3 dir=normalize(vViewPosition);
-    vec3 axis=normalize(mat3(viewMatrix)*vec3(-.85,.43,-.47));
+    vec3 axis=normalize(mat3(viewMatrix)*rimSun);
     float edging=pow(max(0.,1.-abs(dot(normal,dir))),2.)*max(0.,dot(normal,axis)+.18);
     outgoingLight+=edging*mix(vec3(.16,.23,.44),vec3(.48,.29,.123),daylight);
     // Keep saturated pigments legible under the blue evening sky.
@@ -261,7 +291,7 @@ export class Models {
    `,
         )
       winterAir(s)
-      winterShadows(s)
+      winterShadows(s, this.sunlight)
       lightFen(s, this.marsh)
     }
     this.painted.onBeforeCompile = (s, renderer) => {
@@ -326,7 +356,7 @@ export class Models {
         `,
       )
       winterAir(s)
-      winterShadows(s)
+      winterShadows(s, this.sunlight)
     }
     this.finished.onBeforeCompile = (shader, renderer) => {
       // Three keeps one uniform table per material, even when it switches
@@ -335,6 +365,7 @@ export class Models {
       shader.uniforms.lamps = this.lamps
       shader.uniforms.firelight = { value: this.firelight }
       shader.uniforms.trail = { value: this.trail }
+      shader.uniforms.mapCenter = this.mapCenter
       if (this.low) {
         shader.uniforms.paint = { value: paint }
         return this.smooth.onBeforeCompile(shader, renderer)
@@ -493,16 +524,23 @@ export class Models {
         mesh.setMatrixAt(i, m)
         if (b.colors.length) mesh.setColorAt(i, b.colors[i])
       })
-      mesh.castShadow = b.shadow
+      // Preserve sun-facing geometry before the eye list is compacted.
+      // Reeds still bend around moving elves and need their live depth pass.
+      const cached = this.sunlight && b.shadow && name !== 'Reeds' && name !== 'ConeBough'
+      if (cached) {
+        const shape = this.meshes.get(name + 'Shadow') ?? mesh.geometry
+        for (const matrix of b.matrices) this.sunlight!.add(shape, matrix)
+      }
+      mesh.castShadow = b.shadow && !cached
       mesh.receiveShadow = b.shadow || b.mat === this.painted
       mesh.name = key
       scene.add(mesh)
       // A chest-high boulder can be off camera and still cast a visible
       // shadow. Compact the eye and sun lists independently, sharing geometry.
-      const radius = band ? furthest(band) + sceneryTravel : (detailRange[name] ?? Infinity)
-      if (radius === Infinity && b.matrices.length === 1) continue
+      const radius = detailRange[name] ?? Infinity
+      if (!band && radius === Infinity && b.matrices.length === 1) continue
       const caster =
-        b.shadow && b.matrices.length > 1
+        mesh.castShadow && b.matrices.length > 1
           ? new T.InstancedMesh(
               this.meshes.get(name + 'Shadow') ?? mesh.geometry,
               mesh.material,
@@ -529,19 +567,25 @@ export class Models {
         mesh.geometry.boundingSphere!.clone().applyMatrix4(m),
       )
       if (name === 'Reeds') for (const sphere of bounds) sphere.radius += 0.85
+      // The ground shader staggers the fade by position. Avoid drawing
+      // fully faded outcrops in the eye or the shadow pass.
+      const cutoff =
+        band &&
+        b.matrices.map(({ elements }) => groundRangeSquared(band, elements[12], elements[14]))
       const visible = fixedInstances(mesh)
       const shadows = caster && fixedInstances(caster)
       this.scenery.push((view) => {
         const eye = view.eye
         // Leave room for the stagger and camera travel after the 9–12 m
         // fade on Low. Obstacles, resources and route markers stay put.
-        const reach = this.low && band ? 14 : radius
+        const reach = (this.low && band ? 14 : radius) ** 2
+        const ranges = !this.low && cutoff
         for (let i = 0; i < b.matrices.length; i++) {
           const matrix = b.matrices[i]
           const u = matrix.elements[12] - eye.x,
             v = matrix.elements[14] - eye.z
-          if (u * u + v * v > reach * reach) continue
-          if (shadows && view.casts(bounds[i])) shadows.add(matrix)
+          if (u * u + v * v > (ranges ? ranges[i] : reach)) continue
+          if (shadows && !this.low && view.casts(bounds[i])) shadows.add(matrix)
           if (!mesh.castShadow && !view.sees(bounds[i])) continue
           visible.add(matrix, b.colors[i])
         }

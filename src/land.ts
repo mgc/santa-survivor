@@ -1,4 +1,4 @@
-import { forestModels, forestStage, stemLayout } from './timber-view.ts'
+import { forestModels, forestStage, stemLayout, warmCuts } from './timber-view.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { cabinOffset } from './game/outpost.ts'
 import { guideposts } from './guideposts.ts'
@@ -7,7 +7,7 @@ import { fixedInstances } from './scenery-view.ts'
 import { woodMaterial } from './tree-surface.ts'
 import * as T from 'three'
 import { Models, random, sunLayer } from './models.ts'
-import { alpine } from './alpine.ts'
+import { alpine, frameRadius } from './alpine.ts'
 import type { spruceAtlas } from './spruce-atlas.ts'
 import {
   sceneryTravel as travel,
@@ -15,6 +15,7 @@ import {
   spruceRanges,
   spruceReach,
   spruceFar,
+  cardReachSquared,
   spruceNear,
   branchDepth,
   treeMaterial,
@@ -33,7 +34,8 @@ import {
   berry,
   limits,
 } from './game/yard.ts'
-import { elevation, groundElevation, trailDistance } from './game/terrain.ts'
+import { elevation, groundElevation, mapCenter, trailDistance, valley } from './game/terrain.ts'
+import { iceEdge } from './game/ice.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
 
@@ -59,7 +61,8 @@ export function trailSpruce(m: Models) {
       float lateral=length(delta-t*sight);
       float radius=mix(4.08,1.337,t)+1.116*length(instanceMatrix[0].xz);
       vec2 target=cameraPosition.xz+sight;
-      float trail=smoothstep(0.,3.6,max(abs(target.x)-22.,-target.y-13.));
+      // Keep the courtyard at its fixed world bounds, including its southern exit.
+      float trail=smoothstep(0.,3.6,max(abs(target.x)-22.,abs(target.y-7.)-20.));
       float foreground=trail*(1.-smoothstep(.632,.929,t));
       standCoverage=mix(1.,smoothstep(radius-.662,radius+.447,lateral),foreground);
       `,
@@ -108,7 +111,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   const bounds = full.boundingSphere!
   const add = (x: number, z: number, scale: number, yaw: number, id?: string) => {
     const y = alpine(x, z)
-    const exterior = Math.max(Math.abs(x), Math.abs(z + 36)) > 72
+    const exterior = frameRadius(x, z) > 72
     dummy.position.set(x, y - (exterior ? 0.754 : 0.142), z)
     const plant = id ? stands.get(id) : undefined
     const height = plant?.height ?? spruceHeight(x, z, scale, r())
@@ -116,13 +119,21 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     dummy.rotation.y = yaw
     dummy.updateMatrix()
     if (!id && exterior && y > 30.5) return
+    const tint = plant?.tint ?? 0.819 + r() * 0.393
+    if (valley && !id) {
+      // Keep the decorative treeline off scree faces. Sample a patch
+      // the size of the roots so a sharp lip cannot expose the trunk.
+      const dx = alpine(x + 0.46, z) - alpine(x - 0.46, z)
+      const dz = alpine(x, z + 0.46) - alpine(x, z - 0.46)
+      if (dx * dx + dz * dz > 1.08 ** 2) return
+    }
     trees.push({
       id,
       x,
       z,
       matrix: dummy.matrix.clone(),
       distance2: 0,
-      tint: new T.Color().setScalar(plant?.tint ?? 0.819 + r() * 0.393),
+      tint: new T.Color().setScalar(tint),
       bounds: bounds.clone().applyMatrix4(dummy.matrix),
       ...spruceRanges(x, z),
     })
@@ -183,7 +194,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       }
       let view = moving.get(id)
       if (!view) {
-        makeTree ??= forestModels(m)
+        makeTree ??= forestModels(m, stock)
         view = makeTree(p)
         moving.set(id, view)
         scene.add(view.group)
@@ -232,8 +243,8 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   scene.add(anchors)
   const trunks = fixedInstances(anchors)
   for (let i = 0; i < 4050; i++) {
-    const x = 352 * r() - 176,
-      z = 336 * r() - 201
+    const x = mapCenter.x + 352 * r() - 176,
+      z = mapCenter.z + 336 * r() - 165
     if (
       x > limits.left - 1.2 &&
       x < limits.right + 1.2 &&
@@ -241,6 +252,9 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
       z < limits.south + 1.2
     )
       continue
+    if (valley && valley.river.bank(x, z) < 1.8) continue
+    // Keep the overhanging crowns clear of trails that skirt a map edge.
+    if (valley && frameRadius(x, z) < 78 && trailDistance(x, z) < 4.7) continue
     add(x, z, 0.478 + r() * 1.04, r() * Math.PI * 2)
   }
   const near = new T.InstancedMesh(
@@ -284,6 +298,19 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
   mid.name = 'SpruceMid'
   far.name = 'SpruceImpostors'
   scene.add(near, mid, far, shade)
+  const stock = { near, signs, far, card: atlas.close() }
+  warmCuts(m, stock)
+  if (m.sunlight) {
+    // LOD and camera cutaways only affect the eye. Every standing tree
+    // contributes at full strength, including the treeline over the fence.
+    for (const t of trees) {
+      if (!t.id && frameRadius(t.x, t.z) > 82) continue
+      m.sunlight.add(shade.geometry, t.matrix, t.id)
+    }
+    for (const t of signFirs) m.sunlight.add(signShade.geometry, t.matrix, t.id)
+    shade.castShadow = signShade.castShadow = false
+  }
+  const cards = fixedInstances(far)
   const closeTrees = fixedInstances(near)
   const midTrees = fixedInstances(mid)
   const shadeTrees = fixedInstances(shade)
@@ -324,25 +351,27 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
     if (changed || m.low) {
       // High keeps the complete distant ring resident. Low uses these
       // same cards up close and only submits trees in the shorter view.
-      far.count = 0
       for (const f of trees) {
         if (f.id && (felled.has(f.id) || moving.has(f.id))) continue
-        if (m.low && !view.sees(f.bounds)) continue
-        if (m.low && f.id && supports.has(f.id)) {
-          trunks.add(f.matrix)
-          continue
+        if (m.low) {
+          const support = f.id && supports.has(f.id)
+          if (!support && (f.x - x) ** 2 + (f.z - z) ** 2 > cardReachSquared) continue
+          if (!view.sees(f.bounds)) continue
+          if (support) {
+            trunks.add(f.matrix)
+            continue
+          }
         }
-        far.setMatrixAt(far.count, f.matrix)
-        far.setColorAt(far.count++, f.tint)
+        cards.add(f.matrix, f.tint)
       }
       trunks.finish()
-      far.instanceMatrix.needsUpdate = far.instanceColor!.needsUpdate = true
+      cards.finish()
       changed = false
     }
     for (const f of signFirs) {
       if (felled.has(f.id) || moving.has(f.id)) continue
       if (view.sees(f.bounds)) closeFirs.add(f.matrix)
-      if (view.casts(f.bounds)) shadeFirs.add(f.matrix)
+      if (!m.sunlight && !m.low && view.casts(f.bounds)) shadeFirs.add(f.matrix)
     }
     closeFirs.finish()
     shadeFirs.finish()
@@ -379,7 +408,7 @@ export function woodland(scene: T.Scene, m: Models, atlas: ReturnType<typeof spr
         d = dx * dx + dz * dz
       if (d > f.midEnd || d > reach * reach) continue
       // Trees behind us can still throw shadows into view.
-      if (d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
+      if (!m.sunlight && d < f.nearEnd && view.casts(f.bounds)) shadeTrees.add(f.matrix)
       if (!view.sees(f.bounds)) continue
       f.distance2 = d
       onscreen.push(f)
@@ -408,16 +437,21 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   const put = m.place.bind(m)
   // Boulders mark the end of the traversable snow below the outer pines.
   // Seed these separately to keep the trees and route dressing stable.
-  const rim = random(1941)
+  const rim = random(1941 ^ (valley?.seed ?? 0))
   const outerBank = trailSpruce(m)
-  for (let i = 0; i < 184; i++) {
-    const north = i >= 118
+  const sides = 2 * Math.ceil((limits.south - limits.north) / 2.18)
+  const count = sides + Math.ceil((limits.right - limits.left) / 2.136)
+  for (let i = 0; i < count; i++) {
+    const north = i >= sides
     const edge = 1.76 + rim() * 2.26
-    const x = north ? limits.left + 2.136 * (i - 118) : (i % 2 ? 1 : -1) * (limits.right + edge)
-    const z = north
-      ? limits.north - edge
-      : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
+    const x = north
+      ? limits.left + 2.136 * (i - sides)
+      : i % 2
+        ? limits.right + edge
+        : limits.left - edge
+    const z = north ? limits.north - edge : limits.north + Math.floor(i / 2) * 2.18 + rim() * 1.46
     const scale = 0.598 + rim() * 1.194
+    if (valley && (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5)) continue
     put(
       'Snowstone',
       x,
@@ -430,7 +464,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       outerBank,
     )
     if (i % 3 === 0) {
-      const u = x + (north ? 1.48 : -Math.sign(x) * 0.52),
+      const u = x + (north ? 1.48 : -Math.sign(x - mapCenter.x) * 0.52),
         v = z + (north ? 0.51 : 1.35)
       put(
         'FrostBank',
@@ -443,6 +477,41 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
         true,
         outerBank,
       )
+    }
+  }
+  if (valley) {
+    // Break up the southern boundary with outcrops where the track
+    // curves away. The outflow stays open past the last stretch of ice.
+    for (let x = limits.left; x < limits.right; x += 1.38 + rim() * 1.74) {
+      const z = limits.south + 2.2 + 1.86 * rim() + 0.65 * Math.sin(0.52 * x)
+      if (valley.river.bank(x, z) < 1.5 || trailDistance(x, z) < 4.5) continue
+      const size = 0.85 + rim() * 1.42
+      const dx = alpine(x + 0.5, z) - alpine(x - 0.5, z)
+      const dz = alpine(x, z + 0.5) - alpine(x, z - 0.5)
+      const tilt = Math.min(0.62, Math.atan(Math.hypot(dx, dz)))
+      put(
+        tilt > 0.46 ? 'FrostBank' : 'Snowstone',
+        x,
+        alpine(x, z) - size * 0.29,
+        z,
+        [size, size * 0.92, size],
+        Math.atan2(-dz, dx) + 0.48 * (rim() - 0.5),
+        0xffffff,
+        true,
+        outerBank,
+        tilt,
+      )
+    }
+  }
+  if (valley?.south) {
+    const gate = valley.south
+    for (const sign of [-1, 1]) {
+      const x = gate.x + sign * (gate.halfSpan + 0.95)
+      const z = gate.z - 0.62
+      if (flags.some(([u, v]) => Math.hypot(x - u, z - v) < 1.25)) continue
+      put('Snowstone', x, -0.21, z, [1.09, 0.84, 0.82], sign * 0.81)
+      put('Rowan', x + sign * 0.42, -0.026, z - 0.47, 1.19, sign * 0.5)
+      put('SnowFern', x - sign * 0.32, -0.04, z - 0.53, 0.94, sign * 0.26)
     }
   }
   for (const b of fences) {
@@ -477,16 +546,10 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     const x = limit ? r() * 46 - 23 : (j % 2 === 0 ? -1 : 1) * (22.4 + 1.464 * r())
     const z = limit ? 26.5 + r() * 1.62 : r() * 19.6 + 6.1
     const d = 0.397 + r() * 1.283
-    put(
-      'Snowstone',
-      x,
-      elevation(x, z) - 0.296,
-      z,
-      [d, 0.48 + r() * 0.79, d * 0.89],
-      r() * 6,
-      0xf3f7ff,
-      false,
-    )
+    const height = 0.48 + r() * 0.79
+    const yaw = r() * 6
+    if (limit && valley?.south && Math.abs(x - valley.south.x) < valley.south.halfSpan + d) continue
+    put('Snowstone', x, elevation(x, z) - 0.296, z, [d, height, d * 0.89], yaw, 0xf3f7ff, false)
   }
   // Frame the yard from below the crew's boots, including the pan
   // through the two outer starting positions.
@@ -494,6 +557,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     [-6.24, 19.9, -1],
     [10.4, 19.82, 1],
   ]) {
+    if (valley && iceEdge(x, z) < 0.87) continue
     put('HollySprig', x + 0.223 * side, -0.025, z + 0.116, side < 0 ? 1.13 : 0.72, side * 0.43)
     put(
       'Snowstone',
@@ -503,8 +567,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
       [0.962, 0.837, 0.906],
       0.21 * side,
     )
-    if (side < 0)
-      put('Snowstone', x - 0.15 * side, -0.122, z + 0.54, [0.55, 0.528, 0.466], 0.51)
+    if (side < 0) put('Snowstone', x - 0.15 * side, -0.122, z + 0.54, [0.55, 0.528, 0.466], 0.51)
     put('Straw', x - 0.392 * side, -0.024, z + 0.035, 1.15, side * 2.1)
     put('Straw', x - 0.73 * side, -0.02, z + 0.558, 0.83, side * 0.31)
     put('Pebble', x - 0.796 * side, -0.035, z + 0.336, 0.465, 0)
@@ -529,6 +592,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     ...flags,
     ...forest.filter((_, i) => i % 6 === 0).map((v) => [v.x, v.z]),
   ]) {
+    if (valley && iceEdge(x, z) < 1.34) continue
     for (let j = 0; j < 4; j++) {
       const dx = x + (r() - 0.5) * 1.661,
         dz = z + (r() - 0.5) * 1.72,
@@ -550,15 +614,24 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
     }
   }
   // Keep scattered stones on the bed, below any opening in the ice.
-  for (let i = 0; i < 720; i++) {
-    const x = r() * 137 - 68.5,
-      z = r() * 102 - 98
-    if ((Math.abs(x) < 25 && z > -16) || trailDistance(x, z) < 3.7) continue
+  for (let i = 0; i < (valley ? 920 : 720); i++) {
+    const x = mapCenter.x + r() * 137 - 68.5,
+      z = valley ? limits.north + 2 + r() * (limits.south - limits.north - 4) : r() * 102 - 98
+    if ((Math.abs(x) < 25 && z > -16 && z < 28) || trailDistance(x, z) < 3.7) continue
+    // A submerged pebble would leave only its black contact spot on
+    // the surface. Keep these on the banks of generated watercourses.
+    if (
+      valley &&
+      (iceEdge(x, z) < 0.57 ||
+        valley.river.bank(x, z) < 0.64 ||
+        (x - valley.pond.x) ** 2 + (z - valley.pond.z) ** 2 < (valley.pond.r + 0.64) ** 2)
+    )
+      continue
     const size = 0.17 + 0.479 * r()
     put(
       'Pebble',
       x,
-      groundElevation(x, z) - 0.117,
+      groundElevation(x, z) - (valley ? size * 0.16 : 0.117),
       z,
       [size, size * 0.97, size],
       r() * 6,
@@ -570,7 +643,7 @@ export function landscape(scene: T.Scene, m: Models, atlas: ReturnType<typeof sp
   const woods = woodland(scene, m, atlas)
   const update = (camera: T.Camera, me: Elf, now: number, world: World) => {
     flagsUpdate(camera, me, now)
-    woods(camera, world,now)
+    woods(camera, world, now)
   }
   update.setLow = woods.setLow
   return update
@@ -602,14 +675,7 @@ export function pickups(s: T.Scene, m: Models) {
     [0.5, 3],
     [0, 4],
   ].map(([col, row], i) =>
-    m.make(
-      'SnowLog',
-      pile,
-      0.401 * col,
-      0.275 + row * 0.352,
-      0.043 * Math.sin(i * 4.32),
-      1.023,
-    ),
+    m.make('SnowLog', pile, 0.401 * col, 0.275 + row * 0.352, 0.043 * Math.sin(i * 4.32), 1.023),
   )
   const fields = patches
     .filter((p) => p.item === 'berry' && !p.starter)
@@ -632,7 +698,6 @@ export function pickups(s: T.Scene, m: Models) {
     clusters.forEach((o, i) => {
       o.visible = i < n
     })
-    for (const f of fields)
-      f.berries.visible = world.phase === 'waiting' || world.patches[f.id] > 0
+    for (const f of fields) f.berries.visible = world.phase === 'waiting' || world.patches[f.id] > 0
   }
 }

@@ -34,6 +34,7 @@ import { isToolWeapon, shotTargets, weaponStats, type AttackItem } from '../game
 import { bearing, clamp, diff, dist, type Vec } from '../game/geometry.ts'
 import { above, closestElf, nearestSled, cargoSize, driver } from '../game/hauling.ts'
 import { fullGallop, horseName } from '../game/horse.ts'
+import { horseSlots, riderSlot } from '../game/mounts.ts'
 import { hitchedSled } from '../game/tow.ts'
 import {
   target,
@@ -72,13 +73,13 @@ import { capacity, hasHighJump, spawnYaw, trapped, type Elf } from '../game/play
 import { recipes } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { slapTarget } from '../game/slap.ts'
-import { elevation } from '../game/terrain.ts'
+import { elevation, openFlank, valley } from '../game/terrain.ts'
 import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { wornHat, type Sled, type World } from '../game/world.ts'
 import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
-import { fenLead, places, type Guide } from './guide.ts'
+import { departure, fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { guardView } from './guard.ts'
 import { icon, itemIcon } from './icons.ts'
@@ -142,7 +143,12 @@ function ledger(s: World, p: Elf) {
   const short = names(debt).replace(/(\d) /g, '$1&nbsp;')
   const wisp = wispNeed(s)
   const lead = p.hp && fenLead(s)
-  const fen = lead && dist(p, places.fen) < 15 ? 'Wisp Fen' : 'Head to Wisp Fen'
+  const gate = lead && departure('fen', p)
+  const fen = gate
+    ? gate.label + ' → Wisp Fen'
+    : lead && dist(p, places.fen) < 15
+      ? 'Wisp Fen'
+      : 'Head to Wisp Fen'
   const supplies =
     lead && wisp <= s.stock.wisp
       ? 'Save wisps for tomorrow'
@@ -452,7 +458,7 @@ function sawCue(s: World, saw: Saw, now: number) {
   else if (work.kind === 'trim') cue = 'Cut sticks'
   else if (work.kind === 'log')
     cue = isRedwood(work.patch) ? 'Redwood log · ' + s.patches[work.patch.id] + ' wood' : 'Cut log'
-  else if (work.patch.tool === 'saw') cue = 'Fen redwood'
+  else if (work.patch.tool === 'saw') cue = valley ? 'Redwood' : 'Fen redwood'
   else cue = s.timber[work.site] ? 'Fell tree · 1/2' : 'Notch tree · 0/2'
   if (work.kind === 'tree' && work.patch.tool === 'saw')
     cue += ' · ' + (s.timber[work.site]?.strokes ?? 0) + '/' + redwoodStrokes
@@ -570,10 +576,27 @@ function escapeText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
+function hitchHint(s: World, sled: Sled) {
+  let nearest = 9
+  let name = ''
+  for (const slot of horseSlots) {
+    const h = s[slot]
+    if (!h || h.tamedAt === null || hitchedSled(s, slot)) continue
+    const d = dist(h.motion, sled)
+    if (d < nearest) {
+      nearest = d
+      name = horseName(h)
+    }
+  }
+  return name ? ' · Line up behind ' + escapeText(name) + ' to hitch' : ''
+}
+
 function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLook: boolean) {
   const t = p.hand
-  if (q.kind === 'horse' && !q.sled && s.horse) {
-    const h = s.horse
+  if (q.kind === 'horse' && !q.sled) {
+    const slot = q.horseSlot ?? (p.horse ? riderSlot(s, p.id) : 'horse')
+    const h = s[slot]
+    if (!h) return ''
     if (q.blocked)
       return (
         '<span>' + icon(h.tamedAt === null ? 'berry' : 'horseshoe') + ' ' + q.blocked + '</span>'
@@ -592,7 +615,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
             : 'Front seat · You steer') +
         '</small></span>'
       )
-    const sled = hitchedSled(s)
+    const sled = hitchedSled(s, slot)
     const speed = Math.hypot(h.motion.vx, h.motion.vz)
     const gait =
       speed >= fullGallop
@@ -607,7 +630,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     const controls =
       p.horse === 'front'
         ? [key('W', 'Ride'), key('Space', 'Spur'), key('S', 'Brake')]
-        : [s.players[h.riders[0]].name + ' steers']
+        : [(s.players[h.riders[0]]?.name ?? 'Front rider') + ' steers']
     controls.push(key('E', 'Dismount'))
     return (
       '<div class="sled-controls"><strong>' +
@@ -687,14 +710,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
     if (link) title = icon('link') + ' ' + (q.blocked || title)
     else if (q.blocked && !p.pushing && (!actions.length || q.label !== 'Sled'))
       title += ' · ' + keyHint(q.blocked)
-    else if (
-      p.pushing &&
-      s.horse &&
-      s.horse.tamedAt !== null &&
-      !hitchedSled(s) &&
-      dist(s.horse.motion, q.sled) < 9
-    )
-      title += ' · Line up behind ' + escapeText(horseName(s.horse)) + ' to hitch'
+    else if (p.pushing) title += hitchHint(s, q.sled)
     return (
       '<div class="sled-controls"><strong>' +
       title +
@@ -1078,11 +1094,12 @@ export function dayView(
       }
     }
     const load = carried(s, p.id)
+    const riding = p.horse && riderSlot(s, p.id)
     for (const q of others) {
       // The active revive or crawl marker already names and points to this elf.
       if (!q.connected || q.id === guide?.playerId) continue
       if (load?.grips[q.id]) continue
-      if (q.horse && p.horse) continue
+      if (riding && s[riding]?.riders.includes(q.id)) continue
       teammate(
         p,
         q,
@@ -1093,6 +1110,7 @@ export function dayView(
     }
     if (s.phase === 'working' && !indoors(p))
       for (const box of Object.values(s.presents)) {
+        if (box.unmarked) continue
         const d = dist(box.motion, p)
         const count = box.toys.length
         if (guide?.icon === 'bigPresent' && dist(guide, box.motion) < 0.01) continue
@@ -1107,17 +1125,19 @@ export function dayView(
       const d = dist(s.cannon.motion, p)
       if (d > 3.8 && d < 21) tag(s.cannon.motion, 3.02, icon('cannon') + ' Cannon')
     }
-    const h = s.horse
-    if (h && h.tamedAt !== null && !p.horse && !indoors(p)) {
-      const d = dist(p, h.motion)
-      const title =
-        icon('horseshoe') +
-        ' ' +
-        escapeText(horseName(h)) +
-        (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
-      if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
-        direction(p, h.motion, title, 'horse')
-    }
+    if (!indoors(p))
+      for (const slot of horseSlots) {
+        const h = s[slot]
+        if (!h || h.tamedAt === null || slot === riding) continue
+        const d = dist(p, h.motion)
+        const title =
+          icon('horseshoe') +
+          ' ' +
+          escapeText(horseName(h)) +
+          (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '')
+        if (!tag(h.motion, h.riders.length ? 4.05 : 3.43, title, 'horse'))
+          direction(p, h.motion, title, 'horse')
+      }
     const shown = new Set<string>()
     for (const z of s.enemies) {
       const d = dist(p, z)
@@ -1262,7 +1282,9 @@ export function dayView(
       const count = s.gateWolves
       const pack = count > 1 ? count + ' wolves' : 'Wolf'
       if (s.deadline - s.now > duskDuration(s.days, s) - 6000)
-        alert = count ? 'Dusk · ' + pack + ' at the east gate!' : 'Dusk · Wisps are out!'
+        alert = count
+          ? 'Dusk · ' + pack + ' at the ' + openFlank('east') + ' gate!'
+          : 'Dusk · Wisps are out!'
       else if (s.northWolfAt && s.now - s.northWolfAt < 5000) alert = pack + ' at the north gate!'
     }
     warning.hidden = !alert
@@ -1305,6 +1327,7 @@ export function dayView(
       icon(g.icon) +
       g.label +
       (d > 8 ? ' · ' + Math.ceil(d) + ' m' : '') +
+      (g.onward ? ' → ' + g.onward : '') +
       '</div>'
     html(marker, label + '<i class="shaft">' + icon('arrow') + '</i>')
     marker.style.setProperty('--turn', off ? a.toFixed(3) + 'rad' : '180deg')
@@ -1313,7 +1336,8 @@ export function dayView(
       const yy = innerHeight * (0.5 - 0.23 * Math.cos(a))
       put(marker, xx, yy)
     } else {
-      const padding = Math.min(140, 46 + g.label.length * 4.5)
+      const length = g.label.length + (g.onward ? 3 + g.onward.length : 0)
+      const padding = Math.min(140, 46 + length * 4.5)
       put(
         marker,
         clamp(x, padding, innerWidth - padding),

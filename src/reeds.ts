@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pond } from './game/terrain.ts'
+import { pond, valley } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 
 // A 16 m square centred on the fen. The colour and sun lists get compacted
@@ -121,17 +121,20 @@ export function reedMaterial(
     if (!depth) base.onBeforeCompile(shader, renderer)
     shader.uniforms.reedField = { value: field.map }
     shader.uniforms.breeze = breeze
+    shader.uniforms.crossWind = { value: valley ? 0.96 * valley.snow.wind : 0.21 }
+    shader.uniforms.reedOrigin = { value: new T.Vector2(pond.x, pond.z) }
     shader.vertexShader =
       `uniform sampler2D reedField;
-       uniform vec2 breeze;
+       uniform vec2 breeze,reedOrigin;
+       uniform float crossWind;
        vec2 sway(vec3 p) {
          vec2 world=(instanceMatrix*vec4(p,1.)).xz;
-         vec2 uv=(world-vec2(${pond.x}.,${pond.z}.))*${density / n}+.5;
+         vec2 uv=(world-reedOrigin)*${density / n}+.5;
          vec2 bend=vec2(0.);
          if(all(lessThan(abs(uv-.5),vec2(.5))))
            bend=(texture2D(reedField,uv).rg*255.-128.)/216.;
          float wave=dot(world,vec2(.84,-.5));
-         bend+=breeze.y*vec2(.96+.78*sin(4.*breeze.x-wave),.21+.55*cos(7.*breeze.x+.65*wave));
+         bend+=breeze.y*vec2(.96+.78*sin(4.*breeze.x-wave),crossWind+.55*cos(7.*breeze.x+.65*wave));
          // Inverse yaw only. The instance scale already accounts for
          // longer stalks having more leverage at the tip.
          vec2 axis=normalize(instanceMatrix[0].xz);

@@ -1,3 +1,6 @@
+import { valley } from './terrain.ts'
+import type { Junction } from './valley.ts'
+import { entrances, routesHome, type Entrance } from './trail-network.ts'
 import { splitMix } from '../random.ts'
 import {
   canRequireExtraWood,
@@ -25,6 +28,7 @@ import {
 } from './items.ts'
 import {
   chest,
+  onYard,
   fen,
   fork,
   patches,
@@ -41,28 +45,43 @@ import { online, type World, type Order } from './world.ts'
 
 // Estimate travel using marked bends and shortcuts, not straight lines
 // through the forest. Side paths join their nearest trail segment.
-const paths = [
-  [...routes.west],
-  [...routes.east].reverse(),
-  [...routes.lane.slice(0, -1)]
-    .reverse()
-    .concat([...routes.split].reverse().slice(1), routes.ridge.slice(1)),
-  [...routes.lane.slice(0, -1)]
-    .reverse()
-    .concat([...routes.timber].reverse().slice(1), routes.east.slice(1)),
-]
-const mapped = paths.flatMap((path) => {
-  let length = dist(chest, path[0]) + 4
-  return path.map((v, i) => {
-    if (i) length += dist(v, path[i - 1])
-    return { v, length }
+function originalRoads() {
+  const paths = [
+    [...routes.west],
+    [...routes.east].reverse(),
+    [...routes.lane.slice(0, -1)]
+      .reverse()
+      .concat([...routes.split].reverse().slice(1), routes.ridge.slice(1)),
+    [...routes.lane.slice(0, -1)]
+      .reverse()
+      .concat([...routes.timber].reverse().slice(1), routes.east.slice(1)),
+  ]
+  return paths.flatMap((path) => {
+    let length = dist(chest, path[0]) + 4
+    return path.map((v, i) => {
+      if (i) length += dist(v, path[i - 1])
+      return { v, length }
+    })
   })
-})
+}
+let home: ReturnType<typeof routesHome> | undefined
+// Follow the same shortest route as the Outpost signs, in reverse.
+export function departureFor(node: Junction) {
+  if (!home) return
+  for (let road = home.back.get(node); road; road = home.back.get(node)) {
+    node = node === road.from ? road.to : road.from
+  }
+  if (Object.hasOwn(entrances, node)) return node as Entrance
+}
+let mapped: { v: Vec; length: number }[]
 export function trailMetres(q: Vec) {
   let best = Infinity,
     total = 0
   for (const p of mapped) {
-    const d = dist(p.v, q)
+    const dx = p.v.x - q.x,
+      dz = p.v.z - q.z
+    if (Math.abs(dx) > best || Math.abs(dz) > best) continue
+    const d = Math.hypot(dx, dz)
     if (d < best || (d === best && p.length + d < total)) {
       best = d
       total = p.length + d
@@ -74,19 +93,25 @@ export function trailMetres(q: Vec) {
 export function loadTime(metres: number, pace: number, qty: number) {
   return (metres / pace + metres / (0.868 * pace) + 4 + 0.3 * qty) * 1000
 }
-const sources = patches
-  // Standing redwoods require two elves and a physical saw. Account
-  // for them separately when planning the long Hard campaign.
-  .filter((p) => p.tool !== 'saw')
-  // Every new order can use a two-elf branch. Taller stacks are optional.
-  .filter((p) => !p.high || p.high === 1)
-  .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
-  .sort((a, b) => a.m - b.m)
-const grove = redwoods.map((p) => ({ p, m: trailMetres(p) })).sort((a, b) => a.m - b.m)
-const saplings = [...smallTrees.values()]
-  .map((p) => ({ p, m: trailMetres(p) }))
-  .sort((a, b) => a.m - b.m)
-
+let sources: { p: Patch; m: number }[]
+let grove: { p: (typeof redwoods)[number]; m: number }[]
+let saplings: { p: Patch; m: number }[]
+onYard(() => {
+  home = valley ? routesHome(valley, chest) : undefined
+  mapped = home?.mapped ?? originalRoads()
+  sources = patches
+    // Standing redwoods require two elves and a physical saw. Account
+    // for them separately when planning the long Hard campaign.
+    .filter((p) => p.tool !== 'saw')
+    // Every new order can use a two-elf branch. Taller stacks are optional.
+    .filter((p) => !p.high || p.high === 1)
+    .map((p) => ({ p, m: p.starter ? dist(p, chest) : trailMetres(p) }))
+    .sort((a, b) => a.m - b.m)
+  grove = redwoods.map((p) => ({ p, m: trailMetres(p) })).sort((a, b) => a.m - b.m)
+  saplings = [...smallTrees.values()]
+    .map((p) => ({ p, m: trailMetres(p) }))
+    .sort((a, b) => a.m - b.m)
+})
 function baseGoal(day: number, crew: number, rules: Rules, days: CampaignDays, change = 0) {
   const { goalPercent, minExtraToys, crewExponent, pairCap, trioCap } = rules
   const limit = rules[`limit${day}`]

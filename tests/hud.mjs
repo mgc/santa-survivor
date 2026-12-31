@@ -1111,7 +1111,9 @@ try {
   mark(
     'Nine incomplete order lines roll up to six illustrated, counted designs at all three sizes',
   )
-  t.advance(t.s.deadline - t.s.now)
+  // Capturing all three sizes can outlast the tally. The upgrade screen
+  // clears its deadline, so advancing again would rewind the fixture clock.
+  if (t.s.phase === 'tally') t.advance(t.s.deadline - t.s.now)
   await visible('[data-ready]')
   // The host can see the upgrade screen while guests are still on the tally.
   await until(() => crew.every((room) => room.s.phase === 'snowflake'))

@@ -7,9 +7,11 @@ import {
   type Scenario,
 } from './forecast.ts'
 import { forecastFight, type FightResult } from './forecast-fight.ts'
+import { selectValley } from './yard.ts'
 import type { Rules } from './tuning.ts'
 
 export type Query = {
+  mapSeed?: number
   id: number
   scenario: Scenario
   rules: Rules
@@ -32,6 +34,7 @@ export type Result =
 let current = 0
 onmessage = ({ data }: MessageEvent<Query>) => {
   const { id, scenario, rules, live, simulate } = data
+  selectValley(data.mapSeed)
   current = id
   // A player can press Simulate before the previous preview reply.
   // Supply a matching chart on every request, even the first simulation.

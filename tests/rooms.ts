@@ -8,6 +8,13 @@ import { fixtures, type Player } from './fixture.ts'
 import { createDoc, type GameDoc } from '../src/coop/state.ts'
 import type { RoomCheck } from '../src/coop/reopen.ts'
 import { Shift } from '../src/game/shift.ts'
+import { isMapSeed } from '../src/game/map-seed.ts'
+import { station } from '../src/game/cannon-body.ts'
+import { dist } from '../src/game/geometry.ts'
+import { newHorse } from '../src/game/horse.ts'
+import { toysOutsideMill } from '../src/game/orders.ts'
+import { hitchedSled } from '../src/game/tow.ts'
+import { cannonOrigin, selectValley } from '../src/game/yard.ts'
 
 async function room(t: TestContext) {
   const r = await fixtures()
@@ -23,8 +30,8 @@ async function until(condition: () => boolean, ms = 9000) {
   }
 }
 
-function oldCampaign(seats = 1) {
-  const game = new Shift(42)
+function oldCampaign(seats = 1, mapSeed?: number) {
+  const game = new Shift(42, mapSeed)
   game.join('red', Date.now())
   game.press('red', { key: 'solo', seq: 1, yaw: 0, round: 0 }, game.s.now)
   for (let i = 1; i < seats; i++) game.join('seat-' + i)
@@ -477,4 +484,152 @@ describe('returning to one room', { concurrency: true, timeout: 100_000 }, () =>
     assert.equal(visitor.s.phase, 'waiting')
     assert(visitor.peer.game.coordinator)
   })
+})
+
+// These peers share one JS realm in the fixture. Run the seeded campaigns
+// separately from the concurrent classic tests above.
+test('An abandoned lobby keeps its chosen valley. An expired game gets a new one', async (t) => {
+  const r = await room(t)
+  t.after(() => selectValley())
+  const game = new Shift(1, 0)
+  game.join('old')
+  const lobby = createDoc(game, 'old')
+  lobby.activeAt = Date.now() - 86_400_000
+  const saved = await r.repo.create(lobby)
+  const first = await r.join('first', saved.documentId)
+  assert.equal(first.s.mapSeed, 0)
+  await r.disconnect(first.id)
+
+  const expired = await r.repo.create(oldCampaign(1, 0))
+  const next = await r.join('next', expired.documentId)
+  assert.equal(next.s.phase, 'waiting')
+  assert(isMapSeed(next.s.mapSeed) && next.s.mapSeed !== 0)
+  const guest = await r.join('guest')
+  assert.equal(guest.s.mapSeed, next.s.mapSeed)
+})
+
+test('A coordinator handoff keeps the map and the elected guest can restart it', async (t) => {
+  const r = await room(t)
+  t.after(() => selectValley())
+  const seed = Array.from({ length: 64 }, (_, i) => i).find((i) =>
+    Object.values(oldCampaign(1, i).world.presents).some((box) => box.unmarked),
+  )
+  assert(seed !== undefined)
+  const host = await r.join('host')
+  const guest = await r.join('guest')
+  guest.send('map', { qty: seed })
+  await until(() => host.s.mapSeed === seed && guest.s.mapSeed === seed)
+  host.send('ready')
+  guest.send('ready')
+  await until(() => host.s.phase === 'working' && guest.s.phase === 'working')
+  const [box] = Object.values(guest.s.presents)
+  assert(box?.unmarked)
+  const ids = box.toys.map((t) => t.id)
+  const grip = station(box.parked, 1)
+  r.pose(guest.p.i, grip.x, grip.z, box.parked)
+  guest.send('snatch')
+  await until(() => host.s.players.guest.hand?.id === ids.at(-1) && guest.p.hand?.id === ids.at(-1))
+  await r.disconnect('host')
+  await until(() => guest.peer.game.coordinator)
+  assert.equal(guest.s.mapSeed, seed)
+  assert.deepEqual(guest.s.cannon?.parked, cannonOrigin)
+  assert.deepEqual(
+    toysOutsideMill(guest.s)
+      .map((t) => t.id)
+      .sort(),
+    ids.sort(),
+  )
+  assert.equal(guest.s.presents[box.id].toys.length, 3)
+  guest.send('restart')
+  await until(() => guest.s.phase === 'waiting')
+  assert(isMapSeed(guest.s.mapSeed) && guest.s.mapSeed !== seed)
+  const back = await r.join('host')
+  assert.equal(back.s.mapSeed, guest.s.mapSeed)
+  assert.equal(back.p.i, host.p.i)
+})
+
+test('two guest drivers keep their own horses and sleds through a late join and host election', async (t) => {
+  const r = await room(t)
+  t.after(() => selectValley())
+  const host = await r.join('host')
+  const teams = [
+    { driver: await r.join('left'), x: -4, slot: 'horse' },
+    { driver: await r.join('right'), x: 4, slot: 'secondHorse' },
+  ] as const
+  const guests = teams.map(({ driver }) => driver)
+  const agree = (ok: (p: Player) => boolean) => until(() => guests.every(ok))
+  host.send('map', { qty: 123 })
+  await agree((p) => p.s.mapSeed === 123)
+  for (const p of [host, ...guests]) p.send('ready')
+  await agree((p) => p.s.phase === 'working')
+  // Skip three days and stage a pair of tamed horses in clear lanes.
+  // Mounting, handling the reins and leaving use normal peer commands.
+  r.change((s) => {
+    s.day = 4
+    for (const { driver, x, slot } of teams) {
+      const horse = (s[slot] = newHorse(s.now, { x, z: 20, yaw: 0 }))
+      horse.tamer = driver.id
+      horse.tamedAt = s.now
+      horse.name = driver.id
+      horse.motion.mode = 'stand'
+      horse.motion.until = s.now + 60_000
+      s.sleds.push({
+        id: ++s.serial,
+        x,
+        z: 23.5,
+        yaw: 0,
+        vx: 0,
+        vz: 0,
+        riders: [],
+        pusher: '',
+        hitched: slot === 'horse' ? true : slot,
+        cargo: [{ kind: 'axe', id: ++s.serial }],
+      })
+    }
+  })
+  await agree((p) => !!p.s.secondHorse && p.s.sleds.length === 2)
+  for (const { driver, x } of teams) {
+    r.pose(driver.p.i, x + 1.65, 20, -Math.PI / 2)
+    driver.send('e')
+  }
+  await agree((p) => teams.every(({ slot, driver }) => p.s[slot]?.riders[0] === driver.id))
+  function steer(z: number) {
+    for (const p of guests)
+      p.peer.command({ type: 'input', data: { x: 0, z, yaw: 0, seq: ++p.seq, round: p.s.round } })
+  }
+  const go = setInterval(() => steer(-1), 40)
+  try {
+    await agree((p) => teams.every(({ slot }) => p.s[slot]!.motion.z < 18))
+  } finally {
+    clearInterval(go)
+    steer(0)
+  }
+  // Leave the runners time to settle after both drivers brake.
+  await agree((p) =>
+    teams.every(
+      ({ slot }) =>
+        Math.abs(p.s[slot]!.motion.vz) < 0.01 && Math.abs(hitchedSled(p.s, slot)!.vz) < 0.01,
+    ),
+  )
+  const stopped = structuredClone(host.s)
+  const aligned = (p: Player) =>
+    teams.every(({ slot, driver }) => {
+      const sled = hitchedSled(p.s, slot)
+      const expected = hitchedSled(stopped, slot)!
+      return (
+        p.s[slot]?.riders[0] === driver.id &&
+        dist(p.s[slot]!.motion, stopped[slot]!.motion) < 0.05 &&
+        sled?.id === expected.id &&
+        sled.cargo[0]?.id === expected.cargo[0].id &&
+        dist(sled, expected) < 0.05
+      )
+    })
+  guests.push(await r.join('late'))
+  await agree(aligned)
+  await r.disconnect(host.id)
+  await agree((p) => !p.s.players.host.connected)
+  assert.equal(guests.filter((p) => p.peer.game.coordinator).length, 1)
+  await agree(aligned)
+  teams[1].driver.send('e')
+  await agree((p) => !p.s.secondHorse!.riders.length && p.s.horse!.riders[0] === 'left')
 })

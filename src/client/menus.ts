@@ -41,6 +41,7 @@ import {
 import { match, unmade, wispNeed } from '../game/orders.ts'
 import type { Elf } from '../game/player.ts'
 import { freezing } from '../game/ice.ts'
+import { valley } from '../game/terrain.ts'
 import { recipes, benchIds, benchCost, benchDesign, crafts, meals } from '../game/recipes.ts'
 import { tune } from '../game/rules.ts'
 import { canRestart, live, type World } from '../game/world.ts'
@@ -465,7 +466,7 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
       ? `<h3>Big present</h3><p class="small">Pack with ${keyName('E')}, unpack with ${keyName('R')}. Lift together from opposite sides.</p>`
       : '') +
     (owned.includes('saw')
-      ? '<h3>Two-handled saw</h3><p class="small">Redwoods above Wisp Fen yield 4× the wood.</p>'
+      ? `<h3>Two-handled saw</h3><p class="small">Redwoods${valley ? '' : ' above Wisp Fen'} yield 4× the wood.</p>`
       : '') +
     '</section>'
   )
