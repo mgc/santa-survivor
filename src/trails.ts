@@ -1045,7 +1045,10 @@ export function resources(scene: T.Scene, m: Models) {
   const timberFar = treeMaterial(m.painted, timberDetail, undefined, m)
   // Use the fir's cutaway and the same untinted instanced program. A
   // separate version can stall software rasterizers when it enters view.
-  const cones = treeMaterial(trailSpruce(m), undefined, undefined, m)
+  const boughs = treeMaterial(trailSpruce(m), undefined, undefined, m)
+  // A close branch can pass between the lens and the elf. Give its
+  // hanging cones the same camera cutaway so they don't float in midair.
+  const cones = m.canopy(m.painted)
   needleBounds(m.geometry('ConeBough'))
   const timberShadow = branchDepth(m, timberDetail)
   const rock = granite(m)
@@ -1115,10 +1118,10 @@ export function resources(scene: T.Scene, m: Models) {
         yaw,
         null,
         true,
-        cones,
+        boughs,
       )
     }
-    const mesh = m.make(name, stock, p.x, ground, p.z)
+    const mesh = m.make(name, stock, p.x, ground, p.z, 1, p.item === 'cone' ? cones : undefined)
     if (!p.high) {
       const dx = snowHeight(p.x + 0.38, p.z) - snowHeight(p.x - 0.38, p.z)
       const dz = snowHeight(p.x, p.z + 0.38) - snowHeight(p.x, p.z - 0.38)
@@ -1136,14 +1139,17 @@ export function resources(scene: T.Scene, m: Models) {
   particle.setAttribute('position', points)
   const gems = new T.Points(
     particle,
-    new T.PointsMaterial({
-      color: 0xffdc75,
-      size: 0.431,
-      transparent: true,
-      depthWrite: false,
-      map: radial(['#fff', '#ffffff9f', '#ffffff21', '#ffffff00']),
-      blending: T.AdditiveBlending,
-    }),
+    m.canopy(
+      new T.PointsMaterial({
+        color: 0xffdc75,
+        size: 0.431,
+        transparent: true,
+        depthWrite: false,
+        map: radial(['#fff', '#ffffff9f', '#ffffff21', '#ffffff00']),
+        blending: T.AdditiveBlending,
+      }),
+      'fir',
+    ),
   )
   gems.frustumCulled = false
   scene.add(gems)
