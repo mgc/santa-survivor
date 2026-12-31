@@ -294,6 +294,8 @@ export class Expedition {
     const direct = (q: Vec) => !avoid(p, q, r) && clear(p, q, undefined, this.s, undefined, r)
     let path: Vec[] = []
     let steps = 0,
+      lastProgress = 0,
+      closest = dist(p, to),
       previous = { x: p.x, z: p.z },
       stuck = 0
     while (dist(p, to) > tolerance) {
@@ -311,7 +313,14 @@ export class Expedition {
         this.input(id, 0, 0, p.yaw)
         while (!fall.settled) yield
       }
-      if (steps++ > 1600)
+      // A downed courier can still crawl home from a distant grove.
+      // Time out a stalled or circling route, even if the elf keeps moving.
+      const remaining = dist(p, to)
+      if (remaining < closest - 1) {
+        closest = remaining
+        lastProgress = steps
+      }
+      if (steps++ - lastProgress > 1600)
         throw Error(
           'Route timeout ' +
             JSON.stringify({ id, day: this.s.day, at: [p.x, p.z], to, path: path.slice(0, 4) }),
