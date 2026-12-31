@@ -248,7 +248,7 @@ Yesterday the team owed one car. Today Santa asks for three. Four cars and a fan
 
 **[Cannon](cannon.md)**. Pin Wisp Fen on the map and look just uphill from the pond. A solo elf can fire it in place or eat a Bearrito and haul it slowly for 60 seconds. For a team lift, two elves with empty hands press **E** at separate ropes within a second of each other. Up to four others can join while moving. Every elf can pull. You can drag a resting partner and steer by pulling at an angle. Walk together for speed. If the ropes start to strain, ease off before you lose your grip.
 
-Allow about three minutes to bring it back to camp with two elves, or two minutes with **Walk faster** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
+Allow about three minutes to bring it back to camp with two elves, or two minutes with **Nimbleness** and **Snowshoes**. On solid ice, three steps by a carrier without Snowshoes can bring everyone down. On intact thin ice, each carrier risks breaking through with every step. Get up and lift together again to finish crossing.
 
 Carry the cannon toward your target to turn the barrel. Use **E** to release your rope or **X** to set it down for everyone. It stays where you leave it through the night. Stand behind the grounded cannon and press **E** to fire. The blast kills nearby creatures and knocks back Santa. It takes 20% of his maximum HP on Easy, 12% on Medium or 4% on Hard. The cannon takes a minute to reload.
 
@@ -323,11 +323,11 @@ After tally on every night before Christmas Eve, a positive balance opens **Drea
 
 **Dream Upgrades** is the screen’s title. [Frost on Glass](design/frost-on-glass.md) is the visual treatment. While the elves sleep, one six-armed snowflake on the cabin window shows the shared designs. The legend reads **Available**, **Proposed** and **Unlocked**. Select a node to see price, requirements and benefit.
 
-The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Walk faster**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
+The left panel shows tomorrow’s maximum new order and any unfinished toys separately. On night one it recommends **Nimbleness**, then **Sled**. Later nights show how toy designs reduce the next goal. On the final upgrade night, the crew can compare an affordable weapon or defense with a toy recipe. If neither recipe is available, the panel suggests **Swift mill** or **Gift bag** when affordable. Santa assumes the workshop can mill and wrap at those speeds when sizing the final rush. Buying the upgrades gives you that time advantage. Skipping them leaves points for defenses. The exact mix arrives at dawn.
 
-In Quick Game, **Walk faster** and **Sled** cost six points together. **Walk faster** and **Snowshoes** cost seven solo, eight for two to four elves or nine for five to ten. Add two points for the Sled. In 12 Days, [difficulty raises each design price](difficulty-tuning.md#tuning-a-workshop-together). The dawn roster sets the shared Snowshoes price for the night, even if someone joins late.
+In Quick Game, **Nimbleness** and **Sled** cost six points together. **Nimbleness** and **Snowshoes** cost seven solo, eight for two to four elves or nine for five to ten. Add two points for the Sled. In 12 Days, [difficulty raises each design price](difficulty-tuning.md#tuning-a-workshop-together). The dawn roster sets the shared Snowshoes price for the night, even if someone joins late.
 
-For example, an Easy pair making seven toys in Quick Game earns eight points with the opening award. Buy Walk faster and Snowshoes that night. Gather six sticks and craft two pairs at the Workbench. Each wearer needs to pick up a pair.
+For example, an Easy pair making seven toys in Quick Game earns eight points with the opening award. Buy Nimbleness and Snowshoes that night. Gather six sticks and craft two pairs at the Workbench. Each wearer needs to pick up a pair.
 
 ### Unlock inventory
 
@@ -341,7 +341,7 @@ Follow the lines from the center of the snowflake. Each node opens the next choi
 | Wrapping | Big present 6 | Branches from Basic paper. [Pack four loose toys and carry together](#big-presents). |
 | Toys | Mechanical toys 3 · Electronic toys 4 | Mechanical toys require Wooden toys and Pickaxe. Learn robots before consoles and Walkie Talkies. |
 | Toys | Swift mill 16 · Long chute 12 | Swift mill follows Wooden toys and shortens cycles. Long chute follows Swift mill and adds three output spaces. |
-| Mobility | Walk faster 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
+| Mobility | Nimbleness 4 | +20% base speed for all elves. Opens all three Mobility recipes below. |
 
 Press **E** on a finished pair of snowshoes or skis to wear it. Each pair adds 30% of base speed on snow and keeps the wearer above drifts. The old pair drops beside the elf. Snowshoes grip solid ice. On skis, release **W** to glide, steer with the camera or **A/D** and brake with **S**. Steep descents can reach 24 m/s. Press **Space** during a glide to jump with your current momentum. A hard crash costs 35 HP. The skis and the item in your hand fall to the ground. Anyone can pick up the skis.
 
@@ -357,9 +357,9 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Scissors | 4 | Pickaxe | 1 stick + 1 ore |
 | Screwdriver | 6 | Axe and Mechanical toys | 1 wood + 1 ore |
 | Soldering iron | 6 | Saw and Electronic toys | 2 ore + 1 stone |
-| Sled | 2 | Walk faster | 3 wood + 1 stick |
-| Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Walk faster | 3 sticks per pair |
-| Cross-country skis | 6 | Walk faster | 2 sticks + 2 wood |
+| Sled | 2 | Nimbleness | 3 wood + 1 stick |
+| Snowshoes | 3 solo · 4 for 2–4 elves · 5 for 5–10 | Nimbleness | 3 sticks per pair |
+| Cross-country skis | 6 | Nimbleness | 2 sticks + 2 wood |
 | Millinery | 4 | Cross-country skis | 1 wolf head or 1 crow body, depending on the hat |
 | Sharpened candy cane | 1 | — | 1 stick + 1 berry |
 | Bone knife | 2 | Sharpened candy cane | 1 bone |
@@ -498,7 +498,7 @@ Press **L** for fullscreen. The game tries to capture the mouse when play starts
 | Try this with friends | Expected result |
 |---|---|
 | Make a car, drop it, have another elf wrap it and slap the carrier at the roots. | A single wrapped parcel is recoverable. Only deliberate delivery moves the order. |
-| With two elves on Easy Quick Game, end day one empty-handed. Repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes 24 toys. The second earns six, enough for Walk faster and then Sled, and owes eight cars, ten trains and one pine bird. Both already know Axe. |
+| With two elves on Easy Quick Game, end day one empty-handed. Repeat with three cars, a train and a pine bird delivered in basic paper. | The first crew earns one point and owes 24 toys. The second earns six, enough for Nimbleness and then Sled, and owes eight cars, ten trains and one pine bird. Both already know Axe. |
 | Leave a fancy gift on the shelf overnight, then deliver it as an extra. | Production scores on the first day. Extra and quality score on the second. |
 | Leave a mill cycle and a fold unfinished at the bell. | Both resume in the morning without another charge. Neither gift counted as delivered. |
 | Make up an earlier miss on Christmas Eve. Repeat with the same score and one missing car. | The clear list earns Vacation. The outstanding car starts the siege. |

@@ -190,7 +190,7 @@ export const designs: Record<Design, Plan> = {
   ),
   walk: {
     family: 'Mobility',
-    name: 'Walk faster',
+    name: 'Nimbleness',
     price: 4,
     effect: 'All elves move ' + tune.walkGain * 100 + '% faster.',
     requires: [],

@@ -10,7 +10,7 @@ For a team lift, a free-handed elf presses E beside a loop and sees that side ti
 
 The camera pulls up to show the group and turns toward the muzzle once on pickup. It rises a little further when looking across the iron so you can see your partner. From then on, only movement pulls the load. Turn toward the target by carrying the cannon in that direction. Lower it to preserve the current heading.
 
-Follow the **Outpost** signs and steer wide of lamps and ice on the way back to camp. Allow about three minutes per 100 metres for two elves in step. **Walk faster** cuts that to about two and a half minutes. With that upgrade and **Snowshoes** or **Cross-country skis** on both carriers, allow about two minutes per 100 metres. Stopping, taking detours or pulling against one another adds time.
+Follow the **Outpost** signs and steer wide of lamps and ice on the way back to camp. Allow about three minutes per 100 metres for two elves in step. **Nimbleness** cuts that to about two and a half minutes. With that upgrade and **Snowshoes** or **Cross-country skis** on both carriers, allow about two minutes per 100 metres. Stopping, taking detours or pulling against one another adds time.
 
 ## Pulling on the ropes
 
@@ -48,7 +48,7 @@ Each carrier counts the distance their handle travels while their boots are on i
 
 On intact thin ice, each carrier has a 5% chance of breaking through per stride at up to 2 m/s, or 20% above that speed. A break brings the whole crew down and one elf needs a rescue.
 
-Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snowshoes** prevent slips on solid ice. **Skis and snowshoes** halve the risk of breaking thin ice. Only the wearer gets this protection. Both snowshoes and skis add 30% of base speed on snow, averaged across carriers. The 20% from **Walk faster** also applies on ice.
+Move to get up, then lift together again. The team gets one spill per crossing. The next crossing starts after the base and all the carriers are back on dry ground. **Snowshoes** prevent slips on solid ice. **Skis and snowshoes** halve the risk of breaking thin ice. Only the wearer gets this protection. Both snowshoes and skis add 30% of base speed on snow, averaged across carriers. The 20% from **Nimbleness** also applies on ice.
 
 ## Firing
 

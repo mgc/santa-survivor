@@ -548,7 +548,7 @@ try {
   await visible('[data-node="axe"].owned')
   await wait(1100)
   await shot('first-night')
-  mark('Dream Upgrades points to Walk faster before the sled')
+  mark('Dream Upgrades points to Nimbleness before the sled')
 
   const all = await page.locator('[data-node]').evaluateAll((nodes) =>
     nodes.map((btn) => {
@@ -603,7 +603,7 @@ try {
   await click('[data-node="walk"]')
   assert(await page.isDisabled('[data-undo="walk"]'))
   await text('#plan', 'Undo first Sled')
-  mark('Buying Walk faster opens the sled and the sled prevents an early refund')
+  mark('Buying Nimbleness opens the sled and the sled prevents an early refund')
   for (const d of [
     'pickaxe',
     'mechanical',

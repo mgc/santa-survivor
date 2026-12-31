@@ -147,7 +147,7 @@ test('a loaded rear rider cannot steer. Dismounting passes the reins and keeps t
   assert.ok(dist(h.motion, parked) < 4.5)
 })
 
-test('two riders with wood outpace Walk Faster and Snowshoes even with a Berry Popsicle', () => {
+test('two riders with wood outpace Nimbleness and Snowshoes even with a Berry Popsicle', () => {
   const { t, h } = pair()
   t.s.owned = ['walk']
   const walker = t.by('c', holly)

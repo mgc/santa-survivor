@@ -64,7 +64,7 @@ test('all marked trails work in both directions and the south fence matches its 
   }
 })
 
-test('Walk faster applies at dawn, but only the elf who picks up a crafted pair gets snow speed', () => {
+test('Nimbleness applies at dawn, but only the elf who picks up a crafted pair gets snow speed', () => {
   const t = new Trial(),
     { s, a } = t
   const base = speed(a, s)
