@@ -496,11 +496,14 @@ export function elf(
       const playingNow = playingRecorder(p) && !cheering && !downed
       playing = item?.kind === 'recorder' ? mix(playing, playingNow ? 1 : 0, ease(dt, 21)) : 0
       wandLift = item?.kind === 'wand' ? mix(wandLift, casting ? 1 : 0, ease(dt, 17)) : 0
+      // Keep the toes clear of the belt when pressed up to the chute.
+      const clearance = wandLift > 0.001 ? 0.32 + 0.68 * smooth(dist(p, mill), 1.06, 1.77) : 1
       const dance = wandDance(
         p.activity?.kind === 'wand' ? now - (p.activity.started ?? p.activity.at) : 0,
         mobile && !roll && !sliding
-          ? wandLift * (1 - smooth(run, 0, 0.35)) * (reducedMotion?.matches ? 0.32 : 1)
+          ? wandLift * (1 - smooth(run, 0, 0.35)) * (reducedMotion?.matches ? 0.24 : 1)
           : 0,
+        skiing ? 0 : shoes ? 0.62 * clearance : clearance,
       )
       const target =
         wandLift > 0.1
@@ -648,16 +651,17 @@ export function elf(
         'YXZ',
       )
       if (archery) torso.rotation.y -= 0.54
-      torso.rotation.y += 0.236 * dance.twist
-      torso.rotation.z += wade * 0.072 * Math.cos(phase) - 0.145 * dance.sway
+      torso.rotation.x += 0.21 * dance.kick
+      torso.rotation.y += dance.turn
+      torso.rotation.z += wade * 0.072 * Math.cos(phase) - dance.lean
       if (p.horse && sighted) torso.rotation.y -= clamp(diff(p.yaw, yaw), -1.35, 1.35)
       torso.rotation.x -= 0.28 * tug
       // The neck animation still has its own pivot for gaze and expression.
       // Tuck the chin for the roll. Look over the raised arm while blocking.
       collar.rotation.set(
-        (cargoRoll ? -0.57 : -0.96) * fold - 0.22 * impact + 0.1 * guard,
+        (cargoRoll ? -0.57 : -0.96) * fold - 0.22 * impact + 0.1 * guard - 0.135 * dance.kick,
         -0.27 * guard + 0.38 * deflect,
-        0.13 * guard + 0.06 * dance.sway,
+        0.13 * guard + 0.4 * dance.lean,
       )
       collar.position.set(0, -chin, 0).applyQuaternion(collar.quaternion)
       collar.position.y += chin
@@ -690,7 +694,7 @@ export function elf(
           : 0.72 - 0.17 * crouch - 0.092 * glide - 0.44 * seated + 0.06 * kick - 0.084 * push
       torso.position
         .set(
-          0.036 * guard + 0.043 * impact + 0.108 * dance.sway,
+          0.036 * guard + 0.043 * impact + dance.shift,
           mix(
             hips + bob - 0.095 * lunge - 0.084 * weight,
             0.468 + 0.069 * tuck - 0.051 * plant,
@@ -715,7 +719,7 @@ export function elf(
         new V(x, y, z).applyQuaternion(torso.quaternion).add(torso.position)
       const gust = cheering
         ? 0.44 + 0.24 * Math.cos(time * 2.47 + index) + spring * 0.39
-        : Math.max(run, glide, canter)
+        : Math.max(run, glide, canter, 0.46 * dance.knee + 0.22 * dance.lift + 2.8 * dance.hop)
       // The prevailing wind travels down the same axis as the airborne
       // powder. Let the cape stream across the back as the elf turns.
       const squall = inside || cheering || portrait ? 0 : smooth(m.breeze.value.y, 0.025, 0.041)
@@ -746,7 +750,10 @@ export function elf(
       cape.pose.set(
         cheering
           ? -0.514 + lag
-          : (lag - 0.5 * bank) * (1 - tuck) + 0.78 * snap - 0.68 * deflect + 0.84 * acrossWind,
+          : (lag - 0.5 * bank - 1.24 * dance.turn) * (1 - tuck) +
+              0.78 * snap -
+              0.68 * deflect +
+              0.84 * acrossWind,
         billow * (1 - tuck) + 0.54 * snap + 0.36 * impact + 0.38 * wind + 0.26 * tailWind,
         time,
         fall + back + 0.92 * tuck,
@@ -852,7 +859,8 @@ export function elf(
         if (wandLift > 0.001) {
           // The shoulder carries the raised mitten. Keep the light upright
           // while the elf dances underneath it.
-          load.position.lerp(body(0.178, 1.072, 0).add(new V(0.25, 0.418, -0.167)), wandLift)
+          const fist = new V(0.319 - 0.105 * dance.reach, 0.32 + 0.143 * dance.reach, -0.147)
+          load.position.lerp(body(0.178, 1.072, 0).add(fist), wandLift)
           load.rotation.x = mix(load.rotation.x, -0.11, wandLift)
           load.rotation.z = mix(load.rotation.z, -0.12, wandLift)
         }
@@ -1008,10 +1016,14 @@ export function elf(
           (shoes ? 0.135 : 0.112) + air * 0.279,
           sole + 0.073 * air + d * 0.14 * glide,
         )
-        const kickStep = (d < 0 ? dance.left : dance.right) * (skiing ? 0 : shoes ? 0.64 : 1)
-        ankle.x += d * 0.12 * kickStep
-        ankle.y += 0.2 * kickStep
-        ankle.z -= 0.22 * kickStep
+        const lead = dance.foot === d
+        const footLift =
+          dance.hop + (lead ? 0.33 * dance.knee + 0.355 * dance.kick + 0.156 * dance.lift : 0)
+        ankle.y += footLift
+        if (lead) {
+          ankle.x += d * (0.301 * dance.kick + 0.318 * dance.step)
+          ankle.z -= 0.118 * dance.knee + 0.298 * dance.kick + 0.049 * dance.lift
+        }
         if (pivot) {
           const lift = Math.sin(Math.PI * clamp(2 * pivot - Number(d > 0), 0, 1))
           ankle.y += 0.083 * lift
@@ -1110,12 +1122,12 @@ export function elf(
               z - 0.055 * Math.cos(yaw),
               skiing ? 0.19 : shoes ? 0.336 : 0.291,
               skiing ? 1.07 : shoes ? 0.611 : 0.476,
-              0.91 * (1 - air) ** 2 * (1 - kickStep),
+              0.91 * (1 - air) ** 2 * (1 - smooth(footLift, 0, 0.19)),
               skiing ? yaw : yaw + d * 0.087,
             )
           if (skiing && !logLift) stamp?.(x, z, yaw, p, true, d)
           else if (landed && logLift === 0) stamp?.(x, z, yaw + d * 0.087, p, shoes)
-          else if (shoes && cover && run < 0.08 && !logLift)
+          else if (shoes && cover && run < 0.08 && !logLift && footLift < 0.01)
             stamp?.(x, z, yaw + d * 0.087, p, true, d)
         }
         if (ski.visible && !falling) {
@@ -1133,7 +1145,7 @@ export function elf(
             ? new V(d * 0.145, -1, -1).applyAxisAngle(new V(0, 0, 1), -angel.roll)
             : new V(
                 d * (p.horse ? 0.84 : 0.145 + 0.28 * guard + 0.54 * fold),
-                downed ? -1 : riding ? 0.21 : seated + 0.52 * fold,
+                downed ? -1 : riding ? 0.21 : seated + 0.52 * fold + (lead ? dance.knee : 0),
                 -1,
               ),
           p.horse ? 0.366 : 0.326,
@@ -1157,8 +1169,10 @@ export function elf(
             0.01,
             'XYZ',
           )
-        boot.rotation.x += 0.2 * kickStep
-        boot.rotation.y -= d * 0.32 * kickStep
+        if (lead) {
+          boot.rotation.x += 0.185 * dance.knee + 0.73 * dance.kick
+          boot.rotation.y -= d * (0.597 * dance.kick + 0.26 * dance.step)
+        }
         if (roll) boot.rotation.x = mix(boot.rotation.x, (shoes ? -0.44 : -0.67) * tuck, fold)
         if (block) boot.rotation.y -= d * (0.24 * guard + 0.14 * snap)
         if (falling) {
@@ -1252,9 +1266,9 @@ export function elf(
                 .clone()
                 .add(
                   new V(
-                    -0.275 + 0.095 * dance.sway,
-                    0.14 + 0.19 * dance.twist,
-                    -0.28 + 0.1 * dance.sway,
+                    -0.31 - 0.19 * dance.open + 0.091 * dance.reach,
+                    0.025 + 0.132 * dance.open + 0.443 * dance.reach,
+                    -0.274 + 0.18 * dance.open + 0.146 * dance.reach,
                   ),
                 ),
               wandLift,
@@ -1389,9 +1403,11 @@ export function elf(
           yaw,
         )
       shade.position.y = cheering ? 0.006 - hop : (0.046 - p.y) / scale
+      shade.position.x = dance.shift
       shade.position.z = -0.19 * fall
       shade.scale.y = 1 + 2.04 * fall
-      shade.material.opacity = 0.72 + 0.261 * fall - 0.19 * run - 0.21 * Math.min(1, p.y)
+      shade.material.opacity =
+        0.72 + 0.261 * fall - 0.19 * run - 0.21 * Math.min(1, p.y + dance.hop)
     },
   }
 }

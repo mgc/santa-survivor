@@ -37,7 +37,7 @@ import { tune } from '../src/game/rules.ts'
 import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.ts'
 import { requestSaw, sawDelay } from '../src/game/saw.ts'
 import { fireCannon } from '../src/game/cannon-fire.ts'
-import { stepLength } from '../src/stride.ts'
+import { dancePeriod, stepLength } from '../src/stride.ts'
 import { entry, doorstep } from '../src/game/interior.ts'
 import { ice, icePatches } from '../src/game/ice.ts'
 
@@ -1296,6 +1296,80 @@ test('Ore fills the bed in a mound, and both mittens follow the rail during turn
   assert.equal(scene.getObjectsByProperty('name', 'Copper').length, 16)
   frame(6500)
   assert.equal(scene.getObjectsByProperty('name', 'Copper').length, 0)
+})
+
+test('kicks keep the wand in hand, lift both mittens and return the boots to the floor', () => {
+  const scene = new T.Scene()
+  const rig = elf(scene, m, 0)
+  const p = Object.assign(newElf(0), { x: mill.x, z: mill.z + 2 })
+  p.hand = { kind: 'wand', id: 1 }
+  const boots = rig.root.getObjectsByProperty('name', 'Boot')
+  const [left, right] = rig.root.getObjectsByProperty('name', 'Mitten')
+  const limbs = ['Thigh', 'Shin', 'Sleeve', 'Forearm'].flatMap((name) =>
+    rig.root.getObjectsByProperty('name', name),
+  )
+  function frame(age: number, active = true) {
+    const now = 6000 + dancePeriod + age
+    p.activity = { kind: 'wand', at: now, started: 6000, item: 1, job: 3 }
+    m.shadows.begin(p.x, p.z)
+    rig.update(
+      p,
+      now,
+      1 / 60,
+      [p],
+      p.hand,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      0,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      active,
+    )
+  }
+  let high = 0,
+    wide = 0,
+    hands = 0
+  const peaks = [0, 0]
+  for (let i = -36; i <= (dancePeriod * 60) / 1000; i++) {
+    frame((i * 1000) / 60)
+    if (i < 0) continue
+    assert(right.position.distanceTo(rig.load.position) < 1e-5)
+    assert(rig.load.position.y > 1.2)
+    assert(limbs.every((segment) => segment.scale.y < 1.1))
+    const [a, b] = boots.map((boot) => boot.position.y)
+    peaks[0] = Math.max(peaks[0], a)
+    peaks[1] = Math.max(peaks[1], b)
+    high = Math.max(high, Math.min(a, b))
+    wide = Math.max(wide, boots[1].position.x - boots[0].position.x)
+    hands = Math.max(hands, Math.min(left.position.y, right.position.y))
+    if (Math.max(a, b) > 0.4) assert(Math.min(a, b) < 0.13)
+  }
+  assert(peaks.every((y) => y > 0.75))
+  assert(high > 0.23 && hands > 1.6 && wide > 0.51)
+  for (let i = 1; i <= 30; i++) frame(dancePeriod + (i * 1000) / 60, false)
+  assert(boots.every((boot) => boot.position.y < 0.12))
+  assert(rig.load.position.y < 1)
+
+  // The same high beat shortens near the cabinet. Skis stay flat.
+  p.z = mill.z + 1.06
+  const beat = dancePeriod / 8
+  for (let i = 0; i <= 30; i++) frame(2 * dancePeriod + 0.5 * beat - ((30 - i) * 1000) / 60)
+  assert(boots[0].position.y > 0.29 && boots[0].position.y < 0.35)
+  p.z = mill.z + 2
+  p.footwear = { kind: 'skis', id: 2 }
+  for (let n = 1; n <= 4; n++) {
+    frame(2 * dancePeriod + (0.5 + n) * beat)
+    assert(boots.every((boot) => Math.abs(boot.position.y - 0.135) < 1e-5))
+  }
 })
 
 function millView() {

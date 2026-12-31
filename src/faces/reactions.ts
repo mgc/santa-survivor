@@ -110,7 +110,7 @@ function respond(start: number, random: () => number) {
   let watcher: ReturnType<typeof eyeContact>
   let work: ReturnType<typeof station>
   let kill = 0
-  return (s: World, p: Elf, people: Elf[], now: number): Cue => {
+  return (s: World, p: Elf, people: Elf[], now: number, casting: boolean): Cue => {
     if (s.phase === 'freedom' || s.drill === 'won') return { name: 'Grin', tip: 0.115, roll: 0.063 }
     if ((live(s) || s.phase === 'defeat') && freezing(s, p.id)) {
       const age = now - p.hitAt
@@ -179,6 +179,7 @@ function respond(start: number, random: () => number) {
     if (recent(kill, now, 1540)) return { name: 'Smirk', target: threat, roll: -0.094 }
     if (attack || recent(p.chopAt, now, 660)) return { name: 'Focus', target: threat, tip: -0.101 }
     if (threat) return { name: 'Worry', strength: 0.81, target: threat }
+    if (casting) return { name: 'Grin', tip: 0.095 }
     if (work)
       return {
         name: work.doubtful ? 'Doubt' : 'Focus',
@@ -206,7 +207,7 @@ export function reactions(random: () => number = Math.random) {
     closed = 0
   const pose = features.map(() => 0)
   const frame: Acting & { name: Mood } = { pose, eyes: [], pitch: 0, yaw: 0, roll: 0, name: 'Rest' }
-  return (s: World, p: Elf, people: Elf[], now: number) => {
+  return (s: World, p: Elf, people: Elf[], now: number, casting = false) => {
     const reset = id !== p.id || round !== s.round || now < last - 150 || now - last > 1600
     if (reset) {
       id = p.id
@@ -216,7 +217,7 @@ export function reactions(random: () => number = Math.random) {
     }
     const dt = clamp((now - last) * 0.001, 0, 0.16)
     last = now
-    const cue = decide(s, p, people, now)
+    const cue = decide(s, p, people, now, casting)
     const waiting = s.phase === 'waiting' && !p.roaming
     const rate = (k: number) => (reset ? 1 : 1 - Math.exp(-dt * k))
     const faceSpeed = rate(waiting ? 5 : cue.name === 'Alarm' ? 26 : 14)

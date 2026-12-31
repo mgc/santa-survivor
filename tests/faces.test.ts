@@ -282,6 +282,15 @@ test('A successful delivery reaches another client, expires and never rewards a 
   assert(later.pose && !('activity' in later.pose))
 })
 
+test('the elf grins while casting, but a hit still gets an immediate reaction', () => {
+  const { s, a } = crew()
+  const act = reactions()
+  assert.equal(act(s, a, [a], s.now, true).name, 'Grin')
+  a.hitAt = s.now
+  assert.equal(act(s, a, [a], s.now + 32, true).name, 'Alarm')
+  assert.notEqual(act(s, a, [a], s.now + 410, false).name, 'Grin')
+})
+
 test('Only the finishing player smirks, including chain reactions and a falling crow', () => {
   const t = crew()
   const { s, a, b } = t

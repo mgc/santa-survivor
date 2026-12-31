@@ -51,21 +51,62 @@ export function slipPose(p: Partial<Elf>, now: number) {
   return { down, kick, push, brace, tilt }
 }
 
-// The hips move over the planted foot before the opposite boot lifts.
-// A full loop has two steps, one dip per landing and a counter-turn.
-const planted = { sway: 0, twist: 0, bounce: 0, left: 0, right: 0 }
-export const dancePeriod = 960
+// Two high kicks, a side step and a hop back to centre. Lead with the
+// opposite boot on the second half. Time comes from the first accepted
+// cast, so tapping and holding enter on the same downbeat on both screens.
+const beatMs = 450
+export const dancePeriod = 8 * beatMs
+const planted = {
+  foot: 0,
+  knee: 0,
+  kick: 0,
+  step: 0,
+  lift: 0,
+  hop: 0,
+  shift: 0,
+  lean: 0,
+  turn: 0,
+  bounce: 0,
+  open: 0,
+  reach: 0,
+}
 
-export function wandDance(age: number, strength: number) {
+export function wandDance(age: number, strength: number, stride = 1) {
   if (strength < 0.001) return planted
-  const beat = ((age % dancePeriod) / dancePeriod) * 2 * Math.PI
-  const weight = Math.sin(beat)
+  const smooth = MathUtils.smoothstep
+  const beat = (Math.max(0, age) % dancePeriod) / beatMs
+  const side = beat < 4 ? -1 : 1
+  const bar = beat % 4
+  const phase = bar % 1
+  const foot = bar >= 1 && bar < 2 ? -side : side
+  const legs = strength * stride
+  const pulse = Math.sin(Math.PI * phase) ** 2
+
+  // Lead with the knee. Snap the boot forward at the top, fold back
+  // under the knee, then transfer weight before the next kick.
+  const knee = bar < 2 ? smooth(phase, 0, 0.27) * (1 - smooth(phase, 0.61, 0.97)) : 0
+  const kick = bar < 2 ? smooth(phase, 0.16, 0.44) * (1 - smooth(phase, 0.56, 0.81)) : 0
+  const lift = smooth(bar, 2, 2.35) * (1 - smooth(bar, 2.41, 2.76))
+  const plant = smooth(bar, 2.39, 2.94) * (1 - smooth(bar, 3.13, 3.78))
+  const step = smooth(bar, 2.08, 2.69) * (1 - smooth(bar, 3.21, 3.78))
+  // Bring the wide foot back while both feet are off the ground.
+  const air = ((bar - 3.21) * beatMs) / 1000
+  const hop = legs * 0.5 * tune.gravity * Math.max(0, air * (0.26 - air))
+  const up = smooth(bar, 3, 3.32) * (1 - smooth(bar, 3.65, 4))
+  const weight = -foot * (knee + 0.7 * lift) + side * plant
   return {
-    sway: strength * weight,
-    twist: strength * Math.cos(beat),
-    bounce: strength * (0.092 * weight * weight - 0.082),
-    left: strength * MathUtils.smoothstep(weight, 0.15, 1),
-    right: strength * MathUtils.smoothstep(-weight, 0.15, 1),
+    foot,
+    knee: legs * knee,
+    kick: legs * kick,
+    step: legs * step,
+    lift: legs * lift,
+    hop,
+    shift: legs * (0.106 * weight + 0.077 * side * plant),
+    lean: strength * 0.195 * weight,
+    turn: strength * foot * (0.32 * knee - 0.27 * lift),
+    bounce: hop - strength * 0.112 * (1 - pulse),
+    open: strength * (knee - 0.66 * kick + lift),
+    reach: strength * (0.66 * kick + up),
   }
 }
 

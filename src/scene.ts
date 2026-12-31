@@ -481,7 +481,7 @@ export async function build(
           paths,
           dancing,
         )
-        rig.face?.apply(perform[p.i](s, p, actors, now))
+        rig.face?.apply(perform[p.i](s, p, actors, now, dancing))
         rig.wear(crownFor(s, p), cinema ? Infinity : now)
         if (item && item.kind !== 'bow') props.inHand(item, rig.load, dancing ? now : 0)
       }

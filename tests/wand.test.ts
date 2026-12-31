@@ -66,17 +66,36 @@ test('a held wand loops across input refreshes, then a fresh tap starts at the f
   assert.equal(a.activity.started, s.now)
 })
 
-test('the wand dance alternates boots, keeps one planted and repeats without a jump', () => {
-  const quarter = dancePeriod / 4
-  assert.equal(wandDance(quarter, 1).left, 1)
-  assert.equal(wandDance(3 * quarter, 1).right, 1)
+test('held casts repeat a pair of high kicks, a side step and a hop on both sides', () => {
+  const beat = dancePeriod / 8
+  const at = (n: number) => wandDance(n * beat, 1)
+  for (const half of [0, 4]) {
+    const first = at(half + 0.5)
+    const second = at(half + 1.5)
+    assert.equal(first.foot, half ? 1 : -1)
+    assert.equal(first.foot, -second.foot)
+    for (const step of [first, second]) {
+      assert.equal(step.kick, 1)
+      assert(step.shift * step.foot < 0)
+      assert.equal(step.hop, 0)
+    }
+    const wide = at(half + 2.95)
+    assert.equal(wide.step, 1)
+    assert.equal(wide.lift, 0)
+    assert(wide.shift * first.foot > 0.17)
+    const spring = at(half + 3.5)
+    assert.equal(spring.reach, 1)
+    assert(spring.hop > 0.12 && spring.hop < 0.15)
+  }
   const rest = wandDance(0, 0)
   for (let age = 0; age < dancePeriod; age += 5) {
     const step = wandDance(age, 1)
-    assert.equal(step.left * step.right, 0)
-    if (step.left || step.right) assert((step.left - step.right) * step.sway > 0)
+    assert(step.kick <= step.knee && step.open + step.reach <= 1 + 1e-6)
     assert.deepEqual(step, wandDance(age + 3 * dancePeriod, 1))
     assert.deepEqual(rest, wandDance(age, 0))
+    const skis = wandDance(age, 1, 0)
+    assert.equal(skis.kick + skis.hop + skis.knee + skis.step + skis.lift, 0)
+    if (step.step > 0 && step.step < 1) assert(step.lift > 0 || step.hop > 0)
   }
 })
 
