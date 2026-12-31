@@ -37,6 +37,7 @@ import { openingSize } from '../game/planner.ts'
 import type { Elf } from '../game/player.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { canRestart, crownFor, ended, live, maxHealth, online, wornHat, type World } from '../game/world.ts'
+import { santaHits } from './santa-hits.ts'
 import { dayView } from './day.ts'
 import {
   branches,
@@ -295,6 +296,7 @@ export function createHud(
     caption = el('#ending-caption')
   const paper = paperPreference(),
     day = dayView(camera, paper, speaking),
+    showHits = santaHits(camera, el('#santa-hits')),
     waiting = lobbyView(send, camera, speaking),
     flake = snowflake(send),
     review = tally(),
@@ -697,6 +699,8 @@ export function createHud(
     preview?: LobbyPreview,
   ) {
     if (!fps.hidden) updateFps(time)
+    // Keep the final hit alive when the siege HUD gives way to the ending.
+    showHits(s, now, !station.active && !indoors(p))
     if (!s.drill && !state && s.phase === 'working' && now - s.started < 1000) {
       const left = s.days - s.day
       const title = left ? left + 1 + ' days until Christmas!' : 'CHRISTMAS EVE'

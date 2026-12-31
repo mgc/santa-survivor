@@ -291,6 +291,9 @@ export function strike(
   // animal after merging two hits. Both hits were credited at impact.
   if (by && s.enemies.includes(e)) credit(s, by, 'damage', hp - e.hp)
   if (e.kind === 'bear') e.hitBy = by
+  // Record HP actually lost, including the retreat floor. Snow has its
+  // own contact flash, so it carries the number there instead.
+  const santa = e.kind === 'santa' && hp > e.hp
   const wolfDeath = e.kind === 'wolf' && !e.hp
   if (wolfDeath || cue?.kind !== 'snow')
     flash(
@@ -298,11 +301,12 @@ export function strike(
       wolfDeath ? 'wolfDeath' : (cue?.kind ?? 'hit'),
       e,
       from,
-      cue
+      cue || santa
         ? {
             victimId: attacker(from),
             enemyKind: e.kind,
-            ...('weapon' in cue ? { weapon: cue.weapon } : {}),
+            ...(santa ? { damage: hp - e.hp } : {}),
+            ...(cue && 'weapon' in cue ? { weapon: cue.weapon } : {}),
           }
         : undefined,
     )
@@ -374,7 +378,7 @@ function snowContact(s: World, g: Snowball, previous: number) {
   const people = online(s).filter((p) => p.hp && p.id !== g.owner)
   // Sweep a slow tick in short segments so the ball can't skip a body.
   const steps = Math.max(1, Math.ceil(((end - start) * snowballSpeed) / (1000 * snowballRadius)))
-  const pos = throwPoint(g, start, { ...g.from })
+  const pos: Vec & { y: number; santaDamage?: number } = throwPoint(g, start, { ...g.from })
   const last = { ...pos }
   for (let i = 0; i <= steps; i++) {
     const at = start + (end - start) * (i / steps)
@@ -401,7 +405,9 @@ function snowContact(s: World, g: Snowball, previous: number) {
       const source = { ...g.from, owner: g.owner }
       const push = foe.kind === 'wolf' || foe.kind === 'bear' ? 1.6 : 0
       if (push) foe.slide = null
+      const hp = foe.hp
       strike(s, foe, damage, source, push, false, { kind: 'snow' })
+      if (foe.kind === 'santa' && hp > foe.hp) pos.santaDamage = hp - foe.hp
       return pos
     }
     if (
@@ -420,7 +426,10 @@ export function advanceSnowballs(s: World, previous: number) {
     const pos = snowContact(s, g, previous)
     if (!pos) continue
     s.snowballs.splice(i, 1)
-    flash(s, 'snow', pos, g.from, { height: pos.y - elevation(pos.x, pos.z) })
+    flash(s, 'snow', pos, g.from, {
+      height: pos.y - elevation(pos.x, pos.z),
+      ...(pos.santaDamage ? { enemyKind: 'santa', damage: pos.santaDamage } : {}),
+    })
   }
 }
 
@@ -792,6 +801,7 @@ export function advanceArrows(s: World, times: Map<number, number>) {
     }
     flash(s, 'arrowHit', point, source, {
       damage,
+      ...(q && 'kind' in q && q.kind === 'santa' ? { enemyKind: q.kind } : {}),
       shotPower: a.power,
       height: point.y - elevation(point.x, point.z),
       victimId: a.owner,

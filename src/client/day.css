@@ -783,6 +783,29 @@ main:has(#lobby[aria-busy][hidden]) #loading {
 #belt .hurt {
   color: var(--ember);
 }
+#santa-hits {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#santa-hits b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 850 1rem/1 var(--sans);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: #fff4cb;
+  -webkit-text-stroke: 0.1em #46191a;
+  paint-order: stroke fill;
+  text-shadow: 0 0.07em 0 #53141e, 0 0.1em 0.22em #1f101a99;
+  will-change: transform, opacity;
+}
+#santa-hits .heavy {
+  color: #ffd567;
+  -webkit-text-stroke-color: #602017;
+}
 #labels > div,
 #guard,
 #guide,

@@ -100,6 +100,8 @@ test('one delayed hit deals one damage to a single foe without blood or splash d
       s.flashes.map((f) => f.kind),
       ['snow'],
     )
+    assert.equal(s.flashes[0].damage, kind === 'santa' ? 1 : undefined)
+    if (kind === 'santa') assert.equal(s.flashes[0].enemyKind, 'santa')
     const copy = remote.sync()
     assert.equal(copy.enemies.find((e) => e.id === foe.id)?.hp, foe.hp)
     assert.equal(copy.snowballs.length, 0)

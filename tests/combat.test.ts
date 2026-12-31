@@ -5,7 +5,9 @@ import { exposed } from '../src/client/aim.ts'
 import { Trial } from './simulation.ts'
 import { fight } from './scripted-fight.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
-import { weaponStats, bodyRadius, clearShot } from '../src/game/damage.ts'
+import { hitSize } from '../src/client/santa-hits.ts'
+import { beforeStep, MotionStream } from '../src/coop/motion.ts'
+import { strike, weaponStats, bodyRadius, clearShot } from '../src/game/damage.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { clear } from '../src/game/movement.ts'
 import { target, placement } from '../src/game/interaction.ts'
@@ -29,13 +31,47 @@ test('on Easy the siege scales with each elf and a full draw equals one blast', 
       const shots = blasts
       for (let hit = 1; hit <= shots; hit++) {
         assert.equal(s.phase, 'siege')
+        const before = boss.hp
         if (kind === 'bow') t.shoot(0)
         else t.ok('a', 'click', {}, 0, weaponStats[kind].cooldown)
+        const hits = s.flashes.filter((f) => f.enemyKind === 'santa' && f.kind !== 'arrowHit')
+        assert.deepEqual(
+          hits.map((f) => f.damage),
+          [before - boss.hp],
+        )
       }
       assert.equal(boss.hp, s.retreat)
       assert.equal(s.phase, 'freedom')
     }
   }
+})
+
+test('Santa numbers use actual damage, including boosted fractions, defenses and the retreat cap', () => {
+  const t = new Trial()
+  const { s, a } = t
+  const boss = spawnEnemy(s, 'santa', { x: 0, z: 5 })
+  s.retreat = boss.hp - 42
+  const before = beforeStep(s)
+  strike(s, boss, 37.5, a, 0, false, { kind: 'chop', weapon: 'axe' })
+  strike(s, boss, 20, a, 0, true)
+  strike(s, boss, 20, a, 0, true)
+  assert.equal(boss.hp, s.retreat + 1)
+  strike(s, boss, 20, a, 0, false, { kind: 'glance' })
+  assert.equal(boss.hp, s.retreat)
+  const motion = new MotionStream().frame(t.game, 'a', before)!
+  const guest = new Trial()
+  const incoming = new MotionStream()
+  incoming.receive(guest.game, motion, 'b')
+  incoming.receive(guest.game, motion, 'b')
+  for (const view of [s, guest.s]) {
+    const values = view.flashes.filter((f) => f.enemyKind === 'santa' && f.damage)
+    assert.deepEqual(
+      values.map((f) => f.damage),
+      [37.5, 3.5, 1],
+    )
+  }
+  const sizes = [1, 2, 12, 25, 37.5, 54, 81, 170, 1000].map(hitSize)
+  assert(sizes.every((size, i) => i === 0 || sizes[i - 1] < size))
 })
 
 test('Santa scales on either calendar using the last dawn roster', () => {

@@ -1583,7 +1583,8 @@ export function dayView(
       const strike = s.flashes.findLast(
         (f) => f.kind === 'arrowHit' && f.victimId === p.id && f.damage && now - f.at < 480,
       )
-      cursor.dataset.damage = strike ? '−' + strike.damage : ''
+      // Santa's hit already floats above him for the entire crew.
+      cursor.dataset.damage = strike && strike.enemyKind !== 'santa' ? '−' + strike.damage : ''
     } else if (cluster) {
       const pt = project(cluster, cluster.height)
       cursor.style.left = pt.x + 'px'
