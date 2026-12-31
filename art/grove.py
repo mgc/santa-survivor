@@ -474,72 +474,6 @@ for k in range(12):
     )
 F.build("Tuft")
 
-# Timber Run. The three ends share the same cross-section so a bird's toes
-# follow the bark when the body turns. In roost-local coordinates the first
-# knot of each limb sits inside its spruce. Keep these in roostTrees order.
-for i, (tx, tz) in enumerate([(-2.679, 4.134), (1.4, 4.545), (4.044, 3.016)]):
-    G = Clay()
-    d = 1 if tx > 0 else -1
-    points = [
-        (tx, -.132, tz, .229),
-        (tx*.85, -.446, tz*.784, .201),
-        (tx*.579+d*.12, -.687, tz*.52, .161),
-        (tx*.417-d*.088, -.814, tz*.266, .132),
-        (d*.771, -.558, .271, .097),
-        (d*.361, -.447, .008, .082),
-        (d*.223, -.445, 0, .076),
-        (-d*.261, -.445, 0, .076),
-        (-d*.534, -.424, .071, .067),
-        (-d*.787, -.267, .154, .018),
-    ]
-    G.tube(points, 0, lambda t, a: shade(mix("3c2332", "784235", t), .93+.29*cos(5*a+t)), 9, curve=2)
-    G.tube([(x, y+r*.847, z, r*1.067, r*.721) for x, y, z, r in points[:6]],
-           0, lambda t,a: shade(snow, .789+.193*sin(a)), 8, curve=2, ref=(d*.873, 0, -.53))
-    # Raised veins follow the grain as the limb narrows. Their knots and
-    # torn ends show through the gaps left by the snow.
-    for j in range(8):
-        seam = []
-        for k, (x, y, z, r) in enumerate(points[:6]):
-            a = j*tau/8+.114*sin(i+k+.8*j)
-            seam.append((x+r*.955*cos(a)*tz/5, y+r*.916*sin(a),
-                         z-r*.955*cos(a)*tx/5, r*(.074+.036*sin(3*j+k))))
-        G.tube(seam, 0, ["623629","402130","8d4730"][j%3], 5, curve=2)
-    for k in [2, 3, 4, 8]:
-        x, y, z, r = points[k]
-        sign = d if (i+k)%2 else -d
-        cut = 1 if k<4 else .69
-        dx, dz = (.551*cut*sign, -.563*cut) if sign==d else (.674*cut*sign, .304*cut)
-        twist = .184+.104*sin(k*2+i)
-        G.tube([(x, y, z, r*.716),
-                (x+dx*.616, y+twist*.325, z+dz*.51, r*.421),
-                (x+dx, y+twist, z+dz, .018)], 0, oak, 6)
-        G.tube([(x+dx*.51, y+twist*.264, z+dz*.411, r*.27),
-                (x+dx*.817, y+twist*1.287, z+dz*.351, .009)], 0, wood, 5)
-        G.ball((x+dx*.427, y+twist*.242+r*.57, z+dz*.343), (.181, .072, .077),
-               snow, 8, 4, rot(-.713*sign), .147)
-        if k == 8:
-            continue
-        for j in range(6):
-            f = j/6
-            u, v = x+dx*(.316+.54*f), z+dz*(.316+.54*f)
-            a = d*(2.07*j+.13)
-            G.tube([(u, y+twist*.32, v, .017),
-                    (u+.081*sin(a), y-.081, v+.072*cos(a), .068),
-                    (u+.117*sin(a+.91), y-.208, v+.132*cos(a+.91), .006)],
-                   0, "20504b", 5)
-            G.tube([(u, y+twist*.34, v, .044),
-                    (u+.114*sin(a), y-.057, v+.101*cos(a), .095),
-                    (u+.25*sin(a), y-.178-.117*sin(j), v+.22*cos(a), .004)], 0,
-                   choice(["164142","1d343e","274541","133045"]), 5, smooth=False)
-        for j in range(2):
-            x += .078*sign
-            G.tube([(x, y-.066, z, .039), (x+.016, y-.24-rand(.024,.191), z, .002)],
-                   0, ice, 5, smooth=False)
-    G.tube([(-d*.244,-.384,0,.026),(-d*.437,-.367,.028,.065),
-            (-d*.614,-.332,.093,.012)],0,snow,7)
-    G.build("CrowRoost"+str(i))
-
-
 # Blue-black corvid, posed facing -Z. Each wing has its own wrist joint
 # and fan of separated primary feathers. A darker underside keeps the
 # silhouette readable when the primaries turn into the sky on an upstroke.
@@ -607,8 +541,7 @@ G.tube([(0,.008,.006,.066,.019),(0,.014,-.082,.05,.016),
 G.tube([(0,.012,.008,.026),(0,.028,-.064,.017),(0,.018,-.122,.005)],0,"ff884f",6)
 G.build("CrowJaw")
 
-# Folded hocks and curled opposing claws. The bark is 0.076 m in radius,
-# its center .445 m below the bird's origin. Toes straddle the bare patch.
+# Folded hocks and opposing claws curl into the snow on the arch.
 G = Clay()
 for s in [-1,1]:
     x = .097*s

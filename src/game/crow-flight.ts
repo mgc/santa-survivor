@@ -3,17 +3,19 @@ import { clear } from './movement.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
 import { elfSupport, snowCover, snowDepth } from './snowpack.ts'
-import { elevation, timber } from './terrain.ts'
-import { bench, onYard, forest, worktop } from './yard.ts'
-import { cutHeight } from './timber.ts'
+import { elevation } from './terrain.ts'
+import { arch, bench, obstacles, onYard, worktop } from './yard.ts'
 import type { Crow, FallenCrow, World } from './world.ts'
 
-// Heights throughout are body centres relative to the snow under the bird.
-const branches = [
-  { dx: 0.033, dz: 4.926, y: 3.87, yaw: 2.56 },
-  { dx: 0.414, dz: 4.738, y: 4.32, yaw: -2.93 },
-  { dx: 1.142, dz: 4.914, y: 3.71, yaw: -2.44 },
+// Top of the two snowy shoulders and the central spray on SpruceGate.
+// The pivot is 37 cm above the claws. The arch has one level base even
+// when the terrain directly under a bird slopes away.
+const seats = [
+  { dx: -2.2, dz: 0.1, top: 6.27, yaw: 2.48 },
+  { dx: 0.06, dz: 0.2, top: 8.04, yaw: -2.94 },
+  { dx: 2.2, dz: 0.1, top: 6.27, yaw: -2.43 },
 ]
+export const timberRadius = 12
 export let crowRoosts: (Vec & { y: number; yaw: number })[]
 // The two flocks can be in flight at the same time. Each bird keeps its
 // own ID for hits, arrows, dropped bodies and the client-side model.
@@ -24,32 +26,21 @@ export const benchEntries = [-1, 0, 1].map((lane) => ({
   yaw: 0,
 }))
 export const benchCrow = (c: Crow) => c.id >= crowRoosts.length
-export const crowSlots = branches.length + benchEntries.length
-// Each painted roost starts inside one of these three spruces (grove.py).
-export let roostTrees: typeof forest
+export const crowSlots = seats.length + benchEntries.length
 export let ridgeOrbit: Vec
-let stumps: typeof crowRoosts
+let trunks: typeof obstacles
 onYard(() => {
-  ridgeOrbit = { x: timber.x + 1.35, z: timber.z - 0.48 }
-  roostTrees = forest.slice(0, branches.length)
-  // Keep each painted branch embedded in its own tree. Its origin is
-  // the bird's position, which is relative to the snow under the tip.
-  crowRoosts = roostTrees.map((tree, i) => {
-    const { dx, dz, y, yaw } = branches[i]
-    const x = tree.x + dx
-    const z = tree.z + dz
-    return { x, z, y: y + elevation(tree.x, tree.z) - elevation(x, z), yaw }
+  ridgeOrbit = { x: arch.x, z: arch.z }
+  const base = elevation(arch.x, arch.z)
+  crowRoosts = seats.map(({ dx, dz, top, yaw }) => {
+    const x = arch.x + dx
+    const z = arch.z + dz
+    return { x, z, y: base + top + 0.37 - elevation(x, z), yaw }
   })
-  stumps = roostTrees.map(({ x, z }, i) => ({ x, z, y: cutHeight + 0.37, yaw: crowRoosts[i].yaw }))
+  trunks = obstacles.filter((b) => b.site !== 'arch' && b.h > 4 && dist(arch, b) < 9)
 })
-export function roostCut(s: World, i: number, now = s.now) {
-  const { id } = roostTrees[i]
-  const fall = s.timber[id]?.fall
-  return s.patches[id] === 0 || (!!fall && (fall.settled || now >= fall.at))
-}
 export function crowHome(c: Crow) {
-  if (benchCrow(c)) return benchEntries[c.id - crowRoosts.length]
-  return c.stump ? stumps[c.id] : crowRoosts[c.id]
+  return benchCrow(c) ? benchEntries[c.id - crowRoosts.length] : crowRoosts[c.id]
 }
 export const crowDiveMs = 1200
 export const climbMs = 1010
@@ -87,9 +78,25 @@ export function crowPosition(c: Crow, at: number, s?: World) {
   const center = c.orbit ?? ridgeOrbit
   const inside = indoors(center)
   const workshop = benchCrow(c)
-  const x = center.x + (workshop ? 2.35 : inside ? 1.95 : 5.35) * Math.cos(angle)
-  const z = center.z + (workshop ? 1.55 : inside ? 0.92 : 2.2) * Math.sin(angle)
-  const y = (inside || workshop ? 3.12 : 5.45) + (workshop ? 0.22 : 0.46) * Math.sin(2 * angle + c.id)
+  const dx = (workshop ? 2.35 : inside ? 1.95 : c.orbit ? 5.35 : 5.9) * Math.cos(angle)
+  const dz = (workshop ? 1.55 : inside ? 0.92 : c.orbit ? 2.2 : 5.1) * Math.sin(angle)
+  let scale = 1
+  if (!c.orbit) {
+    // Bank inside the nearest trunks. Ease in early so the wings never
+    // snap to a different side of a tree as the clock advances.
+    const lane = { x: center.x + dx, z: center.z + dz }
+    const radius = Math.hypot(dx, dz)
+    for (const b of trunks) {
+      const inner = Math.max(2.65, dist(center, b) - b.w - 1.45)
+      const ease = smooth((dist(lane, b) - 1.05) / 2.5)
+      scale = Math.min(scale, mix(inner / radius, 1, ease))
+    }
+  }
+  const x = center.x + scale * dx
+  const z = center.z + scale * dz
+  const y =
+    (inside || workshop ? 3.12 : c.orbit ? 5.45 : 6.7) +
+    (workshop ? 0.22 : 0.46) * Math.sin(2 * angle + c.id)
   if (workshop && c.transit) return porchFlight(c, at, { x, y, z })
   if (c.transit && at < c.end) {
     const { from, viaDoor } = c.transit
@@ -126,8 +133,12 @@ export function crowPosition(c: Crow, at: number, s?: World) {
     }
     const tx = c.mark ? mix(c.aim.x, c.mark.x, lock) : c.aim.x
     const tz = c.mark ? mix(c.aim.z, c.mark.z, lock) : c.aim.z
-    const px = mix(x, tx, w) + lead * Math.sin(yaw)
-    const pz = mix(z, tz, w) - lead * Math.cos(yaw)
+    // A detour peaks halfway to the mark. Its velocity also goes to
+    // zero at both ends, preserving a smooth intercept and climb.
+    const bow = c.bend ? c.bend[t < 0 ? 0 : 1] * Math.sin(Math.PI * t) ** 2 : 0
+    const course = bow ? bearing(center, c.aim) : 0
+    const px = mix(x, tx, w) + lead * Math.sin(yaw) + bow * Math.cos(course)
+    const pz = mix(z, tz, w) - lead * Math.cos(yaw) + bow * Math.sin(course)
     // Use the snow at the locked time even for a predicted intercept.
     // Aim at the braced elf, keeping the claws clear of an intervening crest.
     const cover = s && !inside ? snowCover(s, c.hitAt) : 0
@@ -136,16 +147,16 @@ export function crowPosition(c: Crow, at: number, s?: World) {
     const low = mix(y, 1.18 + rise, workshop ? smooth(1 - Math.abs(t) / 0.32) : w)
     return { x: px, z: pz, y: Math.max(low, snowDepth(px, pz, cover) + 0.34) }
   }
-  // Launch south through the gap between the logging trees. Only bank
-  // into the orbit once the wings are clear of the tips of the boughs.
+  // Lift clear of the arch before banking across its crown. Reverse the
+  // same curve to flare the wings and settle on the original footing.
   const progress = clamp((at - c.start) / (c.end - c.start), 0, 1)
   const t = c.mode === 'rise' ? progress : 1 - progress
-  const out = smooth(t / 0.57)
-  const bank = smooth((t - 0.3) / 0.7)
+  const out = smooth(t / 0.46)
+  const bank = smooth((t - 0.22) / 0.78)
   return {
     x: mix(home.x, x, bank),
-    z: mix(home.z + 3.72 * out, z, bank),
-    y: mix(home.y + 1.48 * out, y, bank) + 0.5 * c.id * Math.sin(Math.PI * t) ** 2,
+    z: mix(home.z + 1.72 * out, z, bank),
+    y: mix(mix(home.y, 9.8, out), y, bank),
   }
 }
 

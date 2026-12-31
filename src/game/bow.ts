@@ -253,7 +253,8 @@ export function trace(s: World, a: Arrow, start: number, end: number) {
     }
     // Both the sight and the room sample the bird at the instant the
     // arrow crosses it. A slow frame must not freeze a bird at tick end.
-    if (h < 8)
+    // Include the high central spray and the climb over the arch.
+    if (h < 11)
       for (const c of s.crows) {
         const { x, y, z } = crowPosition(c, a.at + Math.max(0, ms), s)
         if ((pt.x - x) ** 2 + (pt.z - z) ** 2 > 0.36 ** 2) continue

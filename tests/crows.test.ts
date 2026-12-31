@@ -2,7 +2,7 @@ import { replica } from './replica.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { threat } from '../src/client/signs.ts'
-import { benchCrow } from '../src/game/crow-flight.ts'
+import { benchCrow, timberRadius } from '../src/game/crow-flight.ts'
 import {
   Flock,
   benchRadius,
@@ -14,14 +14,15 @@ import {
 } from '../src/game/crows.ts'
 import { bearing, dist } from '../src/game/geometry.ts'
 import { shotTargets } from '../src/game/damage.ts'
-import { free } from '../src/game/movement.ts'
+import { clear, free } from '../src/game/movement.ts'
+import { positionForPractice } from '../src/game/practice.ts'
 import { tune } from '../src/game/rules.ts'
 import { builtIn } from '../src/game/tuning.ts'
 import { newWorld } from '../src/game/world.ts'
-import { bench, timber } from '../src/game/yard.ts'
+import { arch, bench, timber } from '../src/game/yard.ts'
 import { Trial, trialMap } from './simulation.ts'
 
-// A clear orbit around all three trees, including the full wingspan.
+// A clear approach trail from the south side of the arch.
 trialMap(0)
 
 function ridge() {
@@ -214,7 +215,7 @@ test('an arrow hits the first target in range and cannot pass through an elf or 
   s.defenses = []
   assert.deepEqual(shotTargets(s, a, 'sword'), [])
   const view = replica(t.game)
-  t.shoot(a.yaw - 0.045, 0.637)
+  t.shoot(a.yaw - 0.045, 0.98, 440)
   assert.deepEqual(
     s.crows.map((c) => c.id),
     [0, 2],
@@ -236,7 +237,7 @@ test('a shotgun can hit multiple birds in its spread and a shot cancels a commit
   const { s, a } = t
   const [left, right] = crowRoosts
   const center = { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 }
-  t.by('a', center, 0, 8)
+  t.by('a', center, 0, 5)
   a.hand = { id: ++s.serial, kind: 'shotgun' }
   t.ok('a', 'click', {}, bearing(a, center))
   assert.deepEqual(
@@ -326,10 +327,10 @@ test('dawn, not attendance, determines the flock across replays without changing
   }
 })
 
-test('all three branches lead to staggered, clocked flights, then a smooth return to the same trees', () => {
+test('staggered flights lift off and return smoothly to the same seats on the arch', () => {
   const t = ridge(),
     { s, a } = t
-  t.by('a', timber, 0, 11)
+  t.by('a', arch, 0, timberRadius + 1)
   t.step(90)
   for (const c of s.crows) {
     assert.equal(c.mode, 'perch')
@@ -347,7 +348,7 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
   const { sync } = replica(t.game)
   let changes = 0
   for (let i = 0; i < 13 * tune.hz; i++) {
-    if (i === 8 * tune.hz) t.by('a', timber, 0, 11)
+    if (i === 8 * tune.hz) t.by('a', arch, 0, timberRadius + 1)
     const previous = s.crows
     const before = structuredClone(previous)
     t.step()
@@ -360,8 +361,8 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
       const p = crowPose(c, s.now)
       assert.deepEqual(p, crowPose(view.crows[c.id], s.now))
       assert([p.x, p.y, p.z, p.yaw, p.bank, p.pitch].every(Number.isFinite))
-      assert(p.y >= 1.17 && p.z < timber.z + 9)
-      assert(free(p, 1.05, s), 'a wing struck a tree')
+      assert(p.y >= 1.17 && dist(p, arch) <= timberRadius)
+      assert(free(p, p.y > 2 ? 0.7 : 0.31, s, 'arch'), 'a wing struck a tree')
       assert(dist(p, crowPose(before[c.id], s.now - 1000 / tune.hz)) < 0.65)
     }
     for (const f of s.flashes.filter((f) => f.at === s.now)) {
@@ -392,11 +393,53 @@ test('all three branches lead to staggered, clocked flights, then a smooth retur
   assert.equal(s.crows[0].mode, 'rise')
 })
 
+test('crow practice keeps ten firing positions clear of trees on bends in the trail', () => {
+  for (const seed of [0, 1, 26, 45]) {
+    const t = new Trial(10, 628, 'easy', 5, seed)
+    const crew = Object.values(t.s.players)
+    for (const p of crew) {
+      positionForPractice(p, 'crows')
+      assert(free(p, tune.radius))
+      assert(crowRoosts.every((q) => clear(p, q)))
+      assert(crew.every((q) => q === p || q.i > p.i || dist(p, q) > tune.radius * 2))
+    }
+  }
+})
+
+test('the arch is defended from underneath and on every side, even behind a tree', () => {
+  // On seed 19 an oak blocks the direct approach from the west.
+  for (const seed of [0, 1, 19]) {
+    for (const [x, z] of [
+      [0, 0],
+      [0, -10],
+      [0, 10],
+      [-11.84, 0],
+      [10, 0],
+    ]) {
+      const t = new Trial(2, 628, 'easy', 5, seed)
+      t.next()
+      const p = t.by('a', arch, x, z)
+      assert(free(p, 0.4, t.s))
+      t.step()
+      assert.equal(threat(t.s, p), 'Angry crows')
+      waitFor(t, () => !!dive(t)?.mark)
+      const flight = dive(t)!
+      for (let at = flight.start; at <= flight.end; at += 16) {
+        const q = crowPose(flight, at)
+        assert(free(q, 0.2, t.s, 'arch'), 'a low pass intersected a trunk')
+      }
+      waitFor(t, () => p.hp < 100)
+      assert.equal(p.hp, 85)
+    }
+  }
+})
+
 test('a dive follows a moving runner, then commits soon enough for a late dodge or jump', () => {
   assert.equal(crowDamage, 15)
   for (const strategy of ['straight', 'turn', 'jump', 'shoes'] as const) {
     const t = ridge(),
       { s, a } = t
+    t.by('a', arch, 0, 7.2)
     if (strategy === 'shoes') {
       s.owned.push('walk')
       a.footwear = { kind: 'shoes', id: ++s.serial }
@@ -487,7 +530,7 @@ test('the same three birds take turns across six elves even inside overlapping p
   const { s } = t
   for (const [i, id] of t.ids.entries()) {
     const angle = (i * Math.PI) / 3
-    t.by(id, timber, 1 + 1.24 * Math.cos(angle), 1.24 * Math.sin(angle))
+    t.by(id, arch, 1.24 * Math.cos(angle), -7 + 1.24 * Math.sin(angle))
   }
   const hits: [string, number][] = []
   for (let i = 0; i < 16 * tune.hz && hits.length < t.ids.length; i++) {

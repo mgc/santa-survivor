@@ -419,7 +419,8 @@ for (const inside of [true, false])
     () => {
       const t = new Trial()
       const id = makeRecorder(t)
-      t.by('a', spawn[0], 0, 0)
+      // Start beyond earshot even with the flock closer to the yard.
+      t.by('a', { x: -16, z: 19 }, 0, 0)
       t.s.crows = [0, 1, 2].map(perched)
       play(t, id)
       assert(t.s.crows.every((c) => c.mode === 'perch'))

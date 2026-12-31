@@ -5,7 +5,7 @@ import { practiceKits, melee } from '../src/game/duel.ts'
 import { craftedWeapons } from '../src/game/items.ts'
 import { shotgun } from '../src/game/shotgun.ts'
 
-const game = await browserGame({ practice: true })
+const game = await browserGame({ practice: true, mapSeed: 45 })
 const d = await driver(game, { audio: true })
 try {
   const red = await d.open(game.url, 0)
@@ -210,6 +210,8 @@ try {
   await page.locator('.duel-actions').filter({ hasText: 'Hold to draw' }).waitFor()
   for (const shooter of [red, blue]) {
     await start()
+    await shooter.page.bringToFront()
+    await shooter.page.locator('.duel-menu').waitFor({ state: 'hidden' })
     // Aim up and to the left. Use only the visible ring to time the
     // release, with no access to flight coordinates or future positions.
     if (shooter === red) {
@@ -217,11 +219,17 @@ try {
       await freeMouse(red)
       await page.mouse.move(640, 410)
       await page.mouse.down()
-      await page.mouse.move(443, 166, { steps: 18 })
+      await page.waitForSelector('#dot.archery')
+      await page.mouse.move(520, 181, { steps: 18 })
       await page.waitForSelector('#dot.archery.full.tracking')
       await page.mouse.up()
       await checkArrow(before)
-    } else await key(shooter, 'c')
+    } else {
+      // The shoulder birds are close enough for a centred blast to
+      // clear the arch. Clip just the right-hand one with the spread.
+      await look(shooter, 0.47)
+      await key(shooter, 'c')
+    }
     await agree(
       d.crew,
       (a) => a.s.crows.length === 2 && a.s.trial.score === 1 && a.s.corpses.length === 1,
@@ -234,7 +242,7 @@ try {
     for (const a of d.crew)
       assert.deepEqual(
         a.s.crows.map((c) => c.id),
-        shooter === red ? [1, 2] : [0, 2],
+        shooter === red ? [1, 2] : [0, 1],
       )
     if (shooter === red) {
       // Keep the same aim. The two remaining birds will cross it in turn.

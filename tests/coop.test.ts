@@ -23,6 +23,7 @@ import {
   oreVeins,
   stickTrees,
   smallTrees,
+  patches,
   type Patch,
 } from '../src/game/yard.ts'
 import { createDoc, Projection, type GameDoc } from '../src/coop/state.ts'
@@ -659,7 +660,11 @@ test('concurrent trimmings on the delivery tree merge, and the last cut drops ju
   assert.equal(late.projection.changes(late.replica).length, 0)
 })
 
-for (const tree of [timberSites[0], smallTrees.values().next().value!])
+// Cone trees have their own drop and replication checks.
+const plainSpruce = [...smallTrees.values()].find(
+  (tree) => !patches.some((p) => p.trunk?.id === tree.id),
+)!
+for (const tree of [timberSites[0], plainSpruce])
   test(tree.id + ' concurrent felling, a new coordinator and a contested last piece converge', () =>
     concurrentFelling(tree),
   )

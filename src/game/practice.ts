@@ -6,7 +6,8 @@ import { crowRoosts, perched } from './crows.ts'
 import type { Action, Elf } from './player.ts'
 import { online } from './world.ts'
 import { bearing } from './geometry.ts'
-import { timber, valley } from './terrain.ts'
+import { valley } from './terrain.ts'
+import { arch } from './yard.ts'
 import { resolve } from './movement.ts'
 
 export class Sparring extends Shift {
@@ -127,8 +128,15 @@ export class Practice {
 }
 export function positionForPractice(p: Elf, kind: (typeof trials)[number]) {
   const ridge = kind === 'crows'
-  p.x = (ridge ? timber.x + 1 : 0) + [0, 2, -2, 4, -4, 1, -1, 3, -3, 5][p.i]
-  p.z = (ridge ? timber.z + 1 : 8) + (p.i >= 5 ? 2 : 0)
+  if (ridge) {
+    // Stay on the straight part of the trail. Further downhill a bend
+    // can put a tree right between the archer and the birds.
+    p.x = arch.x + [0, 1, -1, 2, -2][p.i % 5]
+    p.z = arch.z + (p.i < 5 ? 5.1 : 3.5)
+  } else {
+    p.x = [0, 2, -2, 4, -4, 1, -1, 3, -3, 5][p.i]
+    p.z = 8 + (p.i >= 5 ? 2 : 0)
+  }
   resolve(p)
-  p.yaw = p.face = ridge ? 0 : bearing(p, { x: 0, z: 0 })
+  p.yaw = p.face = bearing(p, ridge ? arch : { x: 0, z: 0 })
 }

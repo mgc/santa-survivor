@@ -8,7 +8,7 @@ import {
   crowPosition,
   crowRoosts,
   ridgeOrbit,
-  roostCut,
+  timberRadius,
 } from './crow-flight.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
@@ -20,8 +20,8 @@ import { stationAt } from './interaction.ts'
 import { clear, free } from './movement.ts'
 import { hearsRecorder, recorderLure, type Elf } from './player.ts'
 import { tune } from './rules.ts'
-import { deck, timber } from './terrain.ts'
-import { bench } from './yard.ts'
+import { deck, elevation } from './terrain.ts'
+import { arch, bench } from './yard.ts'
 import { online, type Crow, type World } from './world.ts'
 
 export { crowDiveMs, crowPose, crowRoosts } from './crow-flight.ts'
@@ -33,23 +33,25 @@ const takeoff = [0, 310, 560]
 const ascent = [1520, 1250, 1380]
 
 export const perched = (id: number): Crow => ({ id, mode: 'perch', epoch: 0, start: 0, end: 0 })
-function home(id: number, s?: World) {
-  const c = perched(id)
-  if (s && roostCut(s, id)) c.stump = true
-  return c
-}
 
-const inRange = (p: Vec) => p.z <= timber.z + 9 && dist(p, timber) <= 13.7
+const inRange = (p: Vec) => dist(p, arch) <= timberRadius
 
-function openFlight(leg: Crow, s: World) {
+function openFlight(leg: Crow, s: World, start = leg.start, end = leg.end) {
   // Don't aim through tree trunks, the trail sign or a placed barricade.
   // Give birds room to open their wings except at the low part of the pass.
-  for (let t = leg.start; t <= leg.end; t += 75 / (leg.speed ?? 1)) {
+  for (let t = start; t <= end; t += 75 / (leg.speed ?? 1)) {
     const q = crowPosition(leg, t)
     if (leg.orbit && q.y > 2) continue
-    if (!free(q, q.y < 2 ? 0.32 : 0.75, s)) return false
-    if (crowRoosts.some((r, i) => Math.abs(r.y - q.y) < 1 && dist(r, q) < 1.45 && !roostCut(s, i)))
-      return false
+    if (!free(q, q.y < 2 ? 0.32 : 0.75, s, 'arch')) return false
+    // The trunks bend toward one another. A clear line on the ground
+    // can still go through the timber high above the middle of the trail.
+    if (Math.abs(q.z - arch.z) < 1.2) {
+      const height = q.y + elevation(q.x, q.z) - elevation(arch.x, arch.z)
+      const side = Math.abs(q.x - arch.x)
+      if (height > 4.8 && side < 3.6) return false
+      const span = arch.halfSpan - Math.max(0, height - 2.7) * 0.46
+      if (Math.hypot(side - span, q.z - arch.z) < 1.23) return false
+    }
   }
   return true
 }
@@ -170,7 +172,17 @@ class Dives {
           hitAt,
           aim: { x: target.x, z: target.z },
         }
-        if (!openFlight(leg, s)) continue
+        if (!openFlight(leg, s)) {
+          if (c.orbit) continue
+          // Entry and exit can need different sides of a trunk. Sample
+          // each independently, and send only the two offsets to peers.
+          const bends = [0, 2, -2, 3.6, -3.6, 5, -5]
+          const approach = bends.find((n) => openFlight({ ...leg, bend: [n, 0] }, s, now, hitAt))
+          if (approach === undefined) continue
+          const exit = bends.find((n) => openFlight({ ...leg, bend: [0, n] }, s, hitAt, leg.end))
+          if (exit === undefined) continue
+          leg.bend = [approach, exit]
+        }
         replace(leg)
         flash(s, 'caw', crowPosition(c, now), undefined, { crowId: c.id })
         this.tracking = target.id
@@ -214,7 +226,7 @@ export class Flock {
     if (day < 2 || day >= (s?.days ?? 5)) return []
     // Keep existing flock days and leave the bottom 20% of rolls quiet.
     return this.ridgeRoll() >= (100 - (s ? rulesFor(s).crowChance : 80)) / 100
-      ? crowRoosts.map((_, i) => home(i, s))
+      ? crowRoosts.map((_, i) => perched(i))
       : []
   }
 
@@ -305,16 +317,8 @@ export class Flock {
       if (birds.some((c) => c.end > now)) return birds
       birds = birds.map(({ transit, ...c }) => c)
     }
-    // A felled roost becomes a lower landing spot, including on later days.
-    if (
-      birds.some(
-        (c) => (c.mode === 'perch' || c.mode === 'return') && !c.stump && roostCut(s, c.id),
-      )
-    ) {
-      birds = birds.map((c) => (roostCut(s, c.id) ? { ...c, stump: true } : c))
-    }
     if (!this.wakeAt && birds.every((c) => c.mode === 'perch')) {
-      if (!nearby.some((p) => birds.some((c) => dist(p, crowHome(c)) <= 10.2))) return birds
+      if (!nearby.length) return birds
       this.wakeAt = now
       this.ridge.nextDive = now + 1990 / speed
     }
@@ -336,7 +340,7 @@ export class Flock {
         })
         flash(s, 'caw', crowHome(c), undefined, { crowId: id })
       } else if (mode === 'return' && now >= c.end) {
-        replace(home(id, s))
+        replace(perched(id))
       }
     }
     birds = this.ridge.update(s, birds, nearby, speed)
@@ -345,7 +349,6 @@ export class Flock {
       return birds.map((c): Crow => ({
         ...c,
         mode: 'return',
-        ...(roostCut(s, c.id) ? { stump: true } : {}),
         start: now,
         end: now + (1780 + c.id * 165) / speed,
       }))

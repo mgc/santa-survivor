@@ -5,9 +5,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { crowPose, crowRoosts, crowDiveMs } from '../src/game/crows.ts'
-import { fell } from '../src/game/timber.ts'
-import { Flock } from '../src/game/crows.ts'
-import { crowFall, restingHeight, roostTrees } from '../src/game/crow-flight.ts'
+import { arch, smallTrees } from '../src/game/yard.ts'
+import { crowFall, restingHeight } from '../src/game/crow-flight.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { snowCover } from '../src/game/snowpack.ts'
 import { newWorld, type Crow, type World } from '../src/game/world.ts'
@@ -97,58 +96,18 @@ test('a shot bird falls from its current pose and comes to rest on the snow unti
   }
 })
 
-test('a roost follows its falling spruce, then crows perch on the stump', () => {
-  const s = newWorld()
-  const { scene, frame } = inspect()
-  const p = roostTrees[0]
-  const branch = scene.getObjectByName('CrowRoost0')!
-  const origin = branch.position.clone()
-  const bite = { at: 500, notch: 0 }
-  const fall = fell(p, bite, ++s.serial, 1200)
-  s.timber[p.id] = { ...bite, fall }
-  s.patches[p.id] = 3
-  frame([], fall.at, [], s)
-  assert(branch.visible && branch.position.distanceTo(origin) < 0.001)
-  frame([], fall.impact - 180, [], s)
-  assert(branch.visible && branch.position.distanceTo(origin) > 1)
-  frame([], fall.impact, [], s)
-  assert(!branch.visible)
-  delete s.timber[p.id]
-  s.now = fall.end + 1
-  s.patches[p.id] = 0
-  const birds = new Flock(628).dawn(2, s)
-  assert.equal(birds.length, 3)
-  assert(birds[0].stump && !birds[1].stump)
-  frame(birds, s.now, [], s)
-  assert(!branch.visible)
-  const pose = crowPose(birds[0], s.now)
-  assert(pose.x === p.x && pose.z === p.z && Math.abs(pose.y - 0.97) < 0.001)
-  frame([], 0, [], newWorld())
-  assert(branch.visible && branch.position.distanceTo(origin) < 0.001)
-})
-
-test('Standing spruces support the empty perches, and idle crows keep their toes on the bark', () => {
-  const { scene, birds, frame } = inspect()
+test('all three crows stand on the arch itself, with their claws planted in the snow', async () => {
+  const { birds, frame } = inspect()
   frame([], 0)
   assert.equal(birds.length, 3)
   assert(birds.every((b) => !b.visible))
-  const branches = birds.map((_, i) => scene.getObjectByName('CrowRoost' + i)!)
-  for (const [i, branch] of branches.entries()) {
-    assert(branch.visible)
-    const trunk = roostTrees[i]
-    const coords = m.geometry(branch.name).getAttribute('position')
-    const tip = new T.Vector3()
-    let base = Infinity,
-      top = -Infinity
-    for (let j = 0; j < coords.count; j++) {
-      tip.fromBufferAttribute(coords, j)
-      if (Math.abs(tip.x) < 0.18 && Math.abs(tip.z) < 0.086) top = Math.max(top, tip.y)
-      tip.applyMatrix4(branch.matrixWorld)
-      base = Math.min(base, Math.hypot(tip.x - trunk.x, tip.z - trunk.z))
-    }
-    assert(base < 0.215, 'branch starts inside the trunk')
-    assert(Math.abs(top + 0.369) < 0.009, 'bare patch directly under the toes')
-  }
+  assert(![...m.meshes.keys()].some((name) => name.startsWith('CrowRoost')))
+  for (let i = 0; i < 3; i++) assert(!smallTrees.has('forest' + i))
+  const file = await readFile(new URL('../public/models/landmarks.glb', import.meta.url))
+  const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  scene.position.set(arch.x, elevation(arch.x, arch.z), arch.z)
+  scene.updateMatrixWorld()
+  const gate = ['SpruceGate', 'ArchSprays'].map((name) => scene.getObjectByName(name)!)
   frame(resting, 1000)
   const feet = birds.map((b) => b.getObjectByName('CrowClaws')!)
   const grips = feet.map((f) => f.matrixWorld.clone())
@@ -157,21 +116,12 @@ test('Standing spruces support the empty perches, and idle crows keep their toes
   for (const [i, f] of feet.entries()) {
     assert(f.matrixWorld.equals(grips[i]), 'a look around leaves the feet planted')
     assert(span[i].x < 1.1 && span[i].z < 1.5)
-    const toes = m.geometry(f.name).getAttribute('position')
-    const p = new T.Vector3()
     for (const side of [-1, 1]) {
-      let front = 0,
-        back = 0
-      for (let j = 0; j < toes.count; j++) {
-        p.fromBufferAttribute(toes, j).applyMatrix4(f.matrixWorld)
-        branches[i].worldToLocal(p)
-        if (p.x * side < 0 || p.y > -0.406) continue
-        const distance = Math.hypot(p.z, p.y + 0.445)
-        assert(Math.abs(distance - 0.076) < 0.026, 'toe hugs the cylindrical twig')
-        if (p.z < 0) front++
-        else back++
-      }
-      assert(front && back, 'each foot grips both sides of the branch')
+      const foot = new T.Vector3(0.097 * side, -0.219, -0.009).applyMatrix4(f.matrixWorld)
+      const ray = new T.Raycaster(foot.clone(), new T.Vector3(0, -1, 0))
+      ray.ray.origin.y += 0.5
+      const snow = ray.intersectObjects(gate)[0]
+      assert(snow && Math.abs(snow.point.y - foot.y) < 0.065, 'both feet touch the arch')
     }
   }
 })

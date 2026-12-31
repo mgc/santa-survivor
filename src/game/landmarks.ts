@@ -132,9 +132,11 @@ export function landmarks(v: Valley, chest: Vec) {
     cliffs.push([p.x, p.z, w, d, h])
   }
 
-  // Each roost mesh extends to a trunk on the uphill side. Translate
-  // the branch and its stump together if another pass is in the way.
-  const roosts = [-5.25, 0, 6.4].map((x) => place(shifted(timber, x, -10.34 + roll()), 1.92, 4.36))
+  // Keep these three clearings uphill of Timber Run. Existing maps rely on
+  // the reservations and the random stream for all subsequent landmarks.
+  const clearings = [-5.25, 0, 6.4].map((x) =>
+    place(shifted(timber, x, -10.34 + roll()), 1.92, 4.36),
+  )
   const redwoods = [
     [5.5, 7],
     [-7.9, -0.55],
@@ -291,9 +293,9 @@ export function landmarks(v: Valley, chest: Vec) {
     crane,
     runes,
     pines,
-    roosts,
     cannon,
     barrels,
+    clearings,
     reserved: occupied,
   }
 }

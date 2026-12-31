@@ -6,7 +6,7 @@ import { santaPracticeGoal, weaponStats } from '../src/game/damage.ts'
 import { swings, type Melee } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { tune } from '../src/game/rules.ts'
-import { drawTime } from '../src/game/bow.ts'
+import { bowOffset, drawTime } from '../src/game/bow.ts'
 import { elevation, timber } from '../src/game/terrain.ts'
 import { live } from '../src/game/world.ts'
 import { Trial } from './simulation.ts'
@@ -213,17 +213,20 @@ test('shooting the whole flock completes practice without waiting for another di
   p.hand = { kind: 'bow', id: ++s.serial }
   s.deadline = s.now + 141000
   for (const [i, perch] of crowRoosts.entries()) {
-    p.x = perch.x
-    p.z = perch.z + 3
+    // Stand on the approach trail on every seed. Aim from the bow
+    // shoulder, accounting for the difference in ground elevation.
+    p.x = crowRoosts[1].x
+    p.z = crowRoosts[1].z + 7
+    const d = dist(p, perch)
     const shot = {
       round: s.round,
-      yaw: -0.09,
+      yaw: Math.atan2(perch.x - p.x, p.z - perch.z) - Math.asin(bowOffset / d),
       angle:
-        Math.atan2(perch.y - 1.1 + elevation(perch.x, perch.z) - elevation(p.x, p.z), 3) + 0.025,
+        Math.atan2(perch.y - 1.1 + elevation(perch.x, perch.z) - elevation(p.x, p.z), d) + 0.025,
     }
     room.press('a', { ...shot, seq: i * 2 + 1, key: 'draw' }, s.now + 500)
     room.press('a', { ...shot, seq: i * 2 + 2, key: 'loose' }, s.now + drawTime)
-    room.advance(s.now + 250)
+    room.advance(s.now + 420)
     assert.equal(s.trial.score, i + 1)
   }
   assert.deepEqual(s.crows, [])

@@ -305,7 +305,7 @@ test('the blade and both sets of boots fit at every tree the axe can reach', () 
 })
 
 test('an axe and a saw share the notch and harvest on large and small trees', () => {
-  for (const tree of [oak, smallTrees.get('forest1')!]) {
+  for (const tree of [oak, smallTrees.get('forest12')!]) {
     const t = new Trial(3)
     const { s } = t
     const saw = setUp(t, beside(tree))

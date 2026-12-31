@@ -170,7 +170,6 @@ export type Barrel = Vec & {
 // with their roost or Workbench approach, even when a flock loses a bird.
 export type Crow = {
   id: number
-  stump?: boolean
   mode: 'perch' | 'rise' | 'circle' | 'dive' | 'return'
   orbit?: Vec & { player?: string }
   transit?: { from: Vec & { y: number }; viaDoor: number }
@@ -179,6 +178,8 @@ export type Crow = {
   start: number
   end: number
   aim?: Vec
+  // Sideways clearance in metres on approach and on the way out.
+  bend?: [number, number]
   mark?: Vec
   lockedAt?: number
   targetId?: string

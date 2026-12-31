@@ -223,7 +223,7 @@ test('the bell closes a mid-air fall once. No impact or damage carries over into
 })
 
 test('a short trunk downs the cutter, but misses someone beyond the tip or under a bough', () => {
-  for (const id of ['forest0', 'forest12', 'forest14', 'forest15']) {
+  for (const id of ['forest11', 'forest12', 'forest14', 'forest15']) {
     const t = new Trial(4)
     const { s } = t
     const tree = smallTrees.get(id)!
@@ -275,7 +275,7 @@ test('stick trees give a faint local pulse that dies away well before a timber s
   const large = peak(site)
   for (const p of [
     smallTrees.get('forest302')!,
-    smallTrees.get('forest0')!,
+    smallTrees.get('forest11')!,
     smallTrees.get('forest284')!,
   ]) {
     const small = peak(p)

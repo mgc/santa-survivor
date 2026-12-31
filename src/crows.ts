@@ -1,6 +1,4 @@
 import * as T from 'three'
-import { cutHeight, timberPose } from './game/timber.ts'
-import { indoors } from './game/interior.ts'
 import {
   benchCrow,
   crowHome,
@@ -8,8 +6,6 @@ import {
   crowPose,
   crowRoosts,
   restingHeight,
-  roostTrees,
-  roostCut,
 } from './game/crow-flight.ts'
 import { diff, dist, type Vec } from './game/geometry.ts'
 import { tune } from './game/rules.ts'
@@ -224,38 +220,6 @@ function bird(scene: T.Scene, m: Models, paint: T.Material) {
 
 export function crows(scene: T.Scene, m: Models) {
   const paint = plumage(m)
-  const bark = m.canopy(m.painted)
-  // The chase camera dips with a falling elf. Even on Low a high
-  // branch can enter the top of the view as the ice breaks.
-  m.warmup.add(new T.Mesh(m.geometry('CrowRoost0'), bark))
-  const perches = crowRoosts.map((p, i) => {
-    // Branches are part of the tree, even on days without a flock.
-    const perch = m.make('CrowRoost' + i, scene, p.x, elevation(p.x, p.z) + p.y, p.z, 1, bark)
-    perch.rotation.y = -p.yaw
-    const rest = perch.position.clone()
-    const tree = roostTrees[i]
-    const offset = rest
-      .clone()
-      .sub(new T.Vector3(tree.x, elevation(tree.x, tree.z) + cutHeight, tree.z))
-    return (s: World, now: number) => {
-      const fall = s.timber[tree.id]?.fall
-      const cut = roostCut(s, i, now)
-      perch.visible = !cut || (!!fall && !fall.settled && now < fall.impact)
-      if (!perch.visible) return
-      perch.rotation.set(0, -p.yaw, 0)
-      if (!cut || !fall) {
-        perch.position.copy(rest)
-        return
-      }
-      const pose = timberPose(tree, fall, now)
-      axis.set(-Math.cos(fall.yaw), 0, -Math.sin(fall.yaw))
-      rotation.setFromAxisAngle(axis, pose.tilt)
-      perch.quaternion.premultiply(rotation)
-      perch.position.copy(offset).applyQuaternion(rotation).add(pose)
-    }
-  })
-  const axis = new T.Vector3(),
-    rotation = new T.Quaternion()
   const flock = crowRoosts.map(() => bird(scene, m, paint))
   // The Workbench flock only needs models if it comes into view.
   function model(id: number) {
@@ -264,7 +228,6 @@ export function crows(scene: T.Scene, m: Models) {
   }
   const mist = downdraft(scene)
   return (s: World, now: number, me: Vec, cinema = false, parent: T.Object3D = scene) => {
-    if (!indoors(me)) for (const update of perches) update(s, now)
     for (const b of flock) b.root.visible = false
     mist(s)
     if (cinema) return flock

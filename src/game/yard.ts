@@ -220,7 +220,8 @@ function plant() {
   // trees need an entry in the room's supply counts.
   const stickTrees = new Map<string, Patch>()
   function smallTree(x: number, z: number, radius: number, height: number) {
-    const id = 'forest' + stickTrees.size
+    // Never reuse the three retired spruce IDs in a saved valley.
+    const id = 'forest' + (stickTrees.size + 3)
     const patch: Patch = { x, z, id, radius, item: 'stick', tool: 'axe', capacity: 4 }
     stickTrees.set(id, patch)
     obstacles.push(circle(x, z, radius, height, id))
@@ -234,9 +235,13 @@ function plant() {
   function roll() {
     return (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   }
-  // Place real trees for perches and cone branches before filling in
-  // the forest. Their positions and IDs no longer depend on a lucky roll.
-  for (const p of plan.roosts) fir(p.x, p.z, 1.13 + 0.25 * roll())
+  // Preserve the three gaps and seeded spacing uphill of Timber Run.
+  // Skipping a single exclusion would renumber the rest of the forest.
+  const clearings = plan.clearings.map(({ x, z }) => {
+    const radius = 0.39 * (1.13 + 0.25 * roll())
+    roll() // former rotation
+    return { x, z, radius }
+  })
   for (const p of Object.values(plan.pines)) fir(p.x, p.z, 1.24 + roll() * 0.21)
   const firstWild = forest.length
   for (let i = 0; i < 3050; i++) {
@@ -267,7 +272,9 @@ function plant() {
     )
     if (tilt > 1.07) continue
     const gapWidth = 3.38 + 0.39 * mask
-    if (forest.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (gapWidth + p.radius!) ** 2)) continue
+    const crowded = (p: Vec & { radius?: number }) =>
+      (x - p.x) ** 2 + (z - p.z) ** 2 < (gapWidth + p.radius!) ** 2
+    if (clearings.some(crowded) || forest.some(crowded)) continue
     fir(x, z, 0.72 + roll() * 0.77 - mask * 0.052)
   }
   // Holly Hollow keeps its mistletoe on the old tree. The cones grow on
@@ -316,7 +323,7 @@ function plant() {
     patches.push({ id, item: 'stick', capacity: 14, ...sites[id] })
   }
 
-  // The first firs planted after the roosts support these boughs.
+  // The first firs planted support these boughs.
   function supportTree(id: string) {
     const tree = plan.pines[id]
     return forest.find((q) => q.x === tree.x && q.z === tree.z)!
@@ -374,11 +381,11 @@ function plant() {
   const supports = new Set(patches.map((p) => p.trunk))
   // Continue the original scenery random streams after the reachable trees.
   seed = 321 ^ valley.seed
+  for (let i = 0; i < clearings.length * 2; i++) roll() // former height and tint
   for (const f of forest) {
     const gate = f.x === gateSpruce.x && f.z === gateSpruce.z
     const post =
       !supports.has(f) &&
-      !plan.roosts.some((p) => p.x === f.x && p.z === f.z) &&
       (gate || f.z < -20) &&
       flags.find(([x, z]) => (x - f.x) ** 2 + (z - f.z) ** 2 < 5.2 ** 2)
     if (post) {

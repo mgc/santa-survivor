@@ -3,10 +3,9 @@ import { keyName, layout } from './keys.ts'
 import type { Elf, Action } from '../game/player.ts'
 import { type World, type Order, online } from '../game/world.ts'
 import { attackSpec, coalImpact, lungeReach } from '../game/combat.ts'
-import { benchCrow } from '../game/crow-flight.ts'
+import { benchCrow, ridgeOrbit, timberRadius } from '../game/crow-flight.ts'
 import { inBlast } from '../game/damage.ts'
 import { dist } from '../game/geometry.ts'
-import { timber } from '../game/terrain.ts'
 import { tune } from '../game/rules.ts'
 import {
   qualityBonus,
@@ -131,7 +130,7 @@ export function threat(s: World, p: Elf) {
   if (
     !text &&
     s.crows.some((c) => !benchCrow(c) && c.mode !== 'perch' && c.mode !== 'return') &&
-    dist(p, timber) < 15
+    dist(p, ridgeOrbit) <= timberRadius
   )
     return 'Angry crows'
   return text

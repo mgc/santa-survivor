@@ -24,7 +24,8 @@ import { speed } from '../src/game/movement.ts'
 import { icePatches } from '../src/game/ice.ts'
 import { pin } from '../src/game/player.ts'
 import { actorRise } from '../src/game/snowpack.ts'
-import { elevation, timber } from '../src/game/terrain.ts'
+import { elevation } from '../src/game/terrain.ts'
+import { arch } from '../src/game/yard.ts'
 import { replica } from './replica.ts'
 import { Trial } from './simulation.ts'
 
@@ -191,7 +192,7 @@ test('all three feathers sit on the tail of the shaft', () => {
 function circlingCrow(power: number) {
   const t = yard()
   const { s, a } = t
-  t.by('a', timber, 1, 5)
+  t.by('a', arch, 1, 11)
   const epoch = s.now + drawTime * power
   const bird = { id: 1, mode: 'circle' as const, epoch, start: s.now, end: 0 }
   s.crows = [bird]
