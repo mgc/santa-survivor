@@ -46,11 +46,13 @@ const positions: Record<Design, [number, number]> = {
   shotgun: [103, 263],
   barricade: [0, 104],
   trap: [-54, 179],
-  barrel: [-111, 263],
+  // This arm rotates by 240°. An 80-unit gap keeps the vertical span of
+  // each square hit area clear of both neighbours after rotation.
+  barrel: [-120, 273],
   turret: [54, 179],
-  recorder: [111, 263],
-  armor: [37, 263],
-  fountain: [-37, 263],
+  recorder: [120, 273],
+  armor: [40, 273],
+  fountain: [-40, 273],
   walk: [0, 104],
   sled: [-74, 229],
   skis: [0, 183],
@@ -109,7 +111,7 @@ function filigree() {
         ? 'V-155' + innerRib(Math.sign(x))
         : y === 229
           ? `V-155L${Math.sign(x) * 62} -210`
-          : Math.abs(x) === 37
+          : Math.abs(x) === 40
             ? 'V-202'
             : y === 210 ? 'V-155' : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
