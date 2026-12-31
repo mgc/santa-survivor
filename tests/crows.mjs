@@ -132,7 +132,9 @@ try {
     room.pose(0, arch.x, arch.z + 13.4, red.p.yaw)
     room.pose(1, arch.x - 2, arch.z + 15.4, blue.p.yaw)
     await both((a) => a.p.z < arch.z + 16, 'at Timber Run')
-    await Promise.all(crew.map((a) => a.page.locator('#shift-ribbon').waitFor({ state: 'hidden' })))
+    await Promise.all(
+      crew.map((a) => a.page.locator('#shift-ribbon').waitFor({ state: 'hidden', timeout: 15_000 })),
+    )
     await Promise.all(crew.map((a) => key(a, 'j')))
     await Promise.all([look(red, 0, -165), look(blue, 0.13, -148)])
     await Promise.all(crew.map((a) => a.page.waitForSelector('#note', { state: 'hidden' })))
