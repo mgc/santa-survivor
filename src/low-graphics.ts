@@ -1,6 +1,6 @@
 import { toyMeshes } from './mill-preview.ts'
 import { finishWarmup } from './canvas.ts'
-import { compileView, resolvePrograms } from './scene-draw.ts'
+import { compileView, drawPixel, resolvePrograms } from './scene-draw.ts'
 import { lightFen } from './marshfire.ts'
 import { snowSpace } from './snow-frame.ts'
 import { layerShader, lightBeacon } from './snow-layer.ts'
@@ -258,6 +258,14 @@ export async function lowGraphics(
     new T.PlaneGeometry(2, 2),
     new T.MeshBasicMaterial({ map: frame.texture, depthTest: false, depthWrite: false }),
   )
+  // Low does not precompile every actor. Draw the lane on one pixel so
+  // its trees and gate are ready even if the fight faces the other way.
+  const lane = new T.PerspectiveCamera(75, 2, 0.055, fog.far + 1)
+  lane.position.set(-6.2, 1.2, 8)
+  function drawLane() {
+    frame.setSize(1, 1)
+    drawPixel(renderer, scene, lane, frame)
+  }
   return {
     dispose() {
       frame.dispose()
@@ -267,26 +275,21 @@ export async function lowGraphics(
       materials.ice.dispose()
     },
     frame,
-    // Low skips the full shader warm-up. Draw the lane on one pixel so
-    // its trees and gate are ready even if the fight faces the other way.
+    drawLane,
     async prepare() {
-      const eye = new T.PerspectiveCamera(75, 2, 0.055, camera.far)
-      eye.position.set(-6.2, 1.2, 8)
+      // Batch the visible Low programs against the linear target. Avoid
+      // a multi-second stall on the first draw, especially in software.
       const saved = renderer.getRenderTarget()
       try {
         frame.setSize(1, 1)
         renderer.setRenderTarget(frame)
-        // Batch the visible Low programs against the linear target. Avoid
-        // a multi-second stall on the first draw, especially in software.
-        compileView(renderer, scene, eye, true)
-        renderer.setRenderTarget(saved)
-        await finishWarmup(renderer)
-        resolvePrograms(renderer)
-        renderer.setRenderTarget(frame)
-        renderer.render(scene, eye)
+        compileView(renderer, scene, lane, true)
       } finally {
         renderer.setRenderTarget(saved)
       }
+      await finishWarmup(renderer)
+      resolvePrograms(renderer)
+      drawLane()
     },
     includeNewModels,
     select(low: boolean) {

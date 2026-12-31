@@ -34,6 +34,12 @@ async function position(a, x, z, yaw = 0) {
 
 try {
   const [red, blue] = await d.pair()
+  // Switch the builder after the lobby loads. Starting on Low already
+  // warms the kit, but a later switch uses a different render target.
+  await red.page.click('#controls')
+  await red.page.click('#modal [data-graphics=low]')
+  await red.page.click('#modal [data-close]')
+  await red.page.locator('#low-graphics').waitFor()
   await ready(d.crew)
   room.change((s) => {
     s.made = 6
