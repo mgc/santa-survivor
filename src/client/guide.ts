@@ -40,6 +40,7 @@ import {
   bench,
   bowMat,
   chest,
+  snackbar,
   fen,
   holly,
   inSquare,
@@ -82,7 +83,8 @@ const landmarks = () => ({
   fen: mark(fen, 'wisp', 'Wisp Fen'),
   redwoods: mark(valley.nodes.grove, 'saw', 'Redwoods'),
   ...(valley.nodes.meadow ? { meadow: mark(valley.nodes.meadow, 'flake', 'South Meadow') } : {}),
-  kitchen: mark(porchDoor, 'popsicle', 'Kitchen', 'Make treats or rest in the blue bed.'),
+  cabin: mark(porchDoor, 'bed', 'Cabin', 'Rest in the blue bed.'),
+  kitchen: mark(snackbar, 'iceCream', 'Snack bar', 'Make treats at the right end of the workshop.'),
   chest: mark(chest, 'chest', 'Shared chest'),
   bench: mark(bench, 'hammer', 'Workbench'),
   mill: mark(mill, 'mill', 'Magic Mill'),
@@ -197,12 +199,12 @@ export function destination(
   preferTool = false,
 ): Guide | undefined {
   if (indoors(p)) p = { ...p, ...porchDoor }
-  if (where === 'kitchen' && s.phase === 'siege')
-    return { ...places.kitchen, tip: 'The cabin is closed during the siege.' }
-  if (where === 'kitchen' && s.phase === 'clearing')
-    return { ...places.kitchen, tip: 'Cook treats here. The shift has ended.' }
-  if (where === 'kitchen' && s.day === s.days)
-    return { ...places.kitchen, tip: 'Cook treats here. The bed is off limits on Christmas Eve.' }
+  if (where === 'cabin' && s.phase === 'siege')
+    return { ...places.cabin, tip: 'The cabin is closed during the siege.' }
+  if (where === 'cabin' && s.phase === 'clearing')
+    return { ...places.cabin, tip: 'The shift has ended.' }
+  if (where === 'cabin' && s.day === s.days)
+    return { ...places.cabin, tip: 'The bed is off limits on Christmas Eve.' }
   if (where === 'redwoods') {
     // Follow the wood to its landing, then point to the next stocked tree.
     let nearest: Guide | undefined

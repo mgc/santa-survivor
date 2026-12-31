@@ -17,7 +17,21 @@ import { snowballWindup } from '../src/game/damage.ts'
 import { swings, windup } from '../src/game/duel.ts'
 import { pond, tileTrails, trailDistance } from '../src/game/terrain.ts'
 import { newWorld, type Sled } from '../src/game/world.ts'
-import { deck, east, fences, mill, porch, redwoods, tree } from '../src/game/yard.ts'
+import {
+  bench,
+  bowMat,
+  deck,
+  east,
+  fences,
+  mill,
+  paperMat,
+  porch,
+  redwoods,
+  snackbar,
+  tableHeight,
+  tree,
+  wrap,
+} from '../src/game/yard.ts'
 import { papers, type Bundle, type Finish } from '../src/game/items.ts'
 import { tune } from '../src/game/rules.ts'
 import { newCannon, newSaw, sawSlots, seatLoad } from '../src/game/cannon-body.ts'
@@ -113,12 +127,35 @@ test('the workshop uses solid oak until a cutaway crosses the deck', async () =>
       for (const name of ['Deck', 'ToolRack', 'MagicMill', 'MillDoor', 'Wheel', 'LongChute'])
         assert.strictEqual(material(name), cutting ? clipped : oak)
       assert.strictEqual(material('SleepingCabin'), oak)
-      assert.strictEqual(material('TeamChest'), oak)
+      for (const name of ['TeamChest', 'Workbench', 'Wrapping', 'Snackbar'])
+        assert.strictEqual(material(name), oak)
       assert.strictEqual(material('Eaves'), roof)
     }
   } finally {
     m.wall.copy(plane)
   }
+})
+
+test('the elf counters line up with the two live wrapping mats and the deck', async () => {
+  const { factory } = await import('../src/factory.ts')
+  const scene = new T.Scene()
+  factory(scene, m)
+  scene.updateMatrixWorld()
+  assert(!m.meshes.has('Kitchen'))
+  assert(snackbar.x > wrap.x && snackbar.x < deck.right)
+  const height = (name: string, x: number, z: number) => {
+    const mesh = scene.getObjectByName(name)!
+    const ray = new T.Raycaster(new V(x, 2, z), new V(0, -1, 0))
+    const hit = ray.intersectObject(mesh, false)[0]
+    assert(hit, name + ' must be under the work point')
+    return hit.point.y - deck.h
+  }
+  const surface = height('Wrapping', paperMat.x, paperMat.z)
+  assert(Math.abs(surface - tableHeight) < 0.01)
+  assert(Math.abs(height('RibbonSpools', bowMat.x, bowMat.z) - surface) < 0.01)
+  assert(Math.abs(height('Workbench', bench.x + 0.23, bench.z + 0.25) - surface) < 0.01)
+  assert(Math.abs(height('Snackbar', snackbar.x, snackbar.z + 0.46) - surface) < 0.03)
+  assert(surface > 0.74 && surface < 0.86)
 })
 
 test('the snowball stack and the fir clear the outer sides of the outpost', async () => {
@@ -1510,9 +1547,12 @@ test('Only the sun sees the smaller index lists on fixed scenery', () => {
       assert.equal(caster.geometry.getAttribute('uv'), parent.geometry.getAttribute('uv'))
       assert(caster.customDepthMaterial instanceof T.MeshDepthMaterial)
     }
-    const faces = caster.geometry.getIndex().count
-    const limit = ['Deck', 'MagicMill'].includes(name) ? 0.55 : 0.5
-    assert(faces > 0 && faces < parent.geometry.getIndex()!.count * limit)
+    const faces = caster.geometry.getIndex().count / 3
+    const total = parent.geometry.getIndex()!.count / 3
+    // The windowless walls are mostly broad panels kept by the shadow bake.
+    // Cap their actual cost independently of how much trim is on the deck.
+    const limit = name === 'Deck' ? 10_100 : total * (name === 'MagicMill' ? 0.55 : 0.5)
+    assert(faces > 0 && faces < total && faces < limit, name)
     parent.visible = false
     scene.traverseVisible((node) => assert.notEqual(node, caster))
   }
@@ -1666,30 +1706,31 @@ test('the tree lights use one bulb draw and retain delivery and siege states', a
   assert.equal(glints.geometry.drawRange.count, n)
   assert.equal(glints.material.color.getHex(), 0xff3818)
 })
-test('the two chimney outlets use one static batch and follow their own cutaways', async () => {
-  const { chimneys } = await import('../src/chimneys.ts')
+test('cabin smoke and sparks share one static batch and follow the cabin cutaway', async () => {
+  const { cabinSmoke } = await import('../src/chimneys.ts')
   const scene = new T.Scene()
-  const draw = chimneys(scene, m.daylight)
+  const draw = cabinSmoke(scene, m.daylight)
   assert.equal(scene.children.length, 1)
   const plume = scene.children[0]
   assert(plume instanceof T.Mesh && plume.geometry instanceof T.InstancedBufferGeometry)
   const positions = plume.geometry.getAttribute('position')
   assert(positions instanceof T.BufferAttribute)
   const version = positions.version
-  draw(3, 0, 1, true, false)
+  assert.equal(plume.geometry.instanceCount, 24)
+  draw(3, 0, true)
   const uniforms = plume.material.uniforms
-  assert.deepEqual(uniforms.outlets.value.toArray(), [1, 0])
+  assert.equal(plume.visible, true)
   assert.equal(uniforms.gust.value, 0)
   assert.strictEqual(uniforms.daylight, m.daylight)
-  draw(5, 0.47, 0.9, true, true)
+  draw(5, 0.47, true)
   assert.equal(uniforms.gust.value, 0.47)
-  draw(7, 1, 0.62, false, true)
-  assert.deepEqual(uniforms.outlets.value.toArray(), [0, 0.62])
+  draw(7, 1, false)
+  assert.equal(plume.visible, false)
   assert.equal(uniforms.gust.value, 1)
   assert.equal(uniforms.time.value, 7)
   assert.equal(positions.version, version)
-  draw(10, 0, 1, false, false)
-  assert.equal(plume.visible, false)
+  draw(10, 0, true)
+  assert.equal(plume.visible, true)
 })
 
 test('the candy cane hooks round the grip and leads with its pointed end', () => {

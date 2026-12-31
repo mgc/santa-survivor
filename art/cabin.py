@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from craft import *
 from kitchen import (
-    place, lathe, hearth, kitchen, popsicle, hotdog, ice_cream, hand_jam, wolf_meat,
+    place, lathe, hearth, popsicle, hotdog, ice_cream, hand_jam, wolf_meat,
     bear_meat, bearrito,
 )
 
@@ -722,8 +722,7 @@ for build, name, clay in [
     (hotdog, "Hotdog", Clay()),
     (hand_jam, "HandJam", Clay()),
     (wolf_meat, "WolfMeat", Clay()),
-    (kitchen, "Kitchen", Clay()),
-    (day_room, "KitchenRoom", Clay()),
+    (day_room, "CabinRoom", Clay()),
     (bear_meat, "BearMeat", Clay()),
     (bearrito, "Bearrito", Clay()),
 ]:
@@ -740,8 +739,7 @@ if not os.getenv("FAST"):
     # The removable cap must not leave a shadow on a crowned elf's pillow.
     occlude([meshes["DreamCap"]], bed=True, blockers=[heads[0], *bedding_meshes])
     occlude([meshes["DayQuilt"]], bed=True, blockers=[meshes["DreamOak"]])
-    occlude([meshes["Kitchen"]], keep_finish=True)
-    occlude([meshes["KitchenRoom"]], keep_finish=True)
+    occlude([meshes["CabinRoom"]], keep_finish=True)
     for h in heads[1:]:
         occlude([h], bed=True, blockers=bedding_meshes)
 export("cabin")

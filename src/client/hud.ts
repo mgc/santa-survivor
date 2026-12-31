@@ -68,7 +68,7 @@ const mornings = [
   'Lift a friend to reach the pinecones.',
   'Bring home a sled full of supplies.',
   'Stock up on wisps for the next order.',
-  'Try the kitchen for a warm meal.',
+  'Try the Snack bar for a warm meal.',
   'Keep an eye on your unfinished orders.',
 ]
 // Includes the unfurl and fade.
@@ -772,7 +772,7 @@ export function createHud(
         guide = undefined
         return
       }
-      if (pinned === 'kitchen' && indoors(p)) pinned = undefined
+      if (pinned === 'cabin' && indoors(p)) pinned = undefined
       if (pinned) {
         const item = Object.hasOwn(branches, pinned) ? 'cone' : pinned
         const landmark = places[pinned as keyof typeof places]
@@ -786,7 +786,7 @@ export function createHud(
         ? undefined
         : guidance(s, p, visible, pinned, requested, dismissed, trackTool)
       if (guide && indoors(guide))
-        guide = { ...places.kitchen, tip: 'Enter the cabin to collect this item.' }
+        guide = { ...places.cabin, tip: 'Enter the cabin to collect this item.' }
       const guiding = trackTool || requested || !!pinned || (learning(s) && !dismissed)
       day(s, p, visible, now, time - begun, guide, muted(), guiding)
       return

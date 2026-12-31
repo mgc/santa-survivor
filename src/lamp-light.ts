@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
-import { flags, onYard } from './game/yard.ts'
+import { bench, flags, onYard, snackbar, wrap } from './game/yard.ts'
 import { elevation, mapCenter } from './game/terrain.ts'
 import { snowSpace } from './snow-frame.ts'
 
@@ -51,12 +51,10 @@ export const trailShader = /* glsl */ `
 // wood can all sample it without loops over the fixtures in their shaders.
 const fixtures = [
   ...[-1.426, 1.989, 6.197, 10.46, 13.41].map((x) => [x + workshopOffset, 3.493, -4.231, 1.207]),
-  [2.1 + workshopOffset, 2.7, -7.92, 1.33],
-  [12.83 + workshopOffset, 2.7, -7.92, 1.33],
+  ...[bench, wrap, snackbar].map((p) => [p.x, 2.55, p.z - 0.72, 1.33]),
   [-13.29 + cabinOffset, 2.22, -3.53, 1.541],
   [-10.54 + cabinOffset, 2.22, -3.53, 1.541],
   [-15.176 + cabinOffset, 1.86, -3.83, 0.82],
-  [13.47 + workshopOffset, 5.75, -2.48, 0.552],
 ]
 const width = 128,
   height = 32,
@@ -128,8 +126,6 @@ export function yardLamps() {
     [-15.17, 1.86, -3.89, 4.31, 0.57, 0],
     [-15.48, 4.67, -5.28, 3.46, 0.57, 0],
     [-8.89, 4.73, -7.4, 3.46, 0.57, 0],
-    [13.485, 5.624, -2.247, 3.71, 0.63, 1],
-    [15.99, 5.75, -7.4, 3.46, 0.57, 1],
     ...[-1.426, 1.989, 6.197, 10.463, 13.413].map((x) => [x, 3.493, -3.949, 3.19, 0.893, 1]),
   ]
   // Match the four swags over the workbench in art/outpost.py.

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, type Vec } from './game/geometry.ts'
 import { hasBow, type Finish, type Toy } from './game/items.ts'
 import type { TableJob, World } from './game/world.ts'
-import { bowMat, paperMat } from './game/yard.ts'
+import { bowMat, deck, paperMat, tableHeight } from './game/yard.ts'
 import { contact, glow, mix, type Models } from './models.ts'
 
 // Same paper and lid dyes as the finished models in art/kit.py.
@@ -166,7 +166,7 @@ type Show = (
 
 function mat(scene: T.Scene, spot: Vec) {
   const bench = new T.Group()
-  bench.position.set(spot.x, 1.302, spot.z)
+  bench.position.set(spot.x, deck.h + tableHeight + 0.008, spot.z)
   bench.visible = false
   scene.add(bench)
   const mote = flurry(bench)

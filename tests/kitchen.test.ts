@@ -10,7 +10,6 @@ import { bearing, dist, forward } from '../src/game/geometry.ts'
 import {
   indoors,
   bed,
-  kitchen,
   sideDoor,
   exitMat,
   doorstep,
@@ -20,7 +19,7 @@ import {
 import { clear, free, speed, walk } from '../src/game/movement.ts'
 import { target, stationAt, placement } from '../src/game/interaction.ts'
 import { tune } from '../src/game/rules.ts'
-import { berry, chest, mill, wrap, snowPile, patches } from '../src/game/yard.ts'
+import { berry, chest, mill, wrap, snackbar, snowPile, patches } from '../src/game/yard.ts'
 import { capacity, type Elf } from '../src/game/player.ts'
 import { Prediction } from '../src/client/prediction.ts'
 import { crownFor } from '../src/game/world.ts'
@@ -46,13 +45,14 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
   }
   const { a, s } = t
   move(t, a, 0, -1)
-  assert.equal(stationAt(a, s), 'kitchen')
-  assert.equal(target(a, s)?.menu, 'kitchen')
+  assert.equal(stationAt(a, s), undefined)
+  assert.equal(target(a, s), undefined)
+  assert.match(t.send('a', 'craft', { choice: 'popsicle' })!, /Move closer/)
   for (const side of [-1, 1]) {
     move(t, a, side, 0)
     assert(free(a, tune.radius - 0.001, s))
     assert(indoors(a))
-    assert.equal(target(a, s)?.kind, side < 0 ? 'bed' : 'kitchen')
+    assert.equal(target(a, s)?.kind, side < 0 ? 'bed' : undefined)
   }
   move(t, a, 0, 1)
   assert.equal(target(a, s)?.kind, 'door')
@@ -62,6 +62,37 @@ test('the wreath door leads to a bounded, shared room and the rug leads back out
   assert.equal(target(a, s), undefined)
   assert(indoors(t.b))
 })
+test('aim selects the Snack bar or wrapping table and each draws on its own nearby helpers', () => {
+  const t = new Trial()
+  const { a, b, s } = t
+  s.owned.push('ribbon')
+  assert(!free(snackbar, tune.radius, s))
+  t.by('a', snackbar, 0, 1.35)
+  assert(free(a, tune.radius, s))
+  assert.equal(target(a, s)?.label, 'Snack bar')
+  t.by('b', wrap)
+  b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice'] }
+  s.stock.berry = 1
+  assert.match(t.send('a', 'craft', { choice: 'popsicle' })!, /icicle/)
+  assert.deepEqual(b.hand.items, ['ice'])
+  assert.equal(s.stock.berry, 1)
+  t.by('a', wrap, (snackbar.x - wrap.x) / 2, 1.75)
+  assert.equal(stationAt(a, s), 'wrap')
+  a.yaw = bearing(a, snackbar)
+  assert.equal(stationAt(a, s), 'kitchen')
+  t.by('a', snackbar, 0, tune.reach.kitchen + 0.1)
+  assert.equal(stationAt(a, s), undefined)
+  assert.match(t.send('a', 'craft', { choice: 'popsicle' })!, /Move closer/)
+  spawnEnemy(s, 'wolf', { x: 0, z: 8 })
+  t.bell()
+  assert.equal(s.phase, 'clearing')
+  t.by('a', snackbar)
+  t.by('b', snackbar, -1)
+  t.ok('a', 'craft', { choice: 'popsicle' })
+  assert.equal(a.hand?.kind, 'popsicle')
+  assert.equal(b.hand, null)
+})
+
 test('gathered ingredients turn into one transferable serial, from counter to belt, rug, chest and hand', () => {
   const t = new Trial()
   const { s, a, b } = t
@@ -72,8 +103,7 @@ test('gathered ingredients turn into one transferable serial, from counter to be
   }
   assert.equal(a.hand?.kind, 'bundle')
   assert.deepEqual(a.hand.items, ['berry', 'ice'])
-  approach(t, a)
-  move(t, a, 0, -1)
+  t.by('a', snackbar)
   t.ok('a', 'craft', { choice: 'popsicle' })
   const pop = s.players.a.hand
   assert.equal(pop?.kind, 'popsicle')
@@ -81,6 +111,7 @@ test('gathered ingredients turn into one transferable serial, from counter to be
   t.ok('a', 'equip', { qty: 2 })
   assert.equal(a.pack[1], pop)
   t.ok('a', 'equip', { qty: 2 })
+  approach(t, a)
   move(t, a, 0, 1)
   t.ok('a', 'x')
   assert.equal(s.dropped[0].item, pop)
@@ -101,11 +132,11 @@ test('gathered ingredients turn into one transferable serial, from counter to be
   assert.equal(s.shelf.length, 0)
   assert.match(t.send('a', 'take', { id: pop.id })!, /taken/)
 })
-test('kitchen spends local bundles before shared stock and keeps other ingredients and extra servings', () => {
+test('the Snack bar spends local bundles before shared stock and keeps other ingredients and extra servings', () => {
   const t = new Trial()
   const { s, a, b } = t
-  t.by('a', kitchen, -0.6)
-  t.by('b', kitchen, 0.6)
+  t.by('a', snackbar, -0.6)
+  t.by('b', snackbar, 0.6)
   a.hand = { kind: 'bundle', id: ++s.serial, items: ['berry', 'ice', 'berry'] }
   b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice', 'wood'] }
   s.stock.berry = 3
@@ -125,7 +156,8 @@ test('kitchen spends local bundles before shared stock and keeps other ingredien
   assert.equal(s.dropped.length, 2)
   assert.equal(new Set([a.hand.id, ...s.dropped.map((d) => d.item.id)]).size, 3)
   for (const d of s.dropped) {
-    assert(indoors(d))
+    assert(!indoors(d))
+    assert.deepEqual(d.from, snackbar)
     assert.equal(d.item.kind, 'popsicle')
     assert(free(d, 0.14, s))
     assert(clear(d, a, undefined, s))
@@ -134,7 +166,7 @@ test('kitchen spends local bundles before shared stock and keeps other ingredien
   t.next()
   assert(!indoors(t.a))
   assert.deepEqual(
-    s.dropped.filter(indoors).map((d) => d.item.id),
+    s.dropped.filter((d) => !indoors(d)).map((d) => d.item.id),
     serials,
   )
   assert.equal(t.a.hand?.kind, 'popsicle')
@@ -142,7 +174,7 @@ test('kitchen spends local bundles before shared stock and keeps other ingredien
 test('Hand Jam costs one wisp and one berry, heals half a bar and grants no invulnerability', () => {
   const t = new Trial()
   const { a, b, s } = t
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   const recipe = { choice: 'handJam' }
   a.hand = { kind: 'bundle', id: ++s.serial, items: ['wisp'] }
   assert.match(t.send('a', 'craft', recipe)!, /1 berry/)
@@ -245,7 +277,7 @@ test('a stale jam target, obstruction, or rescue never wastes a serving', () => 
 test('with the fixed cabin camera the jam follows the last walking direction', () => {
   const t = new Trial()
   const { a, b, s } = t
-  t.by('a', kitchen)
+  approach(t, a)
   t.by('b', a, 1.2, 0).hp = 35
   a.hand = { id: ++s.serial, kind: 'handJam' }
   a.face = Math.PI / 2
@@ -314,11 +346,12 @@ test('the two benches enforce different recipes and the threshold stays clear of
   s.stock.stick = s.stock.stone = 5
   t.settings('a', 'bench')
   assert(t.send('a', 'craft', { choice: 'popsicle' }))
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   assert(t.send('a', 'craft', { choice: 'axe' }))
   assert(t.send('a', 'craft', { choice: 'snowball' }))
   assert.equal(a.hand, null)
   a.hand = { kind: 'barricade', id: ++s.serial }
+  approach(t, a)
   assert(!placement(a, s))
   t.by('a', doorstep, 0, 2.28)
   assert.match(placement(a, s)?.blocked ?? '', /entrance/)
@@ -408,20 +441,20 @@ test('loading, unloading and taking a popsicle from a teammate preserves the ser
   assert.equal(b.swiftUntil, 0)
 })
 
-test('the fixed cabin camera lets a cook pick up a nearby drop just behind them', () => {
+test('the fixed cabin camera lets an elf pick up a nearby drop just behind them', () => {
   const t = new Trial()
   const { a, b, s } = t
-  t.by('a', kitchen, 0, 1.8)
-  t.by('b', kitchen, 1.04, 2.32)
+  t.by('a', entry, 0, -2.5)
+  t.by('b', entry, 1.04, -1.98)
   const pop = { kind: 'popsicle' as const, id: ++s.serial }
   b.hand = pop
   t.ok('b', 'x')
-  assert.equal(target(a, s)?.kind, 'kitchen')
+  assert.equal(target(a, s), undefined)
   t.advance(tune.flight)
   assert.equal(target(a, s)?.kind, 'drop')
-  t.by('a', kitchen, -1.15, 1.8)
-  assert.equal(target(a, s)?.kind, 'kitchen')
-  t.by('a', kitchen, 0, 1.8)
+  t.by('a', entry, -1.15, -2.5)
+  assert.equal(target(a, s), undefined)
+  t.by('a', entry, 0, -2.5)
   t.ok('a', 'e')
   assert.equal(a.hand, pop)
   assert.equal(s.dropped.length, 0)
@@ -457,7 +490,7 @@ test('chopping a fallen wolf yields one block, recoverable from the ground and c
   t.by('a', chest)
   t.ok('a', 'e')
   assert.equal(s.shelf[0], drop.item)
-  t.by('b', kitchen)
+  t.by('b', snackbar)
   assert.match(t.send('b', 'craft', { choice: 'hotdog', qty: 2 })!, /Need 1 block of wolf meat/)
   assert.equal(s.shelf[0], drop.item)
   t.ok('b', 'craft', { choice: 'hotdog' })
@@ -506,7 +539,7 @@ test('one bear crowns the finisher and yields one shared cut for a berry Bearrit
   t.ok('b', 'e')
   t.by('b', chest)
   t.ok('b', 'e')
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   assert.match(t.send('a', 'craft', { choice: 'hotdog' })!, /wolf meat/)
   const recipe = { choice: 'bearrito' }
   assert.match(t.send('a', 'craft', recipe)!, /1 berry/)
@@ -609,11 +642,11 @@ test('a hotdog lets a solo elf jump to a pair branch for a minute, with taller t
   assert.match(t.send('a', 'e')!, /Lift a friend/)
 })
 
-test('hotdogs also use meat brought straight to the kitchen, with each extra portion safely dropped', () => {
+test('hotdogs also use meat brought straight to the Snack bar, with each extra portion safely dropped', () => {
   const t = new Trial()
   const { s, a, b } = t
-  t.by('a', kitchen)
-  t.by('b', kitchen, 1)
+  t.by('a', snackbar)
+  t.by('b', snackbar, 1)
   a.hand = { id: ++s.serial, kind: 'meat' }
   b.hand = { id: ++s.serial, kind: 'meat' }
   const spare = (b.pack[0] = { id: ++s.serial, kind: 'meat' })
@@ -697,8 +730,8 @@ test('a real snowball from the pile, four berries and a pinecone make one ice cr
   const ball = s.players.a.hand
   assert.equal(ball?.kind, 'snowball')
   t.ok('a', 'equip', { qty: 2 })
-  t.by('a', kitchen)
-  t.by('b', kitchen, -1)
+  t.by('a', snackbar)
+  t.by('b', snackbar, -1)
   b.hand = { kind: 'bundle', id: ++s.serial, items: ['berry', 'berry', 'berry', 'cone'] }
   assert.match(t.send('a', 'craft', { choice: 'iceCream' })!, /1 berry/)
   assert.equal(a.pack[1], ball)
@@ -823,13 +856,13 @@ test('the blue bed settles the day once, pauses paid jobs, and wakes the crew wi
   assert.equal(s.mill.output.length, 1)
 })
 
-test('the kitchen stays open on day five but the bed cannot skip Christmas Eve', () => {
+test('the Snack bar stays open on day five but the bed cannot skip Christmas Eve', () => {
   const t = new Trial()
   const { s, a } = t
   s.day = 5
-  approach(t, a)
-  move(t, a, 0, -1)
+  t.by('a', snackbar)
   assert.equal(target(a, s)?.menu, 'kitchen')
+  approach(t, a)
   t.by('a', bed, 0, 0.66)
   const deadline = s.deadline
   assert.notEqual(target(a, s)?.kind, 'bed')
@@ -844,6 +877,26 @@ test('the kitchen stays open on day five but the bed cannot skip Christmas Eve',
   t.reveal()
   assert.equal(s.phase, 'siege')
   assert(!indoors(s.players.a))
+})
+
+test('elves can share ingredients, cook and eat at the Snack bar during the siege', () => {
+  const t = new Trial()
+  t.siege()
+  const { s, a, b } = t
+  t.by('a', snackbar, -0.55)
+  t.by('b', snackbar, 0.55)
+  assert.equal(stationAt(a, s), 'kitchen')
+  assert.equal(target(a, s)?.menu, 'kitchen')
+  s.stock.berry = 1
+  b.hand = { kind: 'bundle', id: ++s.serial, items: ['ice'] }
+  t.ok('a', 'craft', { choice: 'popsicle' })
+  assert.equal(a.hand?.kind, 'popsicle')
+  assert.equal(b.hand, null)
+  assert.equal(s.stock.berry, 0)
+  t.ok('a', 'e')
+  assert.equal(a.hand, null)
+  assert.equal(a.swiftUntil, s.now + 30000)
+  assert.equal(s.phase, 'siege')
 })
 
 test('the cabin entrance closes for the whole crew during Santa’s siege', () => {

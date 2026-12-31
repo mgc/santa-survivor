@@ -6,7 +6,17 @@ import { hitchedSled } from './game/tow.ts'
 import { draw, bowHeight, maxAngle } from './game/bow.ts'
 import { MathUtils, PerspectiveCamera, Plane, Vector3 } from 'three'
 import { clamp, diff, gap, type Vec } from './game/geometry.ts'
-import { bowMat, cabin, deck, mill, nearby, paperMat, spawn, wrap } from './game/yard.ts'
+import {
+  bowMat,
+  cabin,
+  deck,
+  mill,
+  nearby,
+  paperMat,
+  spawn,
+  tableHeight,
+  wrap,
+} from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
 import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
@@ -586,7 +596,7 @@ export class Follow {
         if (Math.abs(b.x - q.x) > b.w + maxClearance || Math.abs(b.z - q.z) > b.d + maxClearance)
           continue
         if (b.site && (b.site === cut?.id || state?.timber[b.site]?.fall)) continue
-        const station = b.site === 'wrap' || b.site === 'chest'
+        const station = b.site === 'wrap' || b.site === 'chest' || b.site === 'kitchen'
         const ore = b.site?.startsWith('ore')
         if ((b.h < 1.8 && !station && !ore) || b.site === 'post' || b.site?.startsWith('forest'))
           continue
@@ -656,7 +666,7 @@ export class Follow {
     // At either end or behind the table the wall can drive the arm
     // almost to zero. Keep the wrapping surface in frame in this case.
     const angle = Math.atan2(
-      c.position.y - (deck.h + 1.51),
+      c.position.y - (deck.h + tableHeight + 0.37),
       Math.hypot(c.position.x - wrap.x, c.position.z - wrap.z),
     )
     c.rotation.set(

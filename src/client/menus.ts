@@ -73,7 +73,7 @@ const titles = {
   orders: 'Santa’s orders',
   mill: 'Magic Mill',
   bench: 'Workbench',
-  kitchen: 'Cabin kitchen',
+  kitchen: 'Snack bar',
   wrap: 'Wrapping table',
   chest: 'Shared chest',
 }
@@ -200,7 +200,7 @@ function siegeBook(s: World) {
     ` HP. Slap with ${keyName('F')}. ${layout === 'Controller' ? 'Press' : 'Click or press'} ${keyName('C')} to swing an axe or use a weapon.</p>` +
     `<h3>Read his attacks</h3><p class="small">${warning} Back away from his swing. Jump with ${keyName('Space')} at the stomp. Run clear of the coal.</p>` +
     `<h3>Fight together</h3><p class="small">Hold ${keyName('E')} for ${tune.reviveHold / 1000} seconds near a fallen elf to restore half their health. If everyone falls, Santa wins.</p>` +
-    '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench. Pick up extra gear from the ground.</p>' +
+    '<h3>Stay supplied</h3><p class="small">The mill is closed. Make gear at the Workbench and cook at the Snack bar. Pick up extra gear from the ground.</p>' +
     '<h3>Watch your aim</h3><p class="small">Shots and blasts hurt friends. Keep clear of the blast ring when a fuse starts burning.</p></div>'
   )
 }
@@ -360,7 +360,7 @@ function kitchen(pool: ReturnType<typeof kitchenSupplies>, n: number) {
     .join('')
   return `<section><div class="menu-heading"><h3>Recipes</h3>${quantity(n)}</div>${rows}</section>
     <section class="sidebar">
-      <h3>Kitchen supplies</h3>
+      <h3>Snack bar supplies</h3>
       <div class="line">${icon('snowball')} Snowballs <b>${pool.extras.snowball.length}</b></div>
       <div class="line">${icon('meat')} Wolf meat <b>${pool.extras.meat.length}</b></div>
       <div class="line">${icon('bearMeat')} Bear meat <b>${pool.extras.bearMeat.length}</b></div>
@@ -515,7 +515,7 @@ function chest(s: World, p: Elf) {
       : '') +
     (s.phase !== 'working'
       ? '<h3>Last stand</h3><p class="small">Collection has closed. Store spare gifts to free your hands. The Workbench can still make weapons and defenses from stock.</p>'
-      : `<h3>Shared supplies</h3><p class="small">The mill, Workbench and kitchen can use chest stock and nearby bundles.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
+      : `<h3>Shared supplies</h3><p class="small">The mill, Workbench and Snack bar can use chest stock and nearby bundles.</p><h3>Chute → Wrap → Tree</h3><p class="small">Use ${keyName('E')} at each stop. Only parcels delivered to the fir before the bell count.</p>`) +
     '</section>'
   )
 }
@@ -686,7 +686,7 @@ function controls(s: World) {
     row('N/K', 'Mute all sound with N or just music with K') +
     settings +
     '<h3>Day one</h3><p class="small">Make an axe at the Workbench with 2 sticks and 1 stone. Chop oaks for logs or small trees for sticks. Trade 4 sticks for 1 wood. ' +
-    'Cook in the cabin. Sleep early in the blue bed.</p></section>' +
+    'Cook at the Snack bar in the workshop. Sleep early in the cabin’s blue bed.</p></section>' +
     '<section><h3>Together</h3>' +
     row('I', 'Copy the invite link at any time') +
     row(

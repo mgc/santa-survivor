@@ -22,7 +22,7 @@ import { bearing, clamp, diff, dist } from './game/geometry.ts'
 import { gallop, saddleDrop, saddleHeight, seatOffset } from './game/horse.ts'
 import { saddleLoad } from './game/drops.ts'
 import { tune } from './game/rules.ts'
-import { bowMat, paperMat, wrap } from './game/yard.ts'
+import { bowMat, paperMat, tableHeight, wrap } from './game/yard.ts'
 import type { TableJob, World } from './game/world.ts'
 import { bridge, elevation, onBridge, onDeck, pond } from './game/terrain.ts'
 import { onIce, type IceHole } from './game/ice.ts'
@@ -1154,7 +1154,7 @@ export function elf(
           hand.z += 0.021
         } else if (flourish > 0) {
           const sweep = weaving * Math.PI * 3.62
-          const lift = 1.161 + 0.169 * Math.sin(sweep + d * 0.96)
+          const lift = tableHeight + 0.16 + 0.11 * Math.sin(sweep + d * 0.96)
           const pull =
             mat === bowMat ? Math.sin(Math.PI * T.MathUtils.smoothstep(weaving, 0.54, 0.93)) : 0
           const width = 0.322 + 0.149 * Math.cos(sweep) + 0.148 * pull
