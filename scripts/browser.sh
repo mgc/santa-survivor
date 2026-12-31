@@ -25,4 +25,8 @@ export EVIDENCE_DIR="${EVIDENCE_DIR:-.work/evidence/$suite}"
 mkdir -p "$EVIDENCE_DIR" .work
 screen=1920x1200x24
 if [[ ${GRAPHICS_HEIGHT:-} == 2160 ]]; then screen=4096x2400x24; fi
-exec xvfb-run -a -s "-screen 0 $screen" node "$runner" "$@"
+server="-screen 0 $screen"
+# Each cold start launches a new browser. Avoid racing Xvfb's server
+# reset when the previous browser closes its last display connection.
+if [[ $suite == startup ]]; then server+=" -noreset"; fi
+exec xvfb-run -a -s "$server" node "$runner" "$@"

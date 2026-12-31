@@ -2,6 +2,10 @@ import { build } from 'vite'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { NodeIO } from '@gltf-transform/core'
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
+import { prune } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
 const result = await build({
   configFile: false,
@@ -26,10 +30,26 @@ assert.equal(chunks.length, 1)
 const license = await readFile('LICENSE', 'utf8')
 const notices = files.find((f) => f.fileName === 'notices.txt')
 const safe = (code) => code.replace(/<\/script/gi, '<\\/script')
-// The live rig sets up a snack for its bite animation, even in the studio.
-const cast = await Promise.all(
-  ['cast', 'heads', 'snacks'].map((name) => readFile('public/models/' + name + '.glb', 'base64')),
-)
+// Even the offline actor initializes armor and a snack. Include those
+// meshes without embedding the entire equipment and food collections.
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
+const io = new NodeIO()
+  .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
+async function prop(pack, name) {
+  const doc = await io.read('public/models/' + pack + '.glb')
+  for (const node of doc.getRoot().listNodes()) if (node.getName() !== name) node.dispose()
+  await doc.transform(prune())
+  assert.equal(doc.getRoot().listMeshes().length, 1, name)
+  doc.createExtension(EXTMeshoptCompression).setRequired(true)
+  return Buffer.from(await io.writeBinary(doc)).toString('base64')
+}
+const cast = await Promise.all([
+  readFile('public/models/cast.glb', 'base64'),
+  readFile('public/models/heads.glb', 'base64'),
+  prop('kit', 'WoodArmor'),
+  prop('snacks', 'BerryPop'),
+])
 const paint = await readFile('public/paint.webp', 'base64')
 const [page, style] = await Promise.all(
   ['index.html', 'style.css'].map((p) => readFile('characters/' + p, 'utf8')),

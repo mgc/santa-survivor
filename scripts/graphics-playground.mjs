@@ -112,7 +112,7 @@ try {
         enforce: 'pre',
         transform(code, id) {
           if (id.endsWith('/src/audio.ts'))
-            return "export const screams = ['silent']; export function audio(){return {play(){},music(){},fuse(){},ambience(){},updatePans(){},recorder(){},reset(){}}}"
+            return "export const screams = ['silent']; export function audio(){return {play(){},music(){},fuse(){},ambience(){},updatePans(){},recorder(){},stopRecordersExcept(){},reset(){}}}"
           if (id.endsWith('/src/models.ts')) {
             const root = id.startsWith(tmp.replaceAll('\\', '/')) ? 'original/' : 'lab/'
             return code.replaceAll('import.meta.env.BASE_URL', JSON.stringify(root))
