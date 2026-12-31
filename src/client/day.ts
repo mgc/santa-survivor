@@ -16,6 +16,7 @@ import { recovery, melee, combatNear, guarding } from '../game/duel.ts'
 import { benchCrow } from '../game/crow-flight.ts'
 import { squareThreats } from '../game/combat.ts'
 import { recipeFor } from '../game/tuning.ts'
+import { canUnstrap } from '../game/wearables.ts'
 import { flightTime } from '../game/drops.ts'
 import {
   carried,
@@ -193,6 +194,15 @@ function inventory(s: World, p: Elf, now: number) {
   }
   const hat = wornHat(s, p)
   const feet = p.footwear?.kind
+  const footwear = feet
+    ? `<button class="plaque swift ${feet}" data-unstrap title="${wearBonus[feet]}" ` +
+      `aria-label="Remove ${feet === 'shoes' ? 'snowshoes' : 'skis'}" aria-keyshortcuts="B"` +
+      (canUnstrap(s, p) ? '>' : ' disabled>') +
+      icon(feet) +
+      (feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis') +
+      key('B', 'Remove') +
+      '</button>'
+    : ''
   const h = p.hand
   const hand = h
     ? '<div id="held" class="plaque hand">' +
@@ -226,9 +236,7 @@ function inventory(s: World, p: Elf, now: number) {
     (hat
       ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${wearBonus[hat]}</div>`
       : '') +
-    (feet
-      ? `<div class="plaque swift ${feet}" title="${wearBonus[feet]}">${icon(feet)} ${feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis'}</div>`
-      : '') +
+    footwear +
     effect('popsicle', p.swiftUntil, popsicleBonus) +
     effect('hotdog', p.jumpUntil, 'High jump') +
     effect('bearrito', p.strongUntil, 'Carry ' + capacity(p, s, now)) +

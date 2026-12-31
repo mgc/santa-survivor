@@ -266,6 +266,17 @@ async function campaign() {
     await tap(13, 2)
     await until(() => !red.p.sled)
     console.log('✓ Lift, snatch, blur during rescue, revive, ride and push with a second peer')
+    t.pose(0, 0, 12)
+    t.change((s, [p]) => {
+      p.footwear = { kind: 'shoes', id: ++s.serial }
+    })
+    await text('[data-unstrap]:enabled', '↓ + RB')
+    const swing = red.p.swingAt
+    await tap(13, 5)
+    await until(() => red.p.slip?.riseAt && !red.p.footwear)
+    await until(() => !red.p.slip)
+    assert.equal(red.p.swingAt, swing)
+    console.log('✓ D-pad down + RB removes snowshoes without slapping.')
     const ore = oreVeins[0]
     const angleToOre = red.p.yaw
     t.pose(0, ore.x - 1.9 * Math.sin(angleToOre), ore.z + 1.9 * Math.cos(angleToOre), angleToOre)

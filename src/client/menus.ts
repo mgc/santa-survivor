@@ -661,6 +661,7 @@ function controls(s: World) {
       row('F', 'Slap together to interrupt an enemy') +
       row('Q', 'Press the left stick to lift, lower or climb down') +
       row('R', 'Press the right stick to snatch or unpack a big present') +
+      row('B', 'Remove skis or snowshoes') +
       row('G', 'Push or release a sled') +
       row('V', 'Ride or dismount. Centre the left stick to glide downhill. Pull back to brake.') +
       row('I', 'Copy the invite link') +
@@ -701,6 +702,7 @@ function controls(s: World) {
     ) +
     row('R', 'Snatch from a carrier or unpack a big present') +
     row('Q', 'Lift a friend, lower them or climb down') +
+    row('B', 'Remove skis or snowshoes') +
     (numpad
       ? row('G', 'Push or release a sled') +
         row(

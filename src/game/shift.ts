@@ -17,7 +17,7 @@ import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
 import { keepCarcasses, settleChops } from './carcasses.ts'
-import { dropWearable, loseSkis, settleWearable } from './wearables.ts'
+import { dropWearable, loseSkis, settleWearable, unstrap } from './wearables.ts'
 import {
   bufferTime,
   dodgeDelay,
@@ -839,6 +839,10 @@ export class Shift {
       Object.values(s.presents).some((box) => box.requests[p.id])
     )
       return
+    if (m.key === 'unstrap') {
+      unstrap(s, p)
+      return
+    }
     if (indoors(p) && !['e', 'x', 'equip', 'snatch', 'craft', 'jump'].includes(m.key)) return
     switch (m.key) {
       case 'draw':

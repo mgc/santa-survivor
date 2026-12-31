@@ -733,6 +733,18 @@ main:has(#lobby[aria-busy][hidden]) #loading {
   padding: 0.5em 0.76em;
   height: 2.3em;
 }
+#belt [data-unstrap] {
+  border: none;
+  font: inherit;
+  font-weight: 600;
+}
+#belt [data-unstrap]:is(:hover, :focus-visible):enabled::after {
+  background: #1a5148;
+}
+#belt [data-unstrap] kbd {
+  font-size: 0.84em;
+  margin-left: 0.28em;
+}
 #belt .hand {
   height: auto;
   min-height: 2.3em;

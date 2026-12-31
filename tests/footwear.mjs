@@ -4,6 +4,7 @@ import {
   agree,
   assert,
   driver,
+  freeMouse,
   key,
   keys,
   look,
@@ -18,7 +19,8 @@ import { bearing } from '../src/game/geometry.ts'
 
 // Stage the order payout, stock and starting positions. Use the regular
 // upgrade tree, Workbench, pickup and movement controls on two peers.
-const game = await browserGame({ staged: true })
+// The same straight descent as the collision suite, with 30 m before the first tree.
+const game = await browserGame({ staged: true, mapSeed: 0 })
 const d = await driver(game, {
   audio: true,
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
@@ -102,6 +104,32 @@ try {
     '✓ Blue crafted both pairs for 5 sticks and 2 wood. Red picked up the swapped snowshoes.',
   )
 
+  for (const [wearer, kind, name] of [
+    [red, 'shoes', 'Snowshoes'],
+    [blue, 'skis', 'Cross-country skis'],
+  ]) {
+    await place(wearer, wearer === blue ? 2 : -2, 12, 0)
+    const id = wearer.p.footwear.id
+    const button = wearer.page.locator('[data-unstrap]:enabled')
+    await button.waitFor()
+    if (wearer === blue) await key(wearer, 'b')
+    else {
+      await freeMouse(wearer)
+      await button.click()
+    }
+    await both((q) => q.s.players[wearer.id].slip?.riseAt, 'both see the brief fall')
+    await shot(wearer, 'unstrap-' + kind)
+    await both((q) => {
+      const elf = q.s.players[wearer.id]
+      return !elf.slip && !elf.footwear && elf.hp === 100 &&
+        q.s.dropped.filter((d) => d.item.id === id).length === 1
+    }, 'stand back up without damage')
+    await prompt(wearer, 'Wear ' + name)
+    await key(wearer, 'e')
+    await both((q) => q.s.players[wearer.id].footwear?.id === id && !loose(q, kind), 'same pair')
+  }
+  console.log('✓ Click and B each release one pair. Both elves saw the fall and automatic recovery.')
+  await place(blue, timber.x, timber.z, Math.PI)
   const witness = { x: timber.x - 3.5, z: timber.z + 6 }
   await place(red, witness.x, witness.z, bearing(witness, { x: timber.x, z: timber.z + 5 }), 35)
   await look(blue, Math.PI)
@@ -124,8 +152,12 @@ try {
   const cues = await blue.page.evaluate(() => window.readCues())
   assert(cues.some((e) => e.name === 'ski-pole' && !e.loop))
   assert(cues.some((e) => e.name === 'ski-glide' && e.loop))
-  const tree = { x: 12, z: -35.4 }
-  const side = { x: 8.5, z: -38.5 }
+  const impacts = (p) => p.page.evaluate(() =>
+    window.readCues().filter((e) => e.name === 'wallop').length,
+  )
+  for (const q of d.crew) assert.equal(await impacts(q), 2, 'one soft landing per pair')
+  const tree = { x: timber.x, z: timber.z + 34 }
+  const side = { x: tree.x - 3.5, z: tree.z - 3.1 }
   await place(red, side.x, side.z, bearing(side, tree))
   await place(blue, timber.x, timber.z, Math.PI)
   room.change((s, [, b]) => {
@@ -149,12 +181,7 @@ try {
       q.s.dropped.filter((drop) => drop.item.id === axe).length === 1,
     'one impact, one loose axe and one loose pair of skis',
   )
-  for (const q of d.crew) {
-    const impacts = await q.page.evaluate(() =>
-      window.readCues().filter((e) => e.name === 'wallop'),
-    )
-    assert.equal(impacts.length, 1)
-  }
+  for (const q of d.crew) assert.equal(await impacts(q), 3, 'one additional impact on crashing')
   await sleep(650)
   await look(blue, bearing(blue.p, loose(blue, 'skis')))
   await prompt(blue, 'Wear Cross-country skis')

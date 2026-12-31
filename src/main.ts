@@ -511,6 +511,7 @@ const bindings: Record<string, Action['key']> = {
   KeyX: 'x',
   Space: 'jump',
   KeyR: 'snatch',
+  KeyB: 'unstrap',
   KeyQ: 'lift',
   KeyV: 'ride',
   KeyG: 'push',
@@ -831,6 +832,10 @@ function aiming() {
     !hud.modal &&
     !openDialog()
   )
+}
+el('#belt').onclick = (event) => {
+  if (event.target instanceof Element && event.target.closest('[data-unstrap]') && aiming())
+    press({ key: 'unstrap' })
 }
 canvas.oncontextmenu = (e) => {
   if (aiming()) e.preventDefault()

@@ -42,6 +42,7 @@ export const withDown: Partial<Record<PadButton, string>> = {
   B: 'KeyI',
   X: 'KeyG',
   Y: 'KeyV',
+  RB: 'KeyB',
 }
 
 // A radial dead zone preserves diagonal directions. Ease the camera response
