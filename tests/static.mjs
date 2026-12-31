@@ -113,6 +113,21 @@ try {
     assert.equal(video.href, 'https://santa.horse/santa-survivor-trailer.mp4')
     assert.equal(await meta('video:secure_url'), video.href)
     assert.equal(await meta('video:type'), 'video/mp4')
+    const discord = await page
+      .locator('head script[id="discord:component-embed"][type="application/json"]')
+      .textContent()
+    assert.ok(Buffer.byteLength(discord) <= 3000, 'Discord component embed exceeds 3,000 bytes')
+    const { component } = JSON.parse(discord)
+    assert.equal(component.type, 17)
+    const [text, gallery, actions] = component.components
+    const site = await meta('url')
+    assert.equal(site, 'https://santa.horse/')
+    assert.equal(text.type, 10)
+    assert.equal(text.content, `## [${manifest.name}](${site})\n${manifest.description}`)
+    assert.equal(gallery.type, 12)
+    assert.equal(gallery.items[0].media.url, video.href)
+    assert.equal(actions.type, 1)
+    assert.deepEqual(actions.components, [{ type: 2, style: 5, label: 'Play Now', url: site }])
     const player = page.locator('video')
     const base = new URL('.', origin + path)
     const localVideo = new URL(video.pathname.slice(1), base).href
