@@ -352,6 +352,29 @@ test('larger canvases recover extra sun detail within the original attachment bu
   }
 })
 
+test('shadow warmup includes one instanced cutaway for hidden cone batches', () => {
+  const scene = new T.Scene()
+  const geometry = new T.BoxGeometry()
+  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaToCoverage: true })
+  const gate = new T.Mesh(geometry, mat)
+  const cones = new T.InstancedMesh(geometry, mat, 4)
+  const other = new T.InstancedMesh(geometry, mat, 2)
+  cones.visible = other.visible = false
+  scene.add(gate, cones, other)
+  const samples = prepareDraws(scene, () => {})
+  const batches = samples.children.filter((o) => o instanceof T.InstancedMesh)
+  assert.equal(batches.length, 1)
+  const [batch] = batches
+  assert.equal(batch.count, 1)
+  assert(batch.material instanceof T.MeshDepthMaterial)
+  assert.strictEqual(batch.material, cones.customDepthMaterial)
+  assert.strictEqual(batch.material, other.customDepthMaterial)
+  assert.notStrictEqual(batch.material, gate.customDepthMaterial)
+  assert.equal(batch.material.alphaTest, 0.5)
+  assert.equal(batch.material.side, T.DoubleSide)
+  assert.equal(batch.material.colorWrite, false)
+})
+
 test('shadow warmup uses the offscreen cache key and restores the fog and target', () => {
   const eye = new T.Vector2()
   const scene = new T.Scene()
