@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { driftSample, driftSize } from './game/snowpack.ts'
 import type { Elf } from './game/player.ts'
+import { snowSpace } from './snow-frame.ts'
 import { bootFront } from './packed-snow.ts'
 
 // RGB holds the potential depth in centimetres and the two *negative*
@@ -61,7 +62,7 @@ export function lightBeacon(
       '#include <opaque_fragment>',
       `
       if(beacon.z>0.){
-        vec2 offset=(place*144.-vec2(72.,108.)-beacon.xy)*beacon.z;
+        vec2 offset=(snowWorld(place)-beacon.xy)*beacon.z;
         float radius=length(offset);
         float aa=clamp(.57*fwidth(radius),.002,.11);
         if(radius<1.9){
@@ -81,6 +82,7 @@ export function lightBeacon(
 // Later snowfall can fill the trench. Overlapping shapes are combined by
 // maximum pressure, so an idle elf can't tunnel below the ground plane.
 export const layerShader = `
+  ${snowSpace}
   uniform sampler2D snowPack;
   uniform float cover;
   uniform vec4 roll;
@@ -96,7 +98,7 @@ export const layerShader = `
     float rise=fresh.x*max(0.,cover-print.a);
     // Loose snow rolls towards the shoulders of the trench. On stopping,
     // the moving crest settles into the smaller, lasting lateral ridges.
-    vec2 d=uv*144.-vec2(72.,108.)-roll.xy;
+    vec2 d=snowWorld(uv)-roll.xy;
     float extra=0.;
     if(dot(d,d)<1.43 && rise>.1){
       float width=.59+.33*fresh.x*cover;

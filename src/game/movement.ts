@@ -1,3 +1,4 @@
+import { horseSlots } from './mounts.ts'
 import { indoors, floor } from './interior.ts'
 import { carried, outsideLoads } from './cannon-body.ts'
 import { dodging, dodgeTime, guarding, locked, swings } from './duel.ts'
@@ -344,12 +345,14 @@ export function walk(
       }
   if (hole?.victim && !p.y) repel(p, p.x - hole.x, p.z - hole.z, ice.holeRadius + 0.22)
   if (s && p.y < 1.9) outsideLoads(s, p, tune.radius)
-  if (s?.horse && p.y < 1.6) {
-    const m = s.horse.motion
-    for (const ahead of [0.67, 0, -0.67]) {
-      repel(p, p.x - m.x - Math.sin(m.yaw) * ahead, p.z - m.z + Math.cos(m.yaw) * ahead, 0.8)
+  if (s?.horse && p.y < 1.6)
+    for (const slot of horseSlots) {
+      const m = s[slot]?.motion
+      if (!m) continue
+      for (const ahead of [0.67, 0, -0.67]) {
+        repel(p, p.x - m.x - Math.sin(m.yaw) * ahead, p.z - m.z + Math.cos(m.yaw) * ahead, 0.8)
+      }
     }
-  }
   resolve(p, tune.radius, s, slippery || skiing || skiJump ? p : undefined)
   if (p.skiGlide && Math.hypot(p.vx, p.vz) <= tune.skiGlideMin) p.skiGlide = false
   // Keep a fast guest slide in the opening until the coordinator sees

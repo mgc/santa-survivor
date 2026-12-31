@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Models } from './models.ts'
-import { shootPaint, spruceFar, treeMaterial } from './scenery-lod.ts'
-import { gust } from './tree-wind.ts'
+import { lowSpruce, shootPaint, spruceFar, treeMaterial } from './scenery-lod.ts'
+import { gust, treeWind } from './tree-wind.ts'
 
 // Bake 32 views and normals of the shared spruce in one draw.
 // The left half holds its linear paint and coverage. The right half holds
@@ -69,6 +69,13 @@ export function spruceAtlas(m: Models) {
   return {
     geometry: new T.PlaneGeometry(width, height).translate(0, center, 0),
     material,
+    dispose() {
+      atlas.dispose()
+      source.dispose()
+      ink.dispose()
+      material.dispose()
+      close?.dispose()
+    },
     close: () => (close ??= cards(m, atlas, true)),
     // Also called after WebGL context restoration, when all GPU targets are empty.
     prepare(renderer: T.WebGLRenderer) {
@@ -96,7 +103,7 @@ function cards(m: Models, atlas: T.Texture, low: boolean) {
   // Fade the Low cards into the haze before the 41 m clip plane, even
   // at the edges of the view. Keep the per-tree stagger and cutaway.
   const material = low
-    ? treeMaterial(m.canopy(m.smooth, 'fir'), undefined, [34, 38])
+    ? treeMaterial(m.canopy(m.smooth, 'fir'), undefined, lowSpruce)
     : treeMaterial(m.painted, spruceFar)
   material.side = T.FrontSide
   material.vertexColors = false
@@ -105,7 +112,7 @@ function cards(m: Models, atlas: T.Texture, low: boolean) {
   material.onBeforeCompile = (s, r) => {
     apply(s, r)
     s.uniforms.spruceAtlas = { value: atlas }
-    if (low) s.uniforms.breeze = m.breeze
+    if (low) treeWind(s, m.breeze)
     const varyings = `
       varying vec4 views;
       varying vec4 card;

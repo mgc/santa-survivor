@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { cabinOffset } from './game/outpost.ts'
 import { mill } from './game/yard.ts'
+import { valley } from './game/terrain.ts'
 import { turbulence } from './noise.ts'
 
 // The cabin stove and the engine flue share a single batch. Rise fastest
@@ -26,13 +27,14 @@ export function chimneys(scene: T.Scene, daylight: { value: number }) {
         ...T.UniformsUtils.clone(T.UniformsLib.fog),
         haze: { value: turbulence },
         outlets: { value: outlets },
+        crossWind: { value: valley?.snow.wind ?? 0.2 },
         daylight,
         time,
         gust,
       },
       vertexShader: `
       uniform vec2 outlets;
-      uniform float daylight,time,gust;
+      uniform float daylight,time,gust,crossWind;
       varying vec2 disc,uvFlow;
       varying vec4 tint;
       varying float ember;
@@ -55,7 +57,7 @@ export function chimneys(scene: T.Scene, daylight: { value: number }) {
         float wind=(3.28+4.44*gust)*a*a;
         vec3 origin=mill?vec3(${mill.x},8.79,-9.24):vec3(${-14.13 + cabinOffset},7.99,-7.878);
         float height=(1.23*a-.23*a*a)*(mill?4.67:5.69);
-        vec3 p=origin+vec3(wind+orbit*sin(sway),height,.2*wind+orbit*cos(sway));
+        vec3 p=origin+vec3(wind+orbit*sin(sway),height,crossWind*wind+orbit*cos(sway));
         vec4 mvPosition=modelViewMatrix*vec4(p,1.);
         float extent=(.863+2.83*a)*(mill?.88:1.);
         disc=position.xy*2.;

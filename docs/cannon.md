@@ -1,8 +1,8 @@
-# The Wisp Fen cannon
+# The cannon
 
 ## Trip home
 
-One wheel-less carronade sits uphill of the pond on the west side of the eastern trail, near the bend toward Timber Run. Keep its final position at the bell, through the night, and into the siege. Start a new campaign with it back at the fen. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
+On Classic, one wheel-less carronade sits uphill of the pond on the west side of the eastern trail, near the bend toward Timber Run. Keep its final position at the bell, through the night, and into the siege. On Random maps, look just off a trail. The cannon can start near any of several landmarks. A new campaign resets its position. Three hemp loops along each red oak side are distinct handholds. The forward rim, iron ring over the breech and white winter star come from concept B.
 
 A solo elf can fire the cannon where it stands. Eating a **Bearrito** also lets one elf lift it alone and move it at 0.2 metres per second until the 60-second boost runs out.
 

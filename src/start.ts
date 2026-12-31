@@ -1,7 +1,9 @@
 import { startAnalytics } from './client/analytics.ts'
 
 // The inline mobile path has already replaced the game markup on touch devices.
-if (document.getElementById('yard')) {
+if (new URLSearchParams(location.search).has('explore')) {
+  await import('./client/explorer.ts')
+} else if (document.getElementById('yard')) {
   startAnalytics()
   // Give the paper a chance to reach the first frame without delaying the lobby.
   const paper = new Image()

@@ -1,9 +1,10 @@
 import { lightFen } from './marshfire.ts'
+import { snowSpace } from './snow-frame.ts'
 import { layerShader, lightBeacon } from './snow-layer.ts'
 import * as T from 'three'
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import type { Models } from './models.ts'
-import type { createEnvironment } from './environment.ts'
+import type { Environment } from './environment.ts'
 
 function simplify(source: Uint32Array, positions: Float32Array, ratio: number) {
   const target = Math.min(source.length, 3 * Math.max(36, Math.round((source.length * ratio) / 3)))
@@ -70,6 +71,12 @@ function reducedIndices(geometry: T.BufferGeometry, name: string, positions: Flo
   return source.subarray(0, written)
 }
 
+// Decoded models survive a valley rebuild. Reuse their simplified indices
+// while letting generated geometry (e.g. the fitted costume) expire with
+// its scene. Keep a reference to the full index to detect topology changes.
+type Faces = { full: T.BufferAttribute; reduced?: T.BufferAttribute }
+const reductions = new WeakMap<T.BufferGeometry, Faces>()
+
 // This module (including the simplifier) is loaded only on the first request
 // for Low. Keep the original vertices, paint, rigging and bounds. Swap just
 // the triangle lists so a live room can return to High without a scene rebuild.
@@ -102,25 +109,31 @@ function reducedFaces(m: Models, scene: T.Scene) {
     if (name === 'CopperVein' || name === 'IceLedge') continue
     // Keep the narrow ties that attach the two hanging cones to the bow.
     if (name === 'ConeBough') continue
-    const faces = reducedIndices(geometry, name, positions)
-    if (!faces.length || faces.length >= full.count) continue
-    const reduced =
-      full.array instanceof Uint16Array
-        ? new T.Uint16BufferAttribute(faces, 1)
-        : new T.Uint32BufferAttribute(faces, 1)
-    levels.push({ geometry, full, reduced })
+    let cached = reductions.get(geometry)
+    if (cached?.full !== full) {
+      const faces = reducedIndices(geometry, name, positions)
+      cached = { full }
+      if (faces.length && faces.length < full.count)
+        cached.reduced =
+          full.array instanceof Uint16Array
+            ? new T.Uint16BufferAttribute(faces, 1)
+            : new T.Uint32BufferAttribute(faces, 1)
+      reductions.set(geometry, cached)
+    }
+    if (cached.reduced) levels.push({ geometry, full, reduced: cached.reduced })
   }
   return levels
 }
 
 // Retain the original snow colours, lamp pools, boot marks and ice edge.
 // Skip the reflection, displaced prints, grain and specular passes.
-function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['maps'], ice: boolean) {
+function snowMaterial(m: Models, maps: Environment['maps'], ice: boolean) {
   const surface = new T.MeshLambertMaterial({ vertexColors: true })
   surface.customProgramCacheKey = () => (ice ? 'low-ice' : 'low-snow')
   surface.onBeforeCompile = (s) => {
     lightFen(s, m.marsh)
     lightBeacon(s, maps.layer)
+    s.uniforms.mapCenter = m.mapCenter
     s.uniforms.paint = { value: m.paint }
     s.uniforms.shade = { value: maps.shade }
     s.uniforms.prints = { value: maps.tracks }
@@ -141,11 +154,12 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-       place = (position.xz + vec2(0.,36.))/144.+.5;
+       place = snowUV(position.xz);
        transformed.y += displace(place, texture2D(prints,place));
        ${ice ? 'iceEdge=margin;' : ''}`,
       )
     s.fragmentShader =
+      snowSpace +
       varying +
       `
       uniform sampler2D paint, shade, prints, contactAtlas, frost;
@@ -178,7 +192,7 @@ function snowMaterial(m: Models, maps: ReturnType<typeof createEnvironment>['map
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.43,.01,.016),boot.b);
         vec2 ground = texture2D(shade,place).rg;
         ground.r *= 1.-.9*smoothstep(.028,.336,fresh.x*max(0.,cover-boot.a));
-        vec2 uv = (p-vec2(72.,108.)-snowCenter)/${2 * m.shadows.half}.+.5;
+        vec2 uv = (snowWorld(place)-snowCenter)/${2 * m.shadows.half}.+.5;
         float moving = texture2D(contactAtlas,uv).r;
         diffuseColor.rgb *= (1.-moving)*(1.-ground.r*vec3(.968,.919,.791));
         totalEmissiveRadiance += vec3(1.,.384,.071)*ground.g*lamps;
@@ -193,7 +207,7 @@ export async function lowGraphics(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
   m: Models,
-  environment: Pick<ReturnType<typeof createEnvironment>, 'maps' | 'setLow'>,
+  environment: Pick<Environment, 'maps' | 'setLow'>,
 ) {
   await MeshoptSimplifier.ready
   const levels = reducedFaces(m, scene)
@@ -222,7 +236,13 @@ export async function lowGraphics(
     new T.MeshBasicMaterial({ map: frame.texture, depthTest: false, depthWrite: false }),
   )
   return {
-    dispose: () => frame.dispose(),
+    dispose() {
+      frame.dispose()
+      copy.geometry.dispose()
+      copy.material.dispose()
+      materials.snow.dispose()
+      materials.ice.dispose()
+    },
     frame,
     // Low skips the full shader warm-up. Draw the lane on one pixel so
     // its trees and gate are ready even if the fight faces the other way.

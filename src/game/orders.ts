@@ -1,3 +1,4 @@
+import { presentCapacity } from './cannon-body.ts'
 import { recipeFor } from './tuning.ts'
 import { qualityBonus, productIds, products, isToy, type Product, type Toy } from './items.ts'
 import type { Order, Tally, World } from './world.ts'
@@ -41,13 +42,19 @@ export function starLit(s: World) {
 }
 
 export function goods(s: World) {
-  return [...s.mill.output, ...toysOutsideMill(s)]
+  return [...s.mill.output, ...toysOutsideMill(s, true)]
 }
 
-export function toysOutsideMill(s: World) {
+export function toysOutsideMill(s: World, planning = false) {
   return [
     ...s.shelf,
-    ...Object.values(s.presents).flatMap((box) => box.toys),
+    // The planner and guide must not rely on an undiscovered gift.
+    // Replication still accounts for every toy serial in the world.
+    ...Object.values(s.presents).flatMap((box) =>
+      planning && box.unmarked && !box.revision && box.toys.length === presentCapacity
+        ? []
+        : box.toys,
+    ),
     s.fold?.toy,
     s.tying?.toy,
     ...Object.values(s.players).flatMap((p) => [p.hand, ...p.pack]),

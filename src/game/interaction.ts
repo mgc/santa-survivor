@@ -1,3 +1,6 @@
+import type { HorseSlot } from './mounts.ts'
+import { onYard } from './yard.ts'
+import { valley } from './terrain.ts'
 import { credit } from './stats.ts'
 import { wispAt } from './wisps.ts'
 import {
@@ -121,6 +124,7 @@ export type Target = {
     | 'saw'
     | 'horse'
   action?: HorseUse
+  horseSlot?: HorseSlot
   pos: Vec
   label: string
   menu?: Station
@@ -222,7 +226,7 @@ function atStation(p: Elf, s: World, k: Station): Target {
 
 export function harvestLabel(a: Patch, s?: World) {
   const timber = s?.timber[a.id]
-  if (isRedwood(a)) return timber?.fall ? 'Chop redwood log' : 'Fen redwood'
+  if (isRedwood(a)) return timber?.fall ? 'Chop redwood log' : valley ? 'Redwood' : 'Fen redwood'
   if (timber) return timber.fall ? 'Chop fallen log' : 'Fell tree'
   if (a.tool && a.item === 'stick') return 'Chop sticks'
   if (a.tool) return a.tool === 'axe' ? 'Chop wood' : 'Mine ore'
@@ -269,7 +273,11 @@ function aimedSite(s: World, p: Elf) {
     }
   return best
 }
-const toolPatches = new Map(patches.filter((p) => p.tool).map((p) => [p.id, p]))
+const toolPatches = new Map<string, Patch>()
+onYard(() => {
+  toolPatches.clear()
+  for (const p of patches) if (p.tool) toolPatches.set(p.id, p)
+})
 
 function harvestBlock(s: World, p: Elf, patch: Patch) {
   if (p.on && !patch.high)
@@ -550,7 +558,12 @@ function crossThreshold(p: Elf, s: World) {
 export function horsePress(s: World, id: string, yaw: number) {
   if (!s.horse || !s.players[id]) return
   const q = target({ ...s.players[id], yaw }, s)
-  if (q?.action) return { horseUse: q.action, id: q.sled?.id }
+  if (q?.action)
+    return {
+      horseUse: q.action,
+      id: q.sled?.id,
+      ...(q.horseSlot === 'secondHorse' && { horseSlot: q.horseSlot }),
+    }
 }
 
 // Preview and action share one selector. The worker checks again against
@@ -887,7 +900,8 @@ export function use(
       if (action.id !== p.hand?.id || !recipient || action.choice !== recipient.id) return
     }
   }
-  if (q.kind === 'horse' && q.action) return requestHorse(s, p, q.action, coordinator, q.sled?.id)
+  if (q.kind === 'horse' && q.action)
+    return requestHorse(s, p, q.action, coordinator, q.sled?.id, q.horseSlot)
   if (q.present)
     return requestPresent(
       s,

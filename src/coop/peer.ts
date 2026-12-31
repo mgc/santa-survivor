@@ -2,6 +2,7 @@ import { Repo, Presence, isValidDocumentId, peerStateKey } from '@automerge/auto
 import { MemoryStorageAdapter, SubductionBackend } from '@automerge/automerge-repo-subduction'
 import { WebSocketNetworkAdapter } from '@automerge/automerge-repo-subduction-network-websocket'
 import { Shift } from '../game/shift.ts'
+import { randomMapSeed } from '../game/map-seed.ts'
 import { horsePress } from '../game/interaction.ts'
 import { practiceKits } from '../game/duel.ts'
 import { Practice } from '../game/practice.ts'
@@ -23,6 +24,7 @@ export type Join = {
   room: string
   id: string
   practice: boolean
+  mapSeed?: number
   profile?: Profile
   prepared?: () => boolean
   packageUrl?: string
@@ -45,9 +47,9 @@ type SawTime = { type: 'sawTime'; id: string; to: string; sent: number; at: numb
 // One independent simulation, document replica and presence session per player.
 // The worker owns the message port, while this module owns the network lifecycle.
 export async function openPeer(
-  { room, id, url, practice, packageUrl, preset, profile, prepared = () => true }: Join,
+  { room, id, url, practice, mapSeed, packageUrl, preset, profile, prepared = () => true }: Join,
   send: (type: string, data?: unknown) => void,
-  game = new Shift(),
+  game = new Shift(undefined, room || practice ? undefined : mapSeed),
   gameClock = clock,
 ) {
   if (room && !isValidDocumentId(room)) throw Error('Invalid invite')
@@ -218,7 +220,7 @@ export async function openPeer(
         if (until) missing.set(key, until - reservationMs)
       }
     }
-    stream.hydrate(game.s)
+    stream.hydrate(game.s, leader)
     if (previous !== game.s.round) {
       stream.refresh()
       for (const m of pending) stream.receive(game, m, leader)
@@ -298,7 +300,11 @@ export async function openPeer(
   let lastHello = 0
   function openLobby() {
     openedLobby = true
-    const lobby = new Shift()
+    const { mapSeed, phase } = game.s
+    const lobby = new Shift(
+      undefined,
+      mapSeed === undefined || phase === 'waiting' ? mapSeed : randomMapSeed(mapSeed),
+    )
     lobby.s.round = game.s.round + 1
     lobby.s.difficulty = game.s.difficulty
     lobby.s.days = game.s.days

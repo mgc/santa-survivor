@@ -82,6 +82,64 @@ function horseGroom(parts: Model[]) {
   )
 }
 
+// Fit the hair once to the original triangles before Low simplifies
+// them. Each horse gets independent joints, motion uniforms and draw range.
+const grooms = new WeakMap<T.BufferGeometry, ReturnType<typeof horseGroom>>()
+
+// The section byte in art/horse.py separates skin, locks and feathering.
+// Preserve the original pigment variation, cream blaze, gold and leather.
+// The fourth colour component carries strand twist or baked occlusion.
+function darkPigment<A extends T.BufferAttribute>(
+  paint: A,
+  section: T.BufferAttribute | T.InterleavedBufferAttribute,
+  source: string | Model[],
+) {
+  for (let i = 0; i < paint.count; i++) {
+    const w = section.getW(i)
+    const code = typeof source === 'string' ? Math.round(w * 255) : (w % 1) * 256 || 1
+    if (!code) continue
+    const r = paint.getX(i),
+      g = paint.getY(i),
+      b = paint.getZ(i)
+    if (code === 1 && b <= 0.08) {
+      paint.setXYZ(i, 0.295 * r, 0.33 * g + 0.026 * r, 0.57 * b + 0.024 * r)
+    } else {
+      // Keep the blaze, but dye the pale sock under each tuft too. This
+      // layer shows through between locks and when Low hides the strands.
+      if (code === 1) {
+        const part = typeof source === 'string' ? source : source[Math.floor(w)].name
+        if (part !== 'HorseSock') continue
+      }
+      // Cool charcoal with pearl highlights along the ridges of each lock.
+      const sheen = (0.39 * r + 0.61 * g) ** 2
+      paint.setXYZ(i, 0.007 + 0.056 * sheen, 0.006 + 0.044 * sheen, 0.011 + 0.065 * sheen)
+    }
+  }
+  return paint
+}
+
+function darkCoat(parts: Model[]) {
+  // A second set of colour buffers is enough. Reuse the packed vertices,
+  // shadow weights and live High/Low index of every original part.
+  const copies = new Map<T.BufferGeometry, T.BufferGeometry>()
+  for (const part of parts) {
+    const source = part.geometry
+    let g = copies.get(source)
+    if (!g) {
+      g = new T.BufferGeometry()
+      for (const [name, attr] of Object.entries(source.attributes)) g.setAttribute(name, attr)
+      const { color, _surface } = source.attributes
+      g.setAttribute('color', darkPigment(color.clone(), _surface, part.name))
+      g.setIndex(source.index)
+      copies.set(source, g)
+    }
+    part.geometry = g
+  }
+  return () => {
+    for (const [source, copy] of copies) copy.setIndex(source.index)
+  }
+}
+
 // Match the section byte in art/horse.py. Roots stay fixed as the wave
 // runs out along the lock. Apply this in the same joint space for the
 // carved volume, its shadow and the strands growing on it.
@@ -121,13 +179,23 @@ const motion = /* glsl */ `
 
 export const horseDepth = 'horse-locks-depth'
 
-export function horseHair(m: Models, parent: T.Group, parts: Model[]) {
+export function horseHair(m: Models, parent: T.Group, parts: Model[], dark = false) {
   const uniforms = { hairMotion: { value: new T.Vector4() }, hairFade: { value: 1 } }
   const torso = parts[0]
   // Three sorts opaque draws by material id. Draw the solid locks first
   // so depth testing can reject the strands hidden behind them.
   const mat = m.finished.clone()
-  const data = horseGroom(parts)
+  let data = grooms.get(torso.geometry)
+  if (!data) {
+    data = horseGroom(parts)
+    grooms.set(torso.geometry, data)
+  }
+  const refit = dark ? darkCoat(parts) : undefined
+  let low = m.low
+  if (dark) {
+    const pigment = new T.InstancedBufferAttribute(data.color.array.slice(), 4, true)
+    data = { ...data, color: darkPigment(pigment, data.root, parts) }
+  }
   const { mesh } = movingCoat(m, parent, parts, data, {
     name: 'HorseHair',
     height: 1.44,
@@ -179,6 +247,10 @@ export function horseHair(m: Models, parent: T.Group, parts: Model[]) {
     turn: number,
     camera: T.Camera,
   ) => {
+    if (low !== m.low) {
+      low = m.low
+      refit?.()
+    }
     const pos = parent.position
     const d2 =
       (pos.x - camera.position.x) ** 2 +

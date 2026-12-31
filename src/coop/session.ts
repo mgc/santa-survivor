@@ -1,4 +1,5 @@
 import type { World } from '../game/world.ts'
+import { valley } from '../game/terrain.ts'
 import type { RoomCheck } from './reopen.ts'
 import type { VoiceMessage } from './voice.ts'
 import { packageUrl } from '../client/host.ts'
@@ -88,6 +89,7 @@ export class Session {
         id,
         url,
         practice,
+        mapSeed: valley?.seed,
         profile: savedElf(),
         packageUrl,
         preset,

@@ -11,6 +11,7 @@ import { visibility } from '../src/visibility.ts'
 import { queue, finishJobs, takeToy, emergenceMs } from '../src/game/machine.ts'
 import { newElf, names } from '../src/game/player.ts'
 import { gallop, newHorse } from '../src/game/horse.ts'
+import type { HorseSlot } from '../src/game/mounts.ts'
 import { crownFlight } from '../src/crown.ts'
 import { snowballWindup } from '../src/game/damage.ts'
 import { swings, windup } from '../src/game/duel.ts'
@@ -801,13 +802,14 @@ test('the packed horse tail tapers to a single tip', () => {
   assert.equal(tips, 1)
 })
 
-function horseRig() {
+function horseRig(slot: HorseSlot = 'horse') {
   const scene = new T.Scene()
   const rig = horseView(
     scene,
     m,
     () => {},
     () => {},
+    slot,
   )
   const casters = prepareDraws(scene, () => {})
   const part = (name: string) => rig.root.getObjectByName(name) as Model
@@ -828,6 +830,102 @@ function horseRig() {
   }
   return { rig, part, hair, tail, uniforms, casters, coat: uniforms(hair.material) }
 }
+
+test('the dark bay has charcoal feathering on the original sculpt, preserving tack and blaze', () => {
+  const chestnut = horseRig()
+  const bay = horseRig('secondHorse')
+  for (const name of ['HorseBell', 'HorseHoof'])
+    assert.strictEqual(bay.part(name).geometry, m.geometry(name))
+  const parts = ['Body', 'Head', 'Ear', 'Neck', 'Tail', 'Haunch', 'Shoulder', 'Sock', 'Hair']
+  for (const part of parts) {
+    const name = 'Horse' + part
+    const original = chestnut.part(name).geometry
+    const copy = bay.part(name).geometry
+    const strands = part === 'Hair'
+    if (!strands) assert.strictEqual(original, m.geometry(name))
+    assert.strictEqual(copy.index, original.index)
+    assert.strictEqual(copy.attributes.position, original.attributes.position)
+    const attribute = strands ? 'root' : '_surface'
+    const section = original.getAttribute(attribute)
+    assert.strictEqual(copy.getAttribute(attribute), section)
+    const color = original.getAttribute('color')
+    const dark = copy.getAttribute('color')
+    let changed = 0
+    let feathers = 0
+    for (let i = 0; i < color.count; i++) {
+      const w = section.getW(i)
+      const code = strands ? (w % 1) * 256 || 1 : Math.round(w * 255)
+      assert.equal(dark.getW(i), color.getW(i))
+      if (code >= 194) {
+        feathers++
+        assert(dark.getX(i) < 0.07 && dark.getY(i) < 0.06 && dark.getZ(i) < 0.08)
+      }
+      const head = strands ? Math.floor(w) === 2 : part === 'Head'
+      if (!code || (head && code === 1 && color.getY(i) > 0.17)) {
+        assert.equal(dark.getX(i), color.getX(i))
+        assert.equal(dark.getY(i), color.getY(i))
+        assert.equal(dark.getZ(i), color.getZ(i))
+      } else {
+        changed++
+        assert(dark.getX(i) < color.getX(i) * (code === 1 ? 0.4 : 0.15))
+      }
+    }
+    assert(changed > 0)
+    if (part === 'Sock' || strands) assert(feathers > 1000)
+  }
+})
+
+test('the pair keeps independent gaits and harnesses when switching detail or retiring a horse', () => {
+  const a = horseRig()
+  const b = horseRig('secondHorse')
+  const camera = new T.PerspectiveCamera()
+  camera.position.set(0, 2, 12)
+  const s = newWorld()
+  s.phase = 'working'
+  s.day = 4
+  s.horse = newHorse(1000)
+  s.secondHorse = newHorse(1000)
+  Object.assign(s.horse.motion, { x: -2, z: 8, yaw: 0, mode: 'graze' })
+  Object.assign(s.secondHorse.motion, { x: 2, z: 8, yaw: 0, mode: 'ride', vz: -gallop })
+  const frame = () => {
+    m.shadows.begin(0, 8)
+    for (const [mount, x] of [
+      [a, -2],
+      [b, 2],
+    ] as const) {
+      const sled = new T.Group()
+      sled.position.set(x, 0, 11.8)
+      mount.rig.update(s, 2000, 1 / 60, camera, sled)
+      if (!mount.rig.root.visible) continue
+      assert.equal(mount.rig.root.position.x, x)
+      const rail = mount.part('Sled harness').children[2]
+      const hitch = sled.localToWorld(new V(-0.55, 0.62, -1.045))
+      assert(rail.getWorldPosition(new V()).distanceTo(hitch) < 1e-5)
+    }
+  }
+  frame()
+  assert.equal(a.coat.hairMotion.value.y, 1)
+  assert.equal(b.coat.hairMotion.value.x, 1)
+  assert.equal(b.coat.hairMotion.value.y, 0)
+  assert.notStrictEqual(a.coat.joint.value[0], b.coat.joint.value[0])
+  const original = a.tail.geometry.index!
+  try {
+    m.low = true
+    a.tail.geometry.setIndex(original.clone())
+    frame()
+    assert.strictEqual(b.tail.geometry.index, a.tail.geometry.index)
+    assert(!a.hair.visible && !b.hair.visible)
+  } finally {
+    a.tail.geometry.setIndex(original)
+    m.low = false
+  }
+  frame()
+  assert.strictEqual(b.tail.geometry.index, original)
+  assert(a.hair.visible && b.hair.visible)
+  delete s.secondHorse
+  frame()
+  assert(a.rig.root.visible && !b.rig.root.visible)
+})
 
 test('one horse coat follows every joint and shares the motion of the locks and shadow', () => {
   const { rig, part, hair, tail, uniforms, casters, coat } = horseRig()

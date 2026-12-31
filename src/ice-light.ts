@@ -78,7 +78,9 @@ export const glaze = /* glsl */ `
   float frozen=smoothstep(-.065,.074,inset);
   float shore=inset+.36*wash.g+.28*lip+.24*sugar.r;
   float rime=1.-smoothstep(.04,.87,shore);
-  vec3 groundIce=vec3(p.x-72.,0.,p.y-108.);
+  vec3 groundIce=vec3(groundWorld.x,0.,groundWorld.y);
+  bool inYard=abs(groundIce.x)<24. && groundIce.z>=0. && groundIce.z<24.;
+  if(!inYard) groundIce.y=cameraPosition.y-(transpose(mat3(viewMatrix))*vViewPosition).y;
   vec3 eyeIce=normalize(cameraPosition-groundIce);
   vec2 traces=(p+vec2(.87,1.7)+.063*eyeIce.xz)/16.;
   vec3 veins=texture2D(frost,traces).rgb;
@@ -100,9 +102,9 @@ export const polish = /* glsl */ `
 // Blue-white ribbons and the low sun's glint skim both polished ice
 // on the ground and the individual facets of hanging or fallen icicles.
 export const iceGlints = /* glsl */ `
-  vec3 iceGlints(vec3 ray, vec3 blue, float fresnel, float relief, float sunlit){
+  vec3 iceGlints(vec3 ray, vec3 blue, float fresnel, float relief, float sunlit, vec3 sun){
     float streak=sin(18.*ray.y+8.*ray.x+1.7*relief);
-    float flare=max(0.,dot(ray,normalize(vec3(-.315,.192,-1.))));
+    float flare=max(0.,dot(ray,normalize(sun)));
     return blue*(.196+.38*fresnel)*smoothstep(.76,1.,streak)
       + vec3(1.,.72,.4)*pow(flare,136.)*sunlit*1.43;
   }
@@ -119,15 +121,15 @@ export const iceLight = /* glsl */ `
     outgoingLight=mix(outgoingLight,blue,clarity*(.093+.57*fresnel));
     // Trace the reflected view to the wall under the eaves. The same
     // light field that illuminates the coats holds the glowing windows.
-    if(reflection.z<-.12){
+    if(inYard && reflection.z<-.12){
       vec3 wall=groundIce+reflection*((-3.97-groundIce.z)/reflection.z);
       float light=lampAt(wall).w;
       float shadow=(1.-smoothstep(4.,8.5,wall.y))*(1.-smoothstep(15.5,18.,abs(wall.x)));
       outgoingLight*=1.-.19*shadow*clarity;
       outgoingLight+=vec3(1.,.54,.165)*clarity*shadow*light*light*(.087+.057*(1.-daylight));
     }
-    outgoingLight+=clarity*iceGlints(reflection,blue,fresnel,lip,sunlit);
-    if(reflecting){
+    outgoingLight+=clarity*iceGlints(reflection,blue,fresnel,lip,sunlit,skySun);
+    if(inYard && reflecting){
       vec2 blur=vec2(1.92,3.14)*scratches+.171*wash.gb;
       vec4 mirror=texture2D(lookingGlass,mirrorUV(groundIce.xz+blur));
       float weight=clarity*(.48+.31*fresnel)*(1.-smoothstep(27.,49.,length(vViewPosition)));

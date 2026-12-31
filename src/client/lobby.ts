@@ -4,6 +4,7 @@ import { isDifficulty, type Difficulty } from '../game/difficulty.ts'
 import { stockYard } from '../game/planner.ts'
 import { newElf } from '../game/player.ts'
 import { newWorld } from '../game/world.ts'
+import { valley } from '../game/terrain.ts'
 
 // A local portrait, never a seat or a worker snapshot. A negative round
 // ensures the first real world always initializes prediction and input.
@@ -16,6 +17,7 @@ export class LobbyPreview {
   solo = false
 
   constructor() {
+    this.world.mapSeed = valley?.seed
     this.world.now = Date.now()
     this.world.players[this.player.id] = this.player
     stockYard(this.world, 2)

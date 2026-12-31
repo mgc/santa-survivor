@@ -147,9 +147,12 @@ function hearth(s: T.Scene, m: Models) {
     [deck.north, deck.south].map((z) => ({ x, z })),
   )
   const glass = m.make('LanternGlass', workshop, 0, 0, 0, 1, lightGlass)
+  glass.castShadow = false
+  m.sunlight?.take(cabin)
+  m.sunlight?.take(workshop)
   const festive = m.make('Garland', workshop, 0, 0, 0, 1, openings)
   const bulbs = m.make('GarlandLights', workshop, 0, 0, 0, 1, lightGlass)
-  glass.castShadow = bulbs.castShadow = false
+  bulbs.castShadow = false
   const halos = lampHalos(s, m.wall, m.daylight, m.fixtures)
   const smoke = chimneys(s, m.daylight)
   return {

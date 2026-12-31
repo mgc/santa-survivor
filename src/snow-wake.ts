@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { snowFrame, snowSpace } from './snow-frame.ts'
 import type { Elf } from './game/player.ts'
 import type { World } from './game/world.ts'
+import { horseSlots } from './game/mounts.ts'
 import type { PathHistory } from './client/path-history.ts'
 import type { TrailStamp } from './game/snow-paths.ts'
 import { dodging } from './game/duel.ts'
@@ -27,7 +29,9 @@ function plough(pass: T.Scene) {
       blendEquation: T.MaxEquation,
       blendSrc: T.OneFactor,
       blendDst: T.OneFactor,
+      uniforms: { mapCenter: snowFrame() },
       vertexShader: `
+        ${snowSpace}
         varying vec3 shape;
         varying vec4 mark;
         void main(){
@@ -36,7 +40,7 @@ function plough(pass: T.Scene) {
           float span=w-instanceMatrix[2][0];
           shape=vec3(2.*position.x,2.*position.y*d/span,d/span-1.);
           mark=vec4(p,instanceMatrix[2][2],instanceMatrix[3][2]);
-          gl_Position=vec4((p-vec2(0.,-36.))/72.,0.,1.);
+          gl_Position=snowClip(p);
         }`,
       fragmentShader: `
         varying vec3 shape;
@@ -467,7 +471,10 @@ export function snowWake(scene: T.Scene, pass: T.Scene, pack: PackedSnow) {
         const big = e.kind === 'bear' || e.kind === 'santa'
         sweep('beast' + e.id, e, big ? 2.69 : 1.63, big ? support.horse : support.paws, now)
       }
-      if (s.horse) sweep('horse', s.horse.motion, 2.18, support.horse, now)
+      for (const slot of horseSlots) {
+        const horse = s[slot]
+        if (horse) sweep(slot, horse.motion, 2.18, support.horse, now)
+      }
       for (const v of s.sleds) {
         for (const side of [-0.564, 0.564]) {
           const x = v.x + side * Math.cos(v.yaw),

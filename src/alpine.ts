@@ -1,9 +1,12 @@
 import { MathUtils } from 'three'
-import { elevation } from './game/terrain.ts'
+import { elevation, mapCenter, onTerrain, valley } from './game/terrain.ts'
+import type { Valley } from './game/valley.ts'
+import { sceneryIndex } from './scenery-index.ts'
+import { splitMix } from './random.ts'
 
 // Plateau heights and the spreads of their rocky shoulders. The gap
 // above the sled lane frames the low winter sun from the courtyard.
-const summits = [
+const classic = [
   [-111, -121, 24, 32, 36],
   [-83, -145, 27, 36, 39],
   [-49, -166, 12, 32, 42],
@@ -24,8 +27,46 @@ const summits = [
   [-135, -71, 17, 42, 42],
   [-144, -92, 28, 32, 42],
 ]
+// Stagger the high points around the valley. Keep a low saddle in the
+// direction of the disc from the square, and longer shoulders on ridges
+// adjoining a peak. A separate random stream keeps trails unchanged.
+function mountains({ seed, sun }: Valley) {
+  const roll = splitMix(seed ^ 0x33148caf)
+  const count = 18 + Math.floor(roll() * 6)
+  const start = roll() * Math.PI * 2
+  const phase = roll() * Math.PI * 2
+  return Array.from({ length: count }, (_, i) => {
+    const angle = start + ((i + 0.48 * roll()) * Math.PI * 2) / count
+    const radius = 120 + 22 * roll()
+    const x = mapCenter.x + radius * Math.sin(angle),
+      z = mapCenter.z - radius * Math.cos(angle)
+    const ridge = Math.cos(3 * angle + phase)
+    const peak = 20 + 7 * ridge + 13 * roll()
+    const alignment = (x * sun[0] + (z - 12) * sun[2]) / Math.hypot(x, z - 12)
+    const height = peak * (1 - 0.76 * MathUtils.smoothstep(alignment, 0.936, 1))
+    return [x, z, height, 31 + 12 * roll() + 4 * ridge, 34 + 16 * roll()]
+  })
+}
+
+export let summits = classic
+// Each mountain influences a bounded rectangle in the warped coordinates
+// below. The mesh samples three heights per vertex across the whole ring.
+const ridges = sceneryIndex<number[]>(32)
+onTerrain(() => {
+  summits = valley ? mountains(valley) : classic
+  ridges.clear()
+  for (const peak of summits) {
+    const [x, z, , w, l] = peak
+    ridges.add(peak, x, z, w, l)
+  }
+})
+
+export function frameRadius(x: number, z: number) {
+  return Math.max(Math.abs(x - mapCenter.x), Math.abs(z - mapCenter.z))
+}
+
 export function alpine(x: number, z: number) {
-  const d = Math.max(Math.abs(x), Math.abs(z + 36))
+  const d = frameRadius(x, z)
   const base = elevation(x, z)
   if (d <= 72) return base
   // Offset the spines from their bases and let neighbouring ridges
@@ -33,7 +74,8 @@ export function alpine(x: number, z: number) {
   const u = x + 3.82 * Math.sin(0.124 * z + 0.046 * x)
   const v = z + 3.55 * Math.sin(0.133 * x - 0.068 * z)
   let summit = 0
-  for (const [cx, cz, h, w, l] of summits) {
+  for (const [cx, cz, h, w, l] of ridges.at(u, v)) {
+    if (Math.abs(u - cx) >= w || Math.abs(v - cz) >= l) continue
     const a = (u - cx) / w,
       b = (v - cz) / l
     const distance = 0.46 * Math.sqrt(a * a + b * b) + 0.54 * Math.max(Math.abs(a), Math.abs(b))

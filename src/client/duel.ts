@@ -218,7 +218,7 @@ export function practice(send: (msg: object) => void) {
     if (active) {
       if (kind === 'crows')
         state =
-          p.z > -70 || dist(p, timber) > 13.7
+          p.z > timber.z + 9 || dist(p, timber) > 13.7
             ? 'Return to ridge'
             : dive
               ? dive.mark

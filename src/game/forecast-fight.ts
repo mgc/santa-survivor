@@ -2,13 +2,14 @@ import type { Scenario } from './forecast.ts'
 import { tune } from './rules.ts'
 import { fight, type FightControls } from './scripted-fight.ts'
 import { Shift } from './shift.ts'
+import { valley } from './terrain.ts'
 import { preset, type Rules } from './tuning.ts'
 
 // A separate, reproducible combat benchmark. Arrive through the normal
 // final bell so gear, spawn points, AI and the reinforcement clock follow
 // exactly the same code path as the multiplayer game.
 export function forecastFight({ difficulty, days, crew }: Scenario, rules: Rules) {
-  const game = new Shift(72566)
+  const game = new Shift(72566, valley?.seed)
   game.s.tuning = { active: { [preset(difficulty, days)]: rules }, proposed: {} }
   const ids = [...'abcdefghij'].slice(0, crew)
   for (const id of ids) game.join(id, 1_000_000)

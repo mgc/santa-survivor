@@ -5,14 +5,29 @@ import { timberTarget } from './game/timber.ts'
 import { grovePadding } from './tree-wind.ts'
 import { carvedStone, waterLight } from './water-light.ts'
 import { brokenIce } from './broken-ice.ts'
+import { creekAccess, riverBanks, riverSheet } from './river.ts'
 import { batchStock } from './stock.ts'
 import { trailSpruce } from './land.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { snowHeight } from './snow.ts'
+import { snowSpace } from './snow-frame.ts'
 import { dist, type Vec } from './game/geometry.ts'
 import { alpine } from './alpine.ts'
-import { creek, creekRocks, elevation, trailDistance, routes, limits } from './game/terrain.ts'
+import { winterSun } from './air.ts'
+import { iceEdge } from './game/ice.ts'
+import { southGate } from './game/valley.ts'
+import {
+  creek,
+  elevation,
+  trailDistance,
+  routes,
+  limits,
+  mapCenter,
+  valley,
+  split,
+  holly,
+} from './game/terrain.ts'
 import {
   arch,
   boughHeight,
@@ -54,6 +69,7 @@ function fenStones(scene: T.Scene, m: Models, slate: T.Material) {
     stone.updateMatrixWorld()
     const letters = m.make('RuneInlay' + i, stone, 0, 0, 0, 1, inlay)
     letters.castShadow = false
+    m.sunlight?.take(stone)
     return { inlay, plane: stone.matrixWorld.clone().invert() }
   })
 }
@@ -67,6 +83,8 @@ function current(
   const fenOpening = new T.Vector4()
   const northOpening = new T.Vector4()
   const southOpening = new T.Vector4()
+  const sun = winterSun().normalize()
+  if (!valley) sun.y = 0.25
   const water = new T.ShaderMaterial({
     fog: true,
     uniforms: {
@@ -82,7 +100,10 @@ function current(
       shade: { value: shade },
       contactAtlas: { value: m.shadows.texture },
       snowCenter: { value: m.shadows.center },
-      fen: { value: new T.Vector2(pond.x, pond.z) },
+      mapCenter: m.mapCenter,
+      waterSun: { value: sun },
+      iceLevel: { value: new T.Vector2(pond.h, creek.h) },
+      meandering: { value: !!valley },
       fenOpening: { value: fenOpening },
       northOpening: { value: northOpening },
       southOpening: { value: southOpening },
@@ -91,7 +112,13 @@ function current(
     vertexShader: `
       #include <fog_pars_vertex>
       varying vec3 here;
+      varying float channel;
+      uniform vec2 fenCenter;
+      flat varying vec2 sheet;
       void main(){
+        // Broken ice exposes a separate pool below the frozen sheet.
+        sheet=vec2(distance(modelMatrix[3].xz,fenCenter),modelMatrix[3].y);
+        channel=uv.x;
         here=(modelMatrix*vec4(position,1.)).xyz;
         vec4 mvPosition=viewMatrix*vec4(here,1.);
         gl_Position=projectionMatrix*mvPosition;
@@ -99,23 +126,30 @@ function current(
       }`,
     fragmentShader: `
       #include <fog_pars_fragment>
+      ${snowSpace}
       varying vec3 here;
       uniform float time;
       uniform float night;
       uniform sampler2D paint,waves;
       uniform sampler2D shade,contactAtlas;
       uniform vec2 snowCenter;
-      uniform vec2 fen;
+      uniform vec2 iceLevel;
+      uniform vec3 waterSun;
+      varying float channel;
+      flat varying vec2 sheet;
+      uniform bool meandering;
       uniform vec4 fenOpening, northOpening, southOpening;
       uniform vec2 creek;
       ${waterLight}
       ${reflectedFire}
       void main(){
         vec2 w=here.xz;
-        vec4 opening=w.x>0.?fenOpening:(w.y<creek.y?northOpening:southOpening);
-        bool under=here.y<(w.x>0.?${pond.h - 0.025}:${creek.h - 0.025});
+        bool atFen=sheet.x<7.;
+        vec4 opening=atFen?fenOpening:(w.y<creek.y?northOpening:southOpening);
+        bool under=sheet.y<(atFen?iceLevel.x:iceLevel.y)-.025;
         if(!under && opening.z>0. && distance(w,opening.xy)<opening.z) discard;
-        vec2 flow=w.x<0.?vec2(.004,.021):vec2(.008,-.005);
+        bool course=meandering&&!atFen&&!under;
+        vec2 flow=course?vec2(0.):(atFen?vec2(.008,-.005):vec2(.004,.021));
         vec3 broad=texture2D(paint,w*.065-time*flow).rgb-.5;
         vec3 ripple=texture2D(waves,w*.318+time*flow.yx+broad.rr*.054).rgb;
         vec2 fine=texture2D(paint,w*.183+time*flow*.76+broad.rr*.041).rg-.5;
@@ -130,10 +164,11 @@ function current(
         // Along the bank the shallower bed transmits more focused sunlight.
         float angle=clamp(dot(ray,n),0.,1.);
         float fresnel=.02+.98*pow(1.-angle,5.);
-        float shelf=w.x<0.?abs(w.x-creek.x)*.22:length(w-fen)*.174;
+        float bank=course?abs(channel):abs(w.x-creek.x);
+        float shelf=atFen?length(w-fenCenter)*.174:bank*.22;
         float shore=smoothstep(.38,1.,shelf+.117*broad.r);
         vec3 bed=mix(vec3(.011,.029,.073),vec3(.112,.222,.343),shore);
-        vec2 bedPos=w.x<0.?vec2(1.2,.63)*(w-creek):w-fen;
+        vec2 bedPos=atFen?w-fenCenter:vec2(1.2,.63)*(w-creek);
         bed=bottomLight(bedPos,ray,n,shore,bed);
         bed+=vec3(.241,.386,.518)*ripple.b*(1.-.8*night);
         // Under a skin of ice, the blue of the pool dominates. The
@@ -142,32 +177,32 @@ function current(
         vec3 lake=mix(ice,bed,(.055+.258*shore)*(1.-fresnel));
         lake+=vec3(.021,.043,.082)*broad.g+vec3(.016,.031,.055)*fine.r;
         lake*=mix(vec3(1.),vec3(.221,.347,.474),night);
-        float sun=length(normalize(e.xz)-normalize(vec2(-.315,-1.)));
+        float sun=length(normalize(e.xz)-normalize(waterSun.xz));
         float sparkle=smoothstep(.039,.237,broad.r+fine.g*.53);
-        float glimmer=exp(-sun*33.)*exp(-abs(e.y-.25)*6.);
+        float glimmer=exp(-sun*33.)*exp(-abs(e.y-waterSun.y)*6.);
         lake+=glimmer*mix(vec3(.61,.31,.114),vec3(.167,.341,.454),night)*(.56+sparkle*2.64);
         float shine=cos(w.x*.714+w.y*.286+1.148*broad.r+.611*fine.g+time*.183);
-        if(w.x>0.){
+        if(atFen){
           lake=carving(here,e,lake);
           float wave=sin(w.y*.734+w.x*.107+time*.463+broad.g*1.57+fine.r*.773);
           lake+=night*pow(max(0.,shine+.149*wave),13.)*vec3(.008,.076,.058);
           lake+=.015*vec3(.32,.67,1.)*wave;
-          float surge=length(w-fen)+.464*broad.g+.283*fine.r;
+          float surge=length(w-fenCenter)+.464*broad.g+.283*fine.r;
           lake+=vec3(.148,.267,.358)*smoothstep(5.17,5.536,surge)*(.37+.327*sin(surge*33.-time*.62));
         }
         lake+=sparkle*smoothstep(.147,.187,fine.r)*mix(vec3(.176,.203,.234),vec3(.047,.132,.159),night);
-        float ink=texture2D(shade,(w+vec2(0.,36.))/144.+.5).r;
+        float ink=texture2D(shade,snowUV(w)).r;
         lake*=1.-.814*ink;
-        vec2 d=abs(w-creek);
-        if(w.x<0.) {
-          lake=arch(w-creek,e,lake);
-          lake*=.228+.772*smoothstep(2.31,4.73,d.y);
-          float streak=d.x+.852*broad.g+.616*fine.r;
-          float foam=.66+.213*cos(streak*29.+time*.721);
+        if(!atFen) {
+          float span=abs(w.y-creek.y);
+          if(!meandering || span<15.) lake=arch(w-creek,e,lake);
+          lake*=.228+.772*smoothstep(2.31,4.73,span);
+          float streak=bank+.852*broad.g+.616*fine.r;
+          float foam=.66+.213*cos(streak*29.+(course?0.:time*.721));
           lake+=vec3(.067,.115,.191)*smoothstep(2.232,3.79,streak)*foam;
         }
-        else if(!under) lake*=1.-.47*smoothstep(5.02,6.229,length(w-fen));
-        if(w.x>0.) lake+=marshReflection(here,e);
+        else if(!under) lake*=1.-.47*smoothstep(5.02,6.229,length(w-fenCenter));
+        if(atFen) lake+=marshReflection(here,e);
         if(under) {
           // Exposed water lies below the chipped edge. Keep the reflected
           // runes or bridge arch, with a darker bed and short ripples.
@@ -189,7 +224,7 @@ function current(
   const pool = new T.Mesh(new T.CircleGeometry(6.38, 58), water)
   pool.rotation.x = -Math.PI * 0.5
   pool.position.set(pond.x, pond.h, pond.z)
-  const stream = new T.Mesh(new T.PlaneGeometry(9.874, 32.138), water)
+  const stream = new T.Mesh(riverSheet(), water)
   stream.rotation.x = -Math.PI * 0.5
   stream.position.set(creek.x, creek.h, creek.z)
   scene.add(pool, stream)
@@ -210,15 +245,15 @@ function current(
       varying vec3 here;
       uniform float time;
       uniform float night;
-      uniform vec2 fen;
+      uniform vec2 fenCenter,iceLevel;
       uniform sampler2D paint;
       void main(){
         float side=abs(cameraPosition.z-here.z);
         vec2 k=here.xy*vec2(.037,.134)+vec2(time*.011,here.z*.73);
         float eddy=texture2D(paint,k).r-.5;
         float plume=texture2D(paint,k*vec2(2.76,1.912)+vec2(eddy*.171,-time*.014)).g-.5;
-        float x=(here.x-fen.x)*.054;
-        float y=(here.y-5.17+eddy*1.041+plume*.364+.264*cos(here.x*.725+time*.14))*.471;
+        float x=(here.x-fenCenter.x)*.054;
+        float y=(here.y-iceLevel.x-1.88+eddy*1.041+plume*.364+.264*cos(here.x*.725+time*.14))*.471;
         float envelope=smoothstep(2.371,9.781,side)*(1.-smoothstep(24.,51.,side));
         float haze=exp(-y*y*1.392)*(1.-smoothstep(.2,1.,abs(x)))*envelope;
         vec3 tint=mix(vec3(.524,.624,.881),vec3(.122,.207,.433),night);
@@ -275,15 +310,18 @@ function granite(m: Models, distant = false) {
       s.fragmentShader = '#define DISTANT_RIDGE 1\n' + s.fragmentShader
       // Preserve the sunlit rim along the near side of the saddle and
       // let the opposite ridge dissolve into the haze above the yard.
-      s.vertexShader = s.vertexShader.replace(
-        '#include <fog_vertex>',
-        `
+      s.uniforms.mapCenter = m.mapCenter
+      s.vertexShader =
+        snowSpace +
+        s.vertexShader.replace(
+          '#include <fog_vertex>',
+          `
         #include <fog_vertex>
         #ifdef USE_FOG
-          float ridgeHeight=smoothstep(36.,77.,-cameraPosition.z);
+          float ridgeHeight=smoothstep(0.,41.,mapCenter.y-cameraPosition.z);
           vFogDepth=length(mvPosition.xyz)*mix(.634,.452,ridgeHeight);
         #endif`,
-      )
+        )
     }
   }
   return mat
@@ -296,15 +334,17 @@ function bridgeSnow(m: Models, tracks: T.Texture) {
   mat.onBeforeCompile = (s, r) => {
     m.painted.onBeforeCompile(s, r)
     s.uniforms.prints = { value: tracks }
+    s.uniforms.mapCenter = m.mapCenter
     s.uniforms.origin = { value: new T.Vector2(bridge.x, bridge.z) }
     s.fragmentShader =
+      snowSpace +
       'uniform sampler2D prints;uniform vec2 origin;\n' +
       s.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `
       #include <normal_fragment_maps>
       if(abs(brush.z)<2.206 && brush.y>=1.27*(1.-brush.x*brush.x/25.)-.002){
-        vec2 here=(brush.xz+origin+vec2(0.,36.))/144.+.5;
+        vec2 here=snowUV(brush.xz+origin);
         vec3 p=texture2D(prints,here).rgb;
         diffuseColor.rgb*=1.-.473*p.r+.192*p.g*(1.-p.r);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65-.29*p.b,.004,.014),smoothstep(.02,.73,p.b));
@@ -319,9 +359,6 @@ function bridgeSnow(m: Models, tracks: T.Texture) {
   return mat
 }
 
-// Line up the gaps in the holly, reeds and bank stones on both shores.
-const creekAccess = (z: number) => Math.abs(Math.abs(z - creek.z) - 6.1) < 1.4
-
 // A pile can land up to three metres from a vein. Allow another metre
 // for the overhang of a rock so the copper stays visible on the snow.
 const nearOre = (x: number, z: number) =>
@@ -332,8 +369,15 @@ const nearOre = (x: number, z: number) =>
 // harvestable silhouettes and leave a full apron around each pickup.
 function trailside(m: Models, slate: T.Material) {
   // Cull after rolling each prop so the rest of the trail stays the same.
-  const r = random(38103),
-    chipped = random(7947)
+  const seed = valley?.seed ?? 0
+  const r = random(38103 ^ seed),
+    chipped = random(7947 ^ seed)
+  const clear = (x: number, z: number, gap: number) =>
+    !valley ||
+    (trailDistance(x, z) >= gap &&
+      iceEdge(x, z) > 0.71 &&
+      valley.river.bank(x, z) > 0.24 &&
+      (x - pond.x) ** 2 + (z - pond.z) ** 2 > pond.r ** 2)
   const place = (
     name: string,
     x: number,
@@ -342,6 +386,7 @@ function trailside(m: Models, slate: T.Material) {
     depth = 0.04,
     yaw = r() * Math.PI * 2,
   ) => {
+    if (!clear(x, z, 1.45)) return
     if (
       patches.some(
         (p) => !p.tool && p.item !== 'berry' && (p.x - x) ** 2 + (p.z - z) ** 2 < 1.12 ** 2,
@@ -376,8 +421,22 @@ function trailside(m: Models, slate: T.Material) {
     }
   }
   function cluster(x: number, z: number, size: number, green = false) {
-    const a = r() * Math.PI * 2,
-      l = Math.cos(a),
+    if (!clear(x, z, 1.47 + size * 0.69)) return
+    let a = r() * Math.PI * 2,
+      tilt = 0
+    if (valley) {
+      // Follow the fall line on steep shoulders. A level outcrop would
+      // leave its downhill half suspended above the powder.
+      const dx = elevation(x + 0.5, z) - elevation(x - 0.5, z)
+      const dz = elevation(x, z + 0.5) - elevation(x, z - 0.5)
+      const grade = Math.hypot(dx, dz)
+      if (grade > 1.07) return
+      if (grade > 0.19) {
+        a = Math.atan2(-dz, dx) + 0.54 * (a / (2 * Math.PI) - 0.5)
+        tilt = Math.atan(grade)
+      }
+    }
+    const l = Math.cos(a),
       k = Math.sin(a)
     const low = patches.some(
       (p) => !p.tool && p.item !== 'berry' && (p.x - x) ** 2 + (p.z - z) ** 2 < 1.85 ** 2,
@@ -395,6 +454,7 @@ function trailside(m: Models, slate: T.Material) {
         0xffffff,
         true,
         slate,
+        tilt,
       )
     const sign = r() < 0.5 ? 1 : -1
     const t = size * (0.641 + r() * 0.348) * sign
@@ -420,11 +480,14 @@ function trailside(m: Models, slate: T.Material) {
           const gap = side * (2.292 + r() * 1.529)
           const x = a.x + (dx * offset - dz * gap) / len,
             z = a.z + (dz * offset + dx * gap) / len
-          if ((Math.abs(x) < 24 && z > -15) || trailDistance(x, z) < 2.071) continue
+          if (Math.abs(x) < 24 && z > -15 && (!valley || z < southGate.z + 1.6)) continue
+          if (trailDistance(x, z) < 2.071) continue
           if (Math.abs(x - bridge.x) < 5.16 && Math.abs(z - bridge.z) < 16.3) continue
           if (Math.hypot(x - pond.x, z - pond.z) < 7.181) continue
           if (patches.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 1.519 ** 2)) continue
-          const green = x < -28 && z > -37
+          const green = valley
+            ? (x - holly.x) ** 2 + (z - holly.z) ** 2 < 21 ** 2
+            : x < -28 && z > -37
           if (r() < 0.573) cluster(x, z, 0.341 + r() * 0.571, green)
           else if (r() < 0.5 || green)
             place(green ? 'SnowFern' : 'GrassFan', x, z, 0.557 + r() * 0.427)
@@ -432,40 +495,81 @@ function trailside(m: Models, slate: T.Material) {
         }
     }
   }
-  // The mouth of Timber Run, the crane foot, and the crumbling west ledges.
-  for (const [x, z, w] of [
-    [7.86, -70.834, 0.783],
-    [9.161, -71.143, 0.629],
-    [9.087, -69.16, 0.943],
-    [15, -69.18, 0.923],
-    [14.647, -70.641, 0.66],
-    [16.42, -70.203, 0.781],
-    [15.093, -74.69, 0.807],
-    [16.034, -74.29, 0.542],
-    [17.54, -71.189, 0.866],
-    [6.447, -76.13, 0.752],
-    [7.02, -76.48, 0.534],
-    [7.651, -73.21, 0.489],
-    [16.211, -76.126, 0.596],
-    [14.681, -65.638, 0.86],
-    [12.941, -64.089, 0.954],
-    [6.374, -82.913, 0.996],
-    [-38.746, -81.951, 0.841],
-    [-39.134, -82.711, 0.665],
-    [-35.768, -81.949, 0.444],
-    [-28.439, -76.685, 0.739],
-    [-27.916, -76.566, 0.493],
-    [-27.225, -77.447, 0.462],
-    [-41.224, -72.18, 0.826],
-    [-45.418, -82.674, 0.928],
-    [-44.44, -81.147, 0.633],
-    [-47.61, -81.805, 0.814],
-    [-44.74, -72.222, 0.947],
-    [-43.644, -82.339, 0.971],
-    [-45.587, -71.923, 0.712],
-    [-37.701, -84.114, 0.897],
-  ])
-    cluster(x, z, w)
+  // The mouth of Timber Run, the crane foot, and the crumbling ledges.
+  if (valley) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const x = arch.x + side * (3.2 + r() * 1.93)
+        cluster(x, arch.z + i * 1.22 - 3, 0.51 + r() * 0.53)
+      }
+    }
+    for (const [x, z, w, d] of cliffs) {
+      cluster(x + w * 0.58, z + d + 0.44, 0.59 + r() * 0.56)
+      cluster(x - w * 0.79, z - d - 0.36, 0.47 + r() * 0.38)
+    }
+    // Sweep little drifts of golden grass around the meadow's long
+    // flanks. Leave broad gaps, including a clear glide over the ice.
+    for (const meadow of valley.meadows) {
+      const c = Math.cos(meadow.yaw),
+        s = Math.sin(meadow.yaw)
+      const offset = r() * Math.PI * 2
+      for (let i = 0; i < 18; i++) {
+        const a = offset + 2.4 * i
+        const radius = 0.58 + r() * 0.52
+        const u = radius * meadow.rx * Math.cos(a)
+        const v = radius * meadow.rz * Math.sin(a)
+        const x = meadow.x + u * c - v * s
+        const z = meadow.z + u * s + v * c
+        if (radius > 0.86 && i % 3 === 1) cluster(x, z, 0.55 + 0.4 * r())
+        if (i % 5 === 2) {
+          place('Rowan', x, z, 1.02 + r() * 0.52)
+          place('SnowFern', x - 0.31, z + 0.42, 0.78 + r() * 0.52)
+        }
+        for (let j = 0; j < 4; j++) {
+          const spread = j * (0.31 + 0.38 * r())
+          place(
+            j < 2 ? 'GrassFan' : 'Straw',
+            x + spread * c + r() * 0.43,
+            z + spread * s + r() * 0.48,
+            1.04 + r() * 0.73,
+          )
+        }
+      }
+    }
+  } else
+    for (const [x, z, w] of [
+      [7.86, -70.834, 0.783],
+      [9.161, -71.143, 0.629],
+      [9.087, -69.16, 0.943],
+      [15, -69.18, 0.923],
+      [14.647, -70.641, 0.66],
+      [16.42, -70.203, 0.781],
+      [15.093, -74.69, 0.807],
+      [16.034, -74.29, 0.542],
+      [17.54, -71.189, 0.866],
+      [6.447, -76.13, 0.752],
+      [7.02, -76.48, 0.534],
+      [7.651, -73.21, 0.489],
+      [16.211, -76.126, 0.596],
+      [14.681, -65.638, 0.86],
+      [12.941, -64.089, 0.954],
+      [6.374, -82.913, 0.996],
+      [-38.746, -81.951, 0.841],
+      [-39.134, -82.711, 0.665],
+      [-35.768, -81.949, 0.444],
+      [-28.439, -76.685, 0.739],
+      [-27.916, -76.566, 0.493],
+      [-27.225, -77.447, 0.462],
+      [-41.224, -72.18, 0.826],
+      [-45.418, -82.674, 0.928],
+      [-44.44, -81.147, 0.633],
+      [-47.61, -81.805, 0.814],
+      [-44.74, -72.222, 0.947],
+      [-43.644, -82.339, 0.971],
+      [-45.587, -71.923, 0.712],
+      [-37.701, -84.114, 0.897],
+    ])
+      cluster(x, z, w)
   for (const p of patches) {
     if (p.item === 'ore') {
       for (let j = 0; j < 5; j++) {
@@ -555,7 +659,7 @@ function trailside(m: Models, slate: T.Material) {
       place('GrassFan', x + 0.329 * sign, z + 0.719 * side, 0.953)
     }
   }
-  for (const [x, z] of [
+  for (const [u, v] of [
     [-45, -26.4],
     [-47.911, -27.344],
     [-46.627, -25.716],
@@ -564,6 +668,8 @@ function trailside(m: Models, slate: T.Material) {
     [-51.183, -17.297],
     [-58.644, -26.81],
   ]) {
+    const x = valley ? holly.x + u + 49 : u
+    const z = valley ? holly.z + v + 19 : v
     cluster(x, z, 0.622 + r() * 0.617, true)
     place('SnowFern', x - 0.697, z + 0.679, 0.862 + r() * 0.253)
   }
@@ -578,7 +684,7 @@ function trailside(m: Models, slate: T.Material) {
 // Each art landmark sits on its corresponding solid or crossing. Small
 // shoreline plants and fallen stones are deliberately below boot height.
 export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T.Texture) {
-  const r = random(riverSeed)
+  const r = random(riverSeed ^ (valley?.seed ?? 0))
   const branch = m.canopy(m.painted)
   const slate = granite(m)
   trailside(m, slate)
@@ -615,6 +721,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   const holly = add('HollyTree', orchard.x, orchard.z, 1, 0, close)
   const hollyFar = add('HollyTreeFar', orchard.x, orchard.z, 1, 0, distant)
   holly.customDepthMaterial = shadow
+  m.sunlight?.take(holly)
   hollyFar.receiveShadow = hollyFar.castShadow = false
   // The grove spans both sides of the bridge. Filter each tree in the
   // two colour batches and in the sun, just like the stationary supplies.
@@ -628,6 +735,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
     const far = m.make('BirchPairFar', grove, x, y, z, width, distant)
     near.rotation.y = far.rotation.y = angle
     near.customDepthMaterial = birchDepth
+    m.sunlight?.take(near, p.id)
     far.receiveShadow = far.castShadow = false
     return { p, near, far }
   })
@@ -645,71 +753,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   // The defeat camera can bring the distant snowy bridge into view for
   // the first time when pulling away from the fen.
   m.warmup.add(new T.Mesh(crossing.geometry, crossing.material))
-  const waterline = creek.h
-  for (const [dx, dz, w, h] of creekRocks) {
-    m.place(
-      'DriftRock',
-      bridge.x + dx,
-      waterline - 0.17,
-      bridge.z + dz,
-      [w, h, w * 0.81],
-      dx,
-      0xffffff,
-      true,
-      slate,
-    )
-    m.place(
-      'PoolIce',
-      bridge.x + dx,
-      waterline - 0.017,
-      bridge.z + dz,
-      [w * 1.261, 0.737, w * 1.269],
-      dz,
-    )
-  }
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 31; i++) {
-      const z = bridge.z - 15 + i + r() * 0.231
-      if (Math.abs(z - bridge.z) < 2.89) continue
-      const breadth = 0.76 + 0.53 * r()
-      const edge = 4.106 + 0.27 * Math.sin(z * 0.828 + sign) + 0.441 * r()
-      const x = bridge.x + sign * edge
-      const top = elevation(bridge.x + sign * 4.8, z)
-      const h = Math.max(0.419, top - waterline + 0.182 + r() * 0.327)
-      // Let snow run down to the water in a few gaps on each bank.
-      const path = creekAccess(z)
-      const depth = 0.78 + r() * 0.441,
-        tilt = r() * 0.87
-      if (!path) m.place('FrostBank', x, waterline - 0.132, z, [breadth, h, depth], tilt)
-      if (!creekAccess(z + 0.377) && i % 3 === 1)
-        m.place('Reeds', x - sign * 0.784, waterline - 0.124, z + 0.377, 1.37, Math.PI * 0.468)
-      if (i % 4 !== 1)
-        m.place(
-          'PoolIce',
-          x - sign * breadth * 0.841,
-          waterline - 0.011,
-          z - 0.19,
-          [0.816, 1, 0.758 + r() * 0.521],
-          r() * 5,
-        )
-      if (i % 3 === 0) {
-        const sx = x - sign * (0.66 + r() * 0.814)
-        const size: [number, number, number] = [0.44 + r() * 0.281, 0.199 + r() * 0.341, 0.453]
-        const yaw = r() * 6
-        if (!path) m.place('Shale', sx, waterline - 0.132, z, size, yaw)
-      }
-    }
-  }
-  for (const sign of [-1, 1])
-    for (let i = 0; i < 9; i++) {
-      const x = bridge.x - 4 + i
-      const z = bridge.z + sign * (13.5 + r() * 0.973)
-      const h = 0.66 + r() * 0.71,
-        tilt = r() * 4
-      if (Math.abs(x - creek.x) < 2) continue
-      m.place('FrostBank', x, waterline - 0.13, z, [0.86, h, 0.783], tilt)
-      if (i % 3 === 1) m.place('Reeds', x, waterline - 0.027, z - sign * 0.718, 1.191)
-    }
+  riverBanks(m, slate, r)
   const gate = m.canopy(m.painted, 'roof')
   const archway = add('SpruceGate', arch.x, arch.z, 1, 0, gate)
   landmark(archway)
@@ -723,11 +767,24 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
   needleBounds(archShadow.geometry)
   const hoist = add('QuarryCrane', crane.x, crane.z, 1, -0.131)
   landmark(hoist)
+  for (const { mesh } of silhouettes) m.sunlight?.take(mesh)
   m.make('CraneBeacon', hoist, 0, 0, 0, 1, m.lit)
   glow(hoist, -1.55, 4.46, -0.926, 3.1, 0xff8e20, 0.826)
   const skyline = m.make('SplitPeaks', scene, 108.1, 14.917, -125.8, 1, granite(m, true))
   skyline.scale.set(1.965, 1.686, 1.218)
   skyline.rotation.y = -1.26
+  if (valley) {
+    // The twin horns stand behind the quarry, with the saddle facing
+    // the approach from the square. Bury their roots in the outer ridge.
+    const ray = new T.Vector2(split.x, split.z).normalize()
+    const yaw = Math.atan2(ray.x, -ray.y)
+    const distance = 128 + ray.dot(m.mapCenter.value)
+    const x = ray.x * distance,
+      z = ray.y * distance
+    skyline.position.set(x, elevation(x, z) - 3.8, z)
+    skyline.scale.set(1.42 + r() * 0.46, 1.5 + r() * 0.35, 1.27)
+    skyline.rotation.y = -yaw - 0.36
+  }
   skyline.castShadow = skyline.receiveShadow = false
   // Stack close-set basalt columns with varying shoulders, carving distinct
   // shelves along each switchback without narrowing the route.
@@ -747,7 +804,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
           x,
           low,
           z,
-          [(w / nx) * 1.338, (high - low) / 3, (d / nz) * 1.34],
+          [(w / nx) * 1.338, Math.max(0.25, (high - low) / 3), (d / nz) * 1.34],
           r() * 0.349,
           new T.Color().setScalar(0.609 + r() * 0.731),
           true,
@@ -809,13 +866,23 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
         }
       }
   }
-  // This row is scenery, not one of the solid cliffs on the switchbacks.
-  // Keep it beyond the western trail and cut it away if the camera crosses it.
+  // A final wall of basalt follows the outer rim nearest the quarry.
+  // Cut it away if the camera crosses it.
   const rimStone = m.canopy(slate)
+  const dx = split.x - mapCenter.x,
+    dz = split.z - mapCenter.z
+  const horizontal = valley && Math.abs(dz) > Math.abs(dx)
+  const center = T.MathUtils.clamp(horizontal ? dx : dz, -33, 33)
   for (let i = 0; i < 32; i++) {
     const h = 1.31 + r() * 2.261,
-      x = limits.left - 5.18 - r() * 2.24,
-      z = -27 - i * 2.37
+      edge = 5.18 + r() * 2.24,
+      offset = center + (i - 15.5) * 2.37
+    let x = dx < 0 ? limits.left - edge : limits.right + edge
+    let z = valley ? mapCenter.z + offset : -27 - i * 2.37
+    if (horizontal) {
+      x = mapCenter.x + offset
+      z = dz < 0 ? limits.north - edge : limits.south + edge
+    }
     m.place(
       'Basalt',
       x,
@@ -904,7 +971,7 @@ export function landmarks(scene: T.Scene, m: Models, shade: T.Texture, tracks: T
       const d = (me.x - x) ** 2 + (me.z - z) ** 2
       if (d > 42 ** 2) mesh.geometry = far
       else if (d < 38 ** 2) mesh.geometry = full
-      mesh.castShadow = d < 54 ** 2
+      mesh.castShadow = !m.sunlight && d < 54 ** 2
     }
     for (const { inlay } of stones) inlay.color.copy(night).lerp(day, m.daylight.value)
   }
@@ -943,9 +1010,24 @@ function hangingIce(m: Models, stock: T.Group, p: Patch, rock: T.Material) {
     const side = i % 2 ? 1 : -1
     const x = i ? (Math.ceil(i / 2) - 0.35 + 0.45 * r()) * side * spacing : 0
     const z = (r() - 0.5) * (p.trunk ? 0.062 : 0.21)
-    up.ray.origin.set(x, -0.5, z).applyMatrix4(group.matrix)
-    const hit = up.intersectObject(support, false)[0]
-    const shard = m.make('Icicle', group, x, hit.point.y - y + 0.012, z, 1, m.icicle)
+    // A short twig can miss an outer shard. Move it inward until the
+    // ray meets wood, with the branch midpoint as a final anchor.
+    let scale = 1
+    let hit
+    for (; scale > 0.125; scale *= 0.75) {
+      up.ray.origin.set(x * scale, -0.5, z * scale).applyMatrix4(group.matrix)
+      hit = up.intersectObject(support, false)[0]
+      if (hit) break
+    }
+    const shard = m.make(
+      'Icicle',
+      group,
+      x * scale,
+      (hit?.point.y ?? y) - y + 0.012,
+      z * scale,
+      1,
+      m.icicle,
+    )
     const size = i ? 0.22 + 0.76 * r() ** 1.4 : 1.09
     const width = (0.51 + 0.56 * size) * (p.trunk ? 0.7 : 1)
     shard.scale.set(width, size, width)
@@ -1004,14 +1086,10 @@ export function resources(scene: T.Scene, m: Models) {
       caster.customDepthMaterial = timberShadow
       crown.castShadow = crown.receiveShadow = false
       const spent = m.make('CutStump', scene, p.x, y, p.z, 1.13)
-      return {
-        p,
-        mesh,
-        spent,
-        height: 1.781,
-        crown,
-        timber: pineParts(p, mesh, crown, caster, spent),
-      }
+      const timber = pineParts(p, mesh, crown, caster, spent)
+      // The sawmill trees get their taller proportions in pineParts.
+      m.sunlight?.take(caster, p.id)
+      return { p, mesh, spent, height: 1.781, crown, timber }
     }
     if (p.item === 'ore') {
       // Keep the broad fan visible from the winding Split Crown trail.
@@ -1088,10 +1166,14 @@ export function resources(scene: T.Scene, m: Models) {
           continue
         }
         const intact = p.tool === 'saw' || !tree || now < tree.at
-        mesh.visible = !!remaining && intact && range < furthest(timberDetail)
-        crown.visible = !!remaining && (intact || range >= 38) && range > nearest(timberDetail)
-      } else mesh.visible = !!remaining && d < 38
-      if (!mesh.visible) continue
+        const near = !!remaining && range < furthest(timberDetail)
+        mesh.visible = near && intact
+        crown.visible = !!remaining && range > nearest(timberDetail)
+        if (!near) continue
+      } else {
+        mesh.visible = !!remaining && d < 38
+        if (!mesh.visible) continue
+      }
       if (mesh instanceof T.Group) {
         const visible = Math.ceil((remaining * mesh.children.length) / p.capacity)
         mesh.children.forEach((child, j) => {

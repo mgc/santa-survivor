@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mapCenter } from './game/terrain.ts'
 import { nearIce } from './game/ice.ts'
 import { maxDepth } from './game/snowpack.ts'
 import type { Vec } from './game/geometry.ts'
@@ -61,6 +62,50 @@ function topology(step: number) {
   return new T.BufferAttribute(indices, 1)
 }
 
+// The strip has tightly packed XYZ triples. Add the same area-weighted
+// face normals in the same order as Three, without unpacking six vectors
+// and updating three BufferAttributes for each of its 112,896 triangles.
+function slopes(position: T.BufferAttribute, normal: T.BufferAttribute, index: T.BufferAttribute) {
+  const p = position.array,
+    n = normal.array,
+    face = index.array
+  n.fill(0)
+  function add(k: number, x: number, y: number, z: number) {
+    n[k] += x
+    n[k + 1] += y
+    n[k + 2] += z
+  }
+  for (let i = 0; i < face.length; i += 3) {
+    const a = face[i] * 3,
+      b = face[i + 1] * 3,
+      c = face[i + 2] * 3
+    const ux = p[c] - p[b],
+      uy = p[c + 1] - p[b + 1],
+      uz = p[c + 2] - p[b + 2]
+    const vx = p[a] - p[b],
+      vy = p[a + 1] - p[b + 1],
+      vz = p[a + 2] - p[b + 2]
+    const x = uy * vz - uz * vy,
+      y = uz * vx - ux * vz,
+      z = ux * vy - uy * vx
+    add(a, x, y, z)
+    add(b, x, y, z)
+    add(c, x, y, z)
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const x = n[i],
+      y = n[i + 1],
+      z = n[i + 2]
+    const length = Math.sqrt(x * x + y * y + z * z)
+    if (length === 0) continue
+    const k = 1 / length
+    n[i] = x * k
+    n[i + 1] = y * k
+    n[i + 2] = z * k
+  }
+  normal.needsUpdate = true
+}
+
 export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
   const high = topology(1)
   const low = topology(4)
@@ -68,10 +113,10 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
     const position = new T.BufferAttribute(new Float32Array(count * 3), 3)
     const normal = new T.BufferAttribute(new Float32Array(count * 3), 3)
     const color = new T.BufferAttribute(new Float32Array(count * 3), 3)
-    const z = (row - 3.5) * side - 36
+    const z = mapCenter.z + (row - 3.5) * side
     let margin: T.BufferAttribute | undefined
     const tiles = Array.from({ length: across }, (_, column) => {
-      const x = (column - 3.5) * side
+      const x = mapCenter.x + (column - 3.5) * side
       const frozen = nearIce(x, z, side / 2)
       const g = new T.BufferGeometry()
       g.setAttribute('position', position)
@@ -96,10 +141,10 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
   function finish() {
     const a = new T.Vector3(),
       b = new T.Vector3()
-    for (const { row, tiles, normal } of rows) {
+    for (const { row, tiles, position, normal } of rows) {
       // Compute over the complete strip at full resolution. Share the
       // slope with the preceding strip too, so lighting has no tile seams.
-      tiles[0].mesh.geometry.setIndex(high).computeVertexNormals()
+      slopes(position, normal, high)
       if (row) {
         const prev = rows[row - 1].normal
         for (let i = 0; i < stride; i++) {
@@ -189,6 +234,7 @@ export function snowGrid(scene: T.Scene, surface: T.Material, icy: T.Material) {
         }
       }
     }
+    return frustum
   }
   return { rows, finish, update, setLow }
 }

@@ -1,6 +1,7 @@
 import { driver, seatRiders } from '../game/hauling.ts'
 import { carried, isSaw, seatLoad, type LoadMotion } from '../game/cannon-body.ts'
 import { seatHorse, type HorseMotion } from '../game/horse.ts'
+import { horseSlots, riderSlot, type HorseSlot } from '../game/mounts.ts'
 import { hitchedSled } from '../game/tow.ts'
 import { icePose } from '../game/ice.ts'
 import { trapped, type Elf } from '../game/player.ts'
@@ -14,6 +15,17 @@ function runner({ id, x, z, vx, vz, yaw, turnRate, gliding }: Sled) {
   return { id, x, z, vx, vz, yaw, turnRate, gliding }
 }
 type Runner = ReturnType<typeof runner>
+type HorsePose = { revision: number; motion: HorseMotion; sled?: Runner }
+
+// Stay within the existing pose1 layout. The original saddle retains its
+// numeric revision, even when both mounts have the same checkpoint number.
+function saddle(s: World, p: Elf) {
+  if (!p.horse) return
+  const slot = riderSlot(s, p.id)
+  const revision = s[slot]?.revision
+  return slot === 'horse' ? revision : slot + ':' + revision
+}
+
 function pose(p: Elf, s: World, sled?: Sled) {
   const now = s.now
   const load = carried(s, p.id)
@@ -63,7 +75,7 @@ function pose(p: Elf, s: World, sled?: Sled) {
     support: load?.revision,
     present: load && 'toys' in load ? load.id : undefined,
     saw: load && isSaw(load) ? load.id : undefined,
-    saddle: p.horse ? s.horse?.revision : undefined,
+    saddle: saddle(s, p),
     iceAt: icePose(s, p)?.at,
     trapUntil: p.trap?.until,
     revive: p.revive,
@@ -118,8 +130,9 @@ export type Motion = {
   load?: { revision: number; motion: LoadMotion }
   presents?: { id: number; revision: number; motion: LoadMotion }[]
   saws?: { id: number; revision: number; motion: LoadMotion }[]
-  reins?: { revision: number; x: number; z: number; yaw: number }
-  horse?: { revision: number; motion: HorseMotion; sled?: Runner }
+  reins?: { revision: number; x: number; z: number; yaw: number; slot?: 'secondHorse' }
+  horse?: HorsePose
+  secondHorse?: HorsePose
   enemies?: ReturnType<typeof enemyPose>[]
   sleds?: Runner[]
   hits?: Hit[]
@@ -144,11 +157,11 @@ export function beforeStep(s: World) {
   }
 }
 
-function receiveHorse(s: World, pose: NonNullable<Motion['horse']>) {
-  s.horse!.motion = pose.motion
-  seatHorse(s)
+function receiveHorse(s: World, slot: HorseSlot, pose: HorsePose) {
+  s[slot]!.motion = pose.motion
+  seatHorse(s, slot)
   if (!pose.sled) return
-  const v = hitchedSled(s)
+  const v = hitchedSled(s, slot)
   if (v?.id !== pose.sled.id) return
   Object.assign(v, pose.sled)
   seatRiders(s, v)
@@ -163,7 +176,7 @@ export class MotionStream {
   private earlyLoads = new Map<number, { round: number; load: NonNullable<Motion['load']> }>()
   private nextPull = 0
   private nextReins = 0
-  private earlyHorse?: { round: number; horse: NonNullable<Motion['horse']> }
+  private earlyHorses = new Map<HorseSlot, { round: number; leader: string; horse: HorsePose }>()
   private drive(s: World, id: string, pose: Runner) {
     const sled = s.sleds.find((v) => v.id === pose.id)
     // Discard the last packet from the handles even if a rider has
@@ -174,13 +187,14 @@ export class MotionStream {
     seatRiders(s, sled)
     return true
   }
-  hydrate(s: World) {
-    if (this.earlyHorse) {
-      const { round, horse } = this.earlyHorse
-      if (round !== s.round || !s.horse || horse.revision <= s.horse.revision) {
-        if (round === s.round && horse.revision === s.horse?.revision) receiveHorse(s, horse)
-        this.earlyHorse = undefined
+  hydrate(s: World, leader?: string) {
+    for (const [slot, early] of this.earlyHorses) {
+      const current = s[slot]
+      if (early.round === s.round && (!leader || leader === early.leader)) {
+        if (!current || early.horse.revision > current.revision) continue
+        if (early.horse.revision === current.revision) receiveHorse(s, slot, early.horse)
       }
+      this.earlyHorses.delete(slot)
     }
     for (const [id, { round, load }] of this.earlyLoads) {
       const c = id ? (s.saws[id] ?? s.presents[id]) : s.cannon
@@ -238,17 +252,20 @@ export class MotionStream {
       // Keep the fixed pose1 wire layout and ordinary walking packets unchanged.
       if (p.skiGlide) m.skiGlide = true
     }
-    const h = s.horse
-    if (h && game.coordinator) {
-      const sled = hitchedSled(s)
-      const horse = { revision: h.revision, motion: h.motion, sled: sled && runner(sled) }
-      if (changed('horse', horse)) m.horse = horse
-    } else if (h && h.riders[0] === id) {
-      const { x, z, yaw } = game.pads.get(id)!
-      const reins = { revision: h.revision, x, z, yaw }
-      if (changed('reins', reins) || s.now >= this.nextReins) {
-        m.reins = reins
-        this.nextReins = s.now + 90
+    for (const slot of horseSlots) {
+      const h = s[slot]
+      if (!h) continue
+      if (game.coordinator) {
+        const sled = hitchedSled(s, slot)
+        const horse = { revision: h.revision, motion: h.motion, sled: sled && runner(sled) }
+        if (changed(slot, horse)) m[slot] = horse
+      } else if (h.riders[0] === id) {
+        const { x, z, yaw } = game.pads.get(id)!
+        const reins = { revision: h.revision, x, z, yaw, ...(slot === 'secondHorse' && { slot }) }
+        if (changed('reins', reins) || s.now >= this.nextReins) {
+          m.reins = reins
+          this.nextReins = s.now + 90
+        }
       }
     }
     const c = s.cannon
@@ -343,11 +360,20 @@ export class MotionStream {
       p = s.players[m.id]
     if (!p?.connected || m.round !== s.round || m.tick <= (this.last.get(m.id) ?? 0)) return
     this.last.set(m.id, m.tick)
-    const h = s.horse
-    if (m.id === leader && m.horse && h) {
-      if (m.horse.revision === h.revision) receiveHorse(s, m.horse)
-      else if (m.horse.revision > h.revision) this.earlyHorse = { round: s.round, horse: m.horse }
+    if (m.id === leader) {
+      for (const slot of horseSlots) {
+        const horse = m[slot]
+        if (!horse) continue
+        const current = s[slot]
+        if (!current || horse.revision > current.revision)
+          this.earlyHorses.set(slot, { round: s.round, leader, horse })
+        else if (horse.revision === current.revision) {
+          this.earlyHorses.delete(slot)
+          receiveHorse(s, slot, horse)
+        }
+      }
     }
+    const h = m.reins?.slot === 'secondHorse' ? s.secondHorse : s.horse
     if (game.coordinator && h && m.reins?.revision === h.revision && h.riders[0] === m.id) {
       const pad = game.pads.get(m.id)
       const { x, z, yaw } = m.reins
@@ -387,7 +413,7 @@ export class MotionStream {
       m.pose.support === rig?.revision &&
       m.pose.present === boxId &&
       m.pose.saw === sawId &&
-      m.pose.saddle === (p.horse ? h?.revision : undefined) &&
+      m.pose.saddle === saddle(s, p) &&
       m.pose.knockId === p.knock?.id &&
       m.pose.trapUntil === p.trap?.until &&
       m.pose.iceAt === icePose(s, p)?.at

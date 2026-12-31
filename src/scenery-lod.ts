@@ -27,6 +27,7 @@ export const shootPaint = /* glsl */ `
 export type Band = readonly [number, number]
 export const spruceNear: Band = [16, 20]
 export const spruceFar: Band = [43, 59]
+export const lowSpruce: Band = [34, 38]
 export const timberDetail: Band = [28, 34]
 export const groveDetail: Band = [36, 44]
 
@@ -37,6 +38,7 @@ const fogEnd = 2.18
 const slack = sceneryTravel + 0.12
 export const nearest = ([start]: Band) => start / (1 + stagger)
 export const furthest = ([, end]: Band) => end / (1 - stagger)
+export const cardReachSquared = (furthest(lowSpruce) + slack) ** 2
 
 // The shader already hides these trees entirely. Round outwards to whole
 // metres so a strengthening squall doesn't rebuild every list every frame.
@@ -47,8 +49,14 @@ export function spruceReach(density: number) {
 
 // Match the shader's per-tree stagger, with a few extra centimetres for
 // differences in float precision and the GPU sine approximation.
+const distanceScale = (x: number, z: number) => 1 + stagger * Math.sin(2.37 * x + 3.71 * z)
+
+export function groundRangeSquared([, end]: Band, x: number, z: number) {
+  return (end / distanceScale(x, z) + slack) ** 2
+}
+
 export function spruceRanges(x: number, z: number) {
-  const scale = 1 + stagger * Math.sin(2.37 * x + 3.71 * z)
+  const scale = distanceScale(x, z)
   // Both meshes have the same silhouette. Only the near shader runs
   // during the detail fade. The middle copy starts at the exact cut.
   const cut = spruceNear[1] / scale

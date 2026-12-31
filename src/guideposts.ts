@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { flags } from './game/yard.ts'
+import { boards, flags } from './game/yard.ts'
 import { elevation } from './game/terrain.ts'
 import type { Elf } from './game/player.ts'
 import { radial, type Models } from './models.ts'
@@ -34,6 +34,8 @@ function marked<TMat extends T.Material>(base: TMat, hidden: { value: T.Vector2 
 // itself points along the route, so the name stays correct on the way back.
 function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T.Vector2 }) {
   const names = ['Holly Hollow', 'Wisp Fen', 'Timber Run', 'Split Crown', 'Outpost']
+  if (boards)
+    names.push('Redwoods', 'North Gate', 'South Meadow', 'South Gate', 'West Gate', 'East Gate')
   const map = document.createElement('canvas')
   map.width = 512
   map.height = 128 * names.length
@@ -53,7 +55,7 @@ function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T
   const vertices: number[] = [],
     uv: number[] = [],
     indices: number[] = []
-  const directions = [
+  const directions = boards ?? [
     [0, 0, Math.PI],
     [1, 1, 0],
     [2, 3, Math.PI - 0.23],
@@ -66,13 +68,40 @@ function trailBoards(s: T.Scene, m: Models, post: T.Material, hidden: { value: T
     [7, 1, 0.072],
     [9, 4, -0.573],
   ]
-  for (const [i, name, yaw, lower] of directions) {
+  // Leave the original paired arrows at their authored heights. Generated
+  // junctions can have five branches. Extend the post above the lantern and
+  // leave room between pointers for their snowy top edges.
+  const step = 0.646
+  // The extension is narrower than the hook. Keep the root embedded
+  // even when the arrow points away from the slight lean of the timber.
+  const reach = boards ? 0.35 : 0.424
+  const levels = new Uint8Array(flags.length)
+  if (boards) {
+    for (const [i, , , lower = 0] of boards) levels[i] = Math.max(levels[i], lower)
+    flags.forEach(([x, z], i) => {
+      if (!levels[i]) return
+      const height = 0.32 + step * levels[i]
+      m.place(
+        'Post',
+        x + 0.017,
+        elevation(x, z) + 3.74,
+        z,
+        [1.84, height / 1.23, 1.8],
+        0,
+        0xffffff,
+        true,
+        post,
+      )
+    })
+  }
+  for (const [i, name, yaw, lower = 0] of directions) {
     const [x, z] = flags[i],
       a = Math.sin(yaw),
       b = Math.cos(yaw)
-    const y = elevation(x, z) + (lower ? 3.896 : 3.939)
-    const u = x + 0.091 * a + 0.424 * b,
-      v = z + 0.091 * b - 0.424 * a
+    const y =
+      elevation(x, z) + (boards ? 3.939 + (levels[i] - lower) * step : lower ? 3.896 : 3.939)
+    const u = x + 0.091 * a + reach * b,
+      v = z + 0.091 * b - reach * a
     m.place('ArrowBoard', u, y, v, 1, yaw, 0xffffff, true, post)
     for (const side of [-1, 1]) {
       const start = vertices.length / 3

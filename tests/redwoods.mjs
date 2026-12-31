@@ -1,4 +1,4 @@
-// The near-Fen preview only supplies the starting positions and a crafted
+// The grove preview only supplies the starting positions and a crafted
 // saw. Both real workers must agree on every cut, including the last one.
 import { browserGame } from './browser-game.mjs'
 import {
@@ -20,9 +20,16 @@ import {
 import { toolSite } from '../src/game/interaction.ts'
 import { sawDelay, sawWindow, sawWork } from '../src/game/saw.ts'
 import { timberTarget } from '../src/game/timber.ts'
-import { redwoods } from '../src/game/yard.ts'
+import { isMapSeed } from '../src/game/map-seed.ts'
+import { redwoods, selectValley } from '../src/game/yard.ts'
 
+const seed = process.env.VALLEY_SEED === undefined ? undefined : Number(process.env.VALLEY_SEED)
+assert(seed === undefined || isMapSeed(seed))
 const game = await browserGame()
+if (seed !== undefined) {
+  selectValley(seed)
+  game.url += '?new&seed=' + seed
+}
 const d = await driver(game, {
   prepareContext: (ctx) => ctx.addInitScript(() => localStorage.setItem('no-music', 'yes')),
 })
@@ -47,6 +54,7 @@ async function carry(input, arrived) {
 try {
   const [red, blue] = await d.pair(1440, 810)
   await ready(crew)
+  for (const a of crew) assert.equal(a.s.mapSeed, seed)
   await both((a) => saw(a) && dist(a.p, tree) < 6, 'grove preview')
   await together(async (a) => {
     a.dragStep = 32
@@ -67,8 +75,9 @@ try {
   )
   const prompts = () => together((a) => a.page.locator('#prompt').innerText())
   const initial = await prompts()
+  const label = seed === undefined ? 'Fen redwood' : 'Redwood'
   for (const line of initial)
-    assert.equal(line, 'Fen redwood · 0/10\nMove left and right together\nX Set down')
+    assert.equal(line, label + ' · 0/10\nMove left and right together\nX Set down')
   await key(blue, 'a')
   await both((a) => saw(a).waiting?.by === blue.id, 'lone press')
   assert.deepEqual(await prompts(), initial)

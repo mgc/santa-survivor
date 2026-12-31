@@ -12,6 +12,7 @@ import { crowDamage } from '../game/crows.ts'
 import { enemyDamage, gatePackSize } from '../game/difficulty.ts'
 import { sampleSize, upgradePlan, type Forecast, type Scenario } from '../game/forecast.ts'
 import { ingredients, productIds, products, stockText, type Ingredient } from '../game/items.ts'
+import { openFlank } from '../game/terrain.ts'
 import { shotgun } from '../game/shotgun.ts'
 import {
   reinforcements,
@@ -220,6 +221,7 @@ function wildlife(chart: Chart) {
   const kinds = ['wolves', 'bears', 'raiders', 'crows'] as const
   const total = (d: Forecast['shifts'][number]) => sum(kinds.map((k) => d[k]))
   const compare = preview.shifts.some((d, i) => total(d) !== total(baseline.shifts[i]))
+  const gate = openFlank('east') === 'east' ? 'East' : 'South'
   const pack = (crew: number, r: Rules) => gatePackSize(scenario.difficulty, crew, r)
   const data: Bar[] = preview.shifts.map((d, i) => ({
     values: kinds.map((k) => [k, d[k]]),
@@ -262,7 +264,7 @@ function wildlife(chart: Chart) {
        <p>One full bar is 100 HP. Speed is ${100 + rules.speedPercent}% of base.</p></section>
       <section class="t-plate"><h3>Gate raids<small>Wolves per gate</small></h3>
        ${[2, 4, 6, 8, 10].map((n) => `<div class="t-stock"><span>${n} elves</span>${meter(pack(n, rules), Math.max(pack(10, rules), pack(10, live)), pack(n, live))}<b>${pack(n, rules)}</b></div>`).join('')}
-       <p>${pack(scenario.crew, rules) ? rules.gateChance + '% chance at dusk. ' + (rules.gateWaves === 2 ? 'East first, north halfway through.' : 'East gate only.') : 'Quiet at both gates.'}</p></section>
+       <p>${pack(scenario.crew, rules) ? rules.gateChance + '% chance at dusk. ' + (rules.gateWaves === 2 ? gate + ' first, north halfway through.' : gate + ' gate only.') : 'Quiet at both gates.'}</p></section>
     </div>`
 }
 

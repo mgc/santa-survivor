@@ -512,7 +512,12 @@ export function elf(
       const toward = wet
         ? bearing(
             p,
-            helper ?? (partner && dist(p, partner) < 6 ? partner : p.x < 0 ? bridge : pond),
+            helper ??
+              (partner && dist(p, partner) < 6
+                ? partner
+                : dist(p, bridge) < dist(p, pond)
+                  ? bridge
+                  : pond),
           )
         : target
       // A stationary player turns out from the bed to play into the room.

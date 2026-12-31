@@ -3,7 +3,9 @@ import test from 'node:test'
 import { Follow } from '../src/camera.ts'
 import { Lifts } from '../src/client/lifts.ts'
 import { Prediction } from '../src/client/prediction.ts'
+import { diff, dist } from '../src/game/geometry.ts'
 import { moveSleds, syncStacks } from '../src/game/hauling.ts'
+import { gallop, newHorse, seatHorse, seatOffset } from '../src/game/horse.ts'
 import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { Shift } from '../src/game/shift.ts'
@@ -347,4 +349,149 @@ test('a slightly late or early tick cannot make the camera lurch during a steady
       before = follow.anchor.z
     }
   }
+})
+
+function mountedPair() {
+  const s = newWorld()
+  s.phase = 'working'
+  const front = (s.players.red = newElf(0, 'red'))
+  const rear = (s.players.blue = newElf(1, 'blue'))
+  const h = (s.horse = newHorse(0))
+  h.riders = [front.id, rear.id]
+  Object.assign(h.motion, { x: 0, z: -60, yaw: Math.PI, mode: 'ride', vz: gallop })
+  seatHorse(s)
+  return { s, h, front, rear }
+}
+
+test('a steady gallop keeps both saddles and the camera moving between 30 Hz snapshots', () => {
+  for (const fps of [60, 120, 144]) {
+    const { s, h, front, rear } = mountedPair()
+    const views = [front, rear].map((p) => {
+      const follow = new Follow()
+      follow.reset(h.motion)
+      return { rider: new Prediction(p), follow, horseZ: h.motion.z, cameraZ: h.motion.z }
+    })
+    let world = s
+    let tick = 0
+    for (let i = 0; i < fps * 2; i++) {
+      const due = (1000 * tick) / tune.hz + 2 * Math.sin(tick * 3.688)
+      if ((1000 * i) / fps >= due) {
+        tick++
+        s.now = due
+        h.motion.z += gallop / tune.hz
+        seatHorse(s)
+        world = structuredClone(s)
+        for (const { rider } of views) rider.reconcile(world.players[rider.local.id], world)
+      }
+      for (const v of views) {
+        const people = v.rider.advance(idle, 1 / fps)
+        const frame = v.rider.drivingView(world)
+        const horse = frame.horse!.motion
+        for (const p of people)
+          assert(Math.abs(p.z - horse.z - seatOffset(p.horse === 'rear')) < 1e-9)
+        v.follow.update(v.rider.local, 1 / fps, people, undefined, frame)
+        if (i >= fps) {
+          const pace = (horse.z - v.horseZ) * fps
+          const camera = (v.follow.anchor.z - v.cameraZ) * fps
+          assert(Math.abs(pace / gallop - 1) < 0.12, `${fps} Hz saddle speed ${pace}`)
+          assert(Math.abs(camera / gallop - 1) < 0.06, `${fps} Hz camera speed ${camera}`)
+        }
+        v.horseZ = horse.z
+        v.cameraZ = v.follow.anchor.z
+      }
+    }
+  }
+})
+
+test('lagged reins cannot replay a stale velocity, overshoot a stop or turn the long way round', () => {
+  const { s, h, front } = mountedPair()
+  const view = new Prediction(front)
+  const dt = 1 / 60
+  const step = gallop / tune.hz
+  const gain = 1 - Math.exp(-26 * dt)
+  let world = s
+  function packet() {
+    seatHorse(s)
+    world = structuredClone(s)
+    view.reconcile(world.players.red, world)
+  }
+  function frame() {
+    view.advance(idle, dt)
+    return view.drivingView(world).horse!.motion
+  }
+  h.motion.yaw -= 0.02
+  packet()
+  frame()
+  const before = frame()
+  h.motion.yaw = -Math.PI + 0.02
+  h.motion.z += step
+  packet()
+  const halfway = frame()
+  assert(Math.abs(halfway.z - before.z - step * 0.5 * gain) < 1e-9)
+  assert(Math.abs(diff(halfway.yaw, before.yaw) - 0.02 * gain) < 1e-9)
+  let last = frame().z
+  for (let i = 0; i < 24; i++) {
+    // Repeat the host's last moving pose, then leave a gap in the stream.
+    if (i < 12) packet()
+    const z = frame().z
+    assert(z >= last && z <= h.motion.z)
+    last = z
+  }
+  // Two packets arrive before the next frame. The second is a hard stop.
+  h.motion.z += step
+  packet()
+  h.motion.z += step
+  h.motion.vz = 0
+  packet()
+  for (let i = 0; i < 30; i++) {
+    const at = frame().z
+    assert(at >= last && at <= h.motion.z)
+    last = at
+  }
+  assert(Math.abs(h.motion.z - last) < 1e-5)
+  h.motion.z += 5
+  packet()
+  assert.equal(frame().z, h.motion.z)
+  view.suspend()
+  h.motion.z += step
+  packet()
+  assert.equal(frame().z, h.motion.z)
+})
+
+test('a passenger can take the reins and step down without replaying a previous ride', () => {
+  const { s, h, front, rear } = mountedPair()
+  const view = new Prediction(rear)
+  const dt = 1 / 60
+  function frame() {
+    seatHorse(s)
+    const world = structuredClone(s)
+    const saved = structuredClone(world)
+    view.reconcile(world.players.blue, world)
+    const [p] = view.advance({ ...idle, x: 1 }, dt)
+    const horse = view.drivingView(world).horse!.motion
+    assert.deepEqual(world, saved)
+    return { p, horse }
+  }
+  const start = frame()
+  assert(Math.abs(dist(start.p, start.horse) - 0.51) < 1e-9)
+  h.riders = [rear.id]
+  front.horse = null
+  h.motion.z += 0.4
+  const driving = frame()
+  assert.equal(driving.p.horse, 'front')
+  assert(Math.abs(dist(driving.p, driving.horse) - 0.32) < 1e-9)
+  const gain = 1 - Math.exp(-26 * dt)
+  assert(Math.abs(driving.horse.z - start.horse.z - 0.4 * gain) < 1e-9)
+  h.riders = [front.id]
+  Object.assign(rear, { horse: null, x: 0, y: 0, z: 11, vx: 0, vz: 0 })
+  h.motion.z += 0.4
+  const walking = frame()
+  assert.equal(walking.p.horse, null)
+  assert(walking.p.x > 0 && walking.p.z === 11 && walking.p.y === 0)
+  const spectator = driving.horse.z + (h.motion.z - driving.horse.z) * gain
+  assert(Math.abs(walking.horse.z - spectator) < 1e-9)
+  h.riders.push(rear.id)
+  const mounted = frame()
+  assert.equal(mounted.p.horse, 'rear')
+  assert(Math.abs(dist(mounted.p, mounted.horse) - 0.51) < 1e-9)
 })

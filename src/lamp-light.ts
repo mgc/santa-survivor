@@ -1,22 +1,25 @@
 import * as T from 'three'
 import { cabinOffset, workshopOffset } from './game/outpost.ts'
-import { flags } from './game/yard.ts'
-import { elevation } from './game/terrain.ts'
+import { flags, onYard } from './game/yard.ts'
+import { elevation, mapCenter } from './game/terrain.ts'
+import { snowSpace } from './snow-frame.ts'
 
-// One lookup identifies the lantern that can light a coat or a flake.
-// The closest pair is 12.31 m apart. A 4.5 m pool plus half a cell
-// diagonal is 6.10 m, so neither pool can cross the lookup boundary.
-export const trailLamps = flags.map(
-  ([x, z, yaw]) => new T.Vector3(x + 1.2 * Math.cos(yaw), elevation(x, z) + 2.3, z),
-)
+// Keep the glow, the snow contact shading and the nearest-lantern lookup
+// on the current set of posts when an existing room changes maps.
+export let trailLamps: T.Vector3[]
+onYard(() => {
+  trailLamps = flags.map(
+    ([x, z, yaw]) => new T.Vector3(x + 1.2 * Math.cos(yaw), elevation(x, z) + 2.3, z),
+  )
+})
 export const lampReach = 4.5
 export function trailLight() {
   const size = 64
   const data = new Float32Array(size * size * 4)
   for (let z = 0; z < size; z++)
     for (let x = 0; x < size; x++) {
-      const u = ((x + 0.5) * 144) / size - 72
-      const v = ((z + 0.5) * 144) / size - 108
+      const u = ((x + 0.5) * 144) / size + mapCenter.x - 72
+      const v = ((z + 0.5) * 144) / size + mapCenter.z - 72
       const i = (z * size + x) * 4
       let nearest = Infinity
       for (const p of trailLamps) {
@@ -32,9 +35,10 @@ export function trailLight() {
 }
 
 export const trailShader = /* glsl */ `
+  ${snowSpace}
   uniform highp sampler2D trail;
   vec3 lanternRay(vec3 p){
-    return texture2D(trail,(p.xz+vec2(72.,108.))/144.).xyz-p;
+    return texture2D(trail,snowUV(p.xz)).xyz-p;
   }
   float lanternPower(float d2){
     float falloff=max(0.,1.-d2/${lampReach ** 2});
@@ -60,7 +64,7 @@ const width = 128,
 const spacing = 0.3
 const origin = [-19.2, -0.3, -13.2]
 
-export function lampLight() {
+function workshopLightField() {
   const pixels = new Uint8Array(width * height * depth * 4)
   let i = 0
   for (let z = 0; z < depth; z++)
@@ -93,7 +97,15 @@ export function lampLight() {
         pixels[i++] = Math.round(127.5 + dz * k)
         pixels[i++] = Math.min(255, Math.round(255 * Math.sqrt(energy / 5)))
       }
-  const field = new T.Data3DTexture(pixels, width, height, depth)
+  return pixels
+}
+
+// Workshop fixtures never move relative to the square. Reuse the bake,
+// keeping texture lifetimes independent when replacing a scene.
+let workshopLight: Uint8Array | undefined
+export function lampLight() {
+  workshopLight ??= workshopLightField()
+  const field = new T.Data3DTexture(workshopLight, width, height, depth)
   field.minFilter = field.magFilter = T.LinearFilter
   field.needsUpdate = true
   return field

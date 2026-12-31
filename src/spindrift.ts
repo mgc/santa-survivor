@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { valley } from './game/terrain.ts'
+import { snowSpace } from './snow-frame.ts'
+import { winterWind } from './air.ts'
 import { driftSize } from './game/snowpack.ts'
 import { turbulence } from './noise.ts'
 import { random } from './random.ts'
@@ -11,7 +14,7 @@ import type { snowLayer } from './snow-layer.ts'
 export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof snowLayer>) {
   const sheet = new T.PlaneGeometry(1, 1, 27, 2)
   const g = new T.InstancedBufferGeometry()
-  const rng = random(763)
+  const rng = random(763 ^ (valley?.seed ?? 0))
   g.instanceCount = 72
   g.setIndex(sheet.index)
   g.setAttribute('position', sheet.getAttribute('position'))
@@ -21,8 +24,12 @@ export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof sno
   )
   const uniforms = {
     clouds: { value: turbulence },
+    mapCenter: m.mapCenter,
     snowPack: { value: snow.map },
     cover: snow.cover,
+    axis: {
+      value: valley ? winterWind() : new T.Vector2(0.9874, 0.158),
+    },
     daylight: m.daylight,
     time: { value: 0 },
     travel: { value: 0 },
@@ -34,13 +41,14 @@ export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof sno
     depthWrite: false,
     side: T.DoubleSide,
     vertexShader: `
+      ${snowSpace}
       uniform sampler2D snowPack;
       uniform float time, travel, cover, strength;
+      uniform vec2 axis;
       attribute vec4 seed;
       varying vec4 sheet;
       varying float veil;
       void main() {
-        vec2 axis=vec2(.9874,.158);
         vec2 lateral=vec2(-axis.y,axis.x);
         vec2 eye=vec2(dot(cameraPosition.xz,axis),dot(cameraPosition.xz,lateral));
         vec2 flow=vec2(travel*(2.63+2.49*seed.z),.22*sin(time*1.73+seed.w*31.));
@@ -51,7 +59,7 @@ export function spindrift(scene: T.Scene, m: Models, snow: ReturnType<typeof sno
         float lengthwise=u*(3.9+5.14*seed.w);
         float eddy=sin(lengthwise*.82+8.*seed.y+time*1.6);
         vec2 p=axis*(c.x+lengthwise)+lateral*(c.y+.23*eddy);
-        vec2 place=(p+vec2(72.,108.))/144.;
+        vec2 place=snowUV(p);
         vec4 layer=texture2D(snowPack,(place*${driftSize - 1}.+.5)/${driftSize}.);
         // Wind skims over the furrow instead of following the tracks down.
         float depth=layer.r*2.55*cover;

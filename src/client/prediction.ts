@@ -4,6 +4,7 @@ import { diff, dist } from '../game/geometry.ts'
 import { dodging } from '../game/duel.ts'
 import { driver } from '../game/hauling.ts'
 import { seatHorse } from '../game/horse.ts'
+import { horseSlots, riderSlot, type HorseSlot } from '../game/mounts.ts'
 import { walk } from '../game/movement.ts'
 import { PathHistory } from './path-history.ts'
 import { playRecorder, type Control, type Elf, type Input } from '../game/player.ts'
@@ -41,9 +42,10 @@ export class Prediction {
   private pending: Input[] = []
   private world?: World
   private now = 0
-  private runnerLag = 0
+  private rideLag = 0
   private loads = new Map<number, Mount & { revision: number }>()
-  private horse?: Mount
+  private horses: Partial<Record<HorseSlot, Mount>> = {}
+  private horseFrom?: { slot: HorseSlot; motion: Mount }
   private people: Elf[] = []
   constructor(me: Elf, paths = new PathHistory()) {
     this.local = { ...me }
@@ -62,19 +64,22 @@ export class Prediction {
     this.remotes.clear()
     this.people = []
     this.loads.clear()
-    this.horse = undefined
+    this.horses = {}
+    this.horseFrom = undefined
+    this.rideLag = 0
     this.world = undefined
   }
 
   reconcile(me: Elf, s: World) {
-    const fresh = !this.world || this.world.round !== s.round
+    const previous = this.world
+    const fresh = !previous || previous.round !== s.round
     // Only accepted poses break trail. Replaying inputs or drawing the
     // predicted elf ahead of the worker must never compact fresh snow.
     this.paths.sample(s)
     this.world = s
     if (fresh) {
       this.loads.clear()
-      this.horse = undefined
+      this.horses = {}
     }
     this.now = s.now
     const others = Object.values(s.players).filter((p) => p.connected && p.id !== me.id)
@@ -84,11 +89,28 @@ export class Prediction {
     this.people = [this.local, ...this.remotes.values()]
     this.pending = this.pending.filter((u) => u.seq > me.ack && u.round === s.round)
     const local = this.local
-    if (me.sled) {
+    this.horseFrom = undefined
+    if (me.sled || me.horse) {
       // Carry any fraction of the preceding tick across an early packet.
       // A stall can add at most one tick of waiting before the newest step.
-      this.runnerLag =
-        fresh || changedSupport(local, me) ? tick : Math.min(2 * tick, this.runnerLag + tick)
+      const slot = riderSlot(s, me.id)
+      const reset =
+        fresh || changedSupport(local, me) || (me.horse && riderSlot(previous, me.id) !== slot)
+      this.rideLag = reset ? tick : Math.min(2 * tick, this.rideLag + tick)
+      // Both seats follow a coordinator-owned horse. A guest can see the
+      // same pose on successive ticks, even with nonzero velocity. Blend
+      // only the distance actually covered since the previous snapshot.
+      const prior = previous?.[slot]
+      const current = s[slot]
+      if (
+        !reset &&
+        me.horse &&
+        prior?.motion.mode === 'ride' &&
+        current?.motion.mode === 'ride' &&
+        prior.revision === current.revision &&
+        dist(prior.motion, current.motion) <= 2.1
+      )
+        this.horseFrom = { slot, motion: prior.motion }
     }
     if (me.sled || me.horse || me.on || carried(s, me.id)) {
       // Receive inventory and seating immediately. Move with the carrier
@@ -122,8 +144,12 @@ export class Prediction {
   // model. Never extrapolate through a wall or replay a remote pose.
   drivingView(s: World): World {
     if (this.world !== s) return s
-    if (this.horse && s.horse)
-      s = { ...s, horse: { ...s.horse, motion: { ...s.horse.motion, ...this.horse } } }
+    for (const slot of horseSlots) {
+      const horse = s[slot]
+      const motion = this.horses[slot]
+      if (horse && motion)
+        s = { ...s, [slot]: { ...horse, motion: { ...horse.motion, ...motion } } }
+    }
     if (this.loads.size) {
       const pose = <T extends Load>(c: T, key: number) => {
         const v = this.loads.get(key)
@@ -139,7 +165,7 @@ export class Prediction {
     const id = this.local.sled
     if (!id || !live(s)) return s
     const v = s.sleds.find((q) => q.id === id)
-    const back = Math.min(tick, this.runnerLag)
+    const back = Math.min(tick, this.rideLag)
     if (!v || driver(v) !== this.local.id || back <= 0 || !(v.vx || v.vz || v.turnRate)) return s
     const pose = {
       ...v,
@@ -156,7 +182,7 @@ export class Prediction {
     const local = this.local
     // Keep the dash decelerating between snapshots, even if one arrives late.
     this.now += dt * 1000
-    this.runnerLag = Math.max(0, this.runnerLag - dt)
+    this.rideLag = Math.max(0, this.rideLag - dt)
     const walking = 1 - Math.exp(-dt * 19)
     const riding = 1 - Math.exp(-dt * 26) // Same rate as the runners in goods.ts.
     if (local.sled || local.horse || local.on || carried(s, local.id)) {
@@ -200,21 +226,31 @@ export class Prediction {
       const view = this.drivingView(s)
       seatCrew({ ...view, players: Object.fromEntries(this.people.map((p) => [p.id, p])) })
     }
-    if (s.horse) {
-      const m = s.horse.motion
-      const prev = this.horse ?? m
-      const f = dist(m, prev) > 2.1 ? 1 : riding
-      this.horse = {
-        x: MathUtils.lerp(prev.x, m.x, f),
-        z: MathUtils.lerp(prev.z, m.z, f),
-        yaw: prev.yaw + diff(m.yaw, prev.yaw) * f,
+    let mounted = false
+    for (const slot of horseSlots) {
+      const horse = s[slot]
+      if (!horse) {
+        delete this.horses[slot]
+        continue
       }
-      if (s.horse.riders.length)
-        seatHorse({
-          ...this.drivingView(s),
-          players: Object.fromEntries(this.people.map((p) => [p.id, p])),
-        })
-    } else this.horse = undefined
+      const m = horse.motion
+      const prev = this.horses[slot] ?? m
+      const f = dist(m, prev) > 2.1 ? 1 : riding
+      const from = this.horseFrom?.slot === slot ? this.horseFrom.motion : m
+      const back = Math.min(1, this.rideLag / tick)
+      const yaw = m.yaw + diff(from.yaw, m.yaw) * back
+      this.horses[slot] = {
+        x: MathUtils.lerp(prev.x, MathUtils.lerp(m.x, from.x, back), f),
+        z: MathUtils.lerp(prev.z, MathUtils.lerp(m.z, from.z, back), f),
+        yaw: prev.yaw + diff(yaw, prev.yaw) * f,
+      }
+      if (horse.riders.length) mounted = true
+    }
+    if (mounted)
+      seatHorse({
+        ...this.drivingView(s),
+        players: Object.fromEntries(this.people.map((p) => [p.id, p])),
+      })
     // A carried elf shares the rendered base position, including a local
     // carrier's movement between packets. The room supplies the stack height.
     for (const p of this.people) {

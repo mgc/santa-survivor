@@ -2,6 +2,7 @@ import * as T from 'three'
 import { bearing, clamp, diff, dist, forward, type Vec } from './game/geometry.ts'
 import { gallop, horseName, saddleHeight, seatOffset, type HorseMotion } from './game/horse.ts'
 import { onIce } from './game/ice.ts'
+import type { HorseSlot } from './game/mounts.ts'
 import { elevation, onBridge, onDeck } from './game/terrain.ts'
 import { live, type World } from './game/world.ts'
 import { contact, glow, mix, type Models, type Model } from './models.ts'
@@ -109,8 +110,10 @@ export function horseView(
   scene: T.Scene,
   models: Models,
   print: (x: number, z: number, m: HorseMotion) => void,
-  sound: (p: Vec, hind: boolean) => void,
+  sound: (p: Vec, hind: boolean, riders: string[]) => void,
+  slot: HorseSlot = 'horse',
 ) {
+  const dark = slot === 'secondHorse'
   const root = new T.Group()
   scene.add(root)
   root.visible = false
@@ -136,21 +139,19 @@ export function horseView(
       phase: 0,
     })),
   )
-  const hair = horseHair(models, root, [
-    torso,
-    neck,
-    head,
-    tail,
-    ...ears,
-    ...legs.flatMap((l) => [l.upper, l.lower]),
-  ])
+  const hair = horseHair(
+    models,
+    root,
+    [torso, neck, head, tail, ...ears, ...legs.flatMap((l) => [l.upper, l.lower])],
+    dark,
+  )
   const tack = reins(body, head)
   const harness = traces(body, models)
   const love = hearts(root)
   const berry = models.make('Holly', scene)
   berry.visible = false
   const shade = contact(root, 2.2, 3.59, 0.82)
-  let phase = 0,
+  let phase = dark ? 0.37 : 0,
     graze = 0,
     skid = 0,
     gait = 0,
@@ -159,7 +160,7 @@ export function horseView(
     root,
     body,
     update(s: World, now: number, dt: number, camera: T.Camera, sled?: T.Group) {
-      const h = s.horse
+      const h = s[slot]
       berry.visible = false
       root.visible = !!h && live(s)
       if (!h || !root.visible) return
@@ -177,7 +178,8 @@ export function horseView(
       const f = forward(m.yaw)
       const pitch = Math.atan((ground(m.x + f.x, m.z + f.z) - ground(m.x - f.x, m.z - f.z)) / 2)
       const bank = Math.atan((ground(m.x - f.z, m.z + f.x) - ground(m.x + f.z, m.z - f.x)) / 2)
-      const t = now * 0.001
+      // Offset the ear flicks and idle breaths even while parked side by side.
+      const t = now * 0.001 + (dark ? 1.37 : 0)
       const age = h.tamedAt === null ? Infinity : now - h.tamedAt
       const nibble = m.mode === 'graze' ? 1 : age < 610 && !h.riders.length ? 0.46 : 0
       graze = fresh ? nibble : mix(graze, nibble, 1 - Math.exp(-dt * (nibble > graze ? 3.1 : 6.15)))
@@ -285,7 +287,7 @@ export function horseView(
         models.shadows.cast(wx, wz, 0.5, 0.633, 0.84 * (1 - air), m.yaw)
         if (!fresh && moving > 0.3 && u < leg.phase && leg.phase - u > 0.5 && travel > 0.001) {
           print(wx, wz, m)
-          if (!onIce(wx, wz)) sound(m, hind)
+          if (!onIce(wx, wz)) sound(m, hind, h.riders)
         }
         leg.phase = u
       }

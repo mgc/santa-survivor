@@ -55,7 +55,12 @@ export class Sparring extends Shift {
   }
 }
 export class Practice {
-  shift = new Sparring()
+  // Every peer has practice controls. Only allocate their classic yard when
+  // entering practice, so they cannot replace the active campaign's terrain.
+  private current?: Sparring
+  get shift() {
+    return (this.current ??= new Sparring())
+  }
   now = () => this.shift.s.now
   private foe: (typeof trials)[number] = 'wolf'
   reset(fight: boolean) {
@@ -89,7 +94,7 @@ export class Practice {
       if (prev.drill === 'ready' && p.hand && p.hand.kind === old.hand?.kind)
         p.hand.id = old.hand.id
     }
-    this.shift = next
+    this.current = next
   }
   outfit(id: string, shift = this.shift) {
     const s = shift.s,

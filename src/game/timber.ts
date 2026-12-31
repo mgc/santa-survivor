@@ -1,7 +1,15 @@
 import { clamp, dist, forward, type Vec } from './geometry.ts'
 import { tune } from './rules.ts'
 import { elevation, limits } from './terrain.ts'
-import { patches, redwoods, redwoodMultiplier, smallTrees, stands, type Patch } from './yard.ts'
+import {
+  onYard,
+  patches,
+  redwoods,
+  redwoodMultiplier,
+  smallTrees,
+  stands,
+  type Patch,
+} from './yard.ts'
 import type { World } from './world.ts'
 
 // Metres, Y up. Match the bole in landmarks.py at the 1.13 world scale.
@@ -9,9 +17,8 @@ import type { World } from './world.ts'
 export const cutHeight = 0.6
 export const boleLength = 13.36
 export const oakRadius = 0.707
-export const timberSites = patches.filter((p) => p.item === 'wood' && p.tool === 'axe')
-export const timberById = new Map([...timberSites, ...redwoods].map((p) => [p.id, p]))
-for (const [id, site] of smallTrees) timberById.set(id, site)
+export const timberSites: Patch[] = []
+export const timberById = new Map<string, Patch>()
 
 // In art/landmarks.py each stem ends just below the soft leader. Use the
 // stem itself for contacts, scaled exactly like its standing instance.
@@ -25,28 +32,40 @@ export const isRedwood = (site: Patch) => timberById.get(site.id)?.tool === 'saw
 export const blocksPerCut = (site: Patch) => (isRedwood(site) ? redwoodMultiplier : 1)
 const large = { length: boleLength, radius: oakRadius, taper: 0.047, unitsPerCut: 1 }
 const sizes = new Map<string, typeof large>()
-for (const p of redwoods) {
-  sizes.set(p.id, {
-    length: boleLength * p.heightScale,
-    radius: p.radius,
-    taper: (large.taper * p.radius) / (large.radius * p.heightScale),
-    unitsPerCut: 1 / redwoodMultiplier,
-  })
-}
-for (const id of smallTrees.keys()) {
-  const { model, width, height } = stands.get(id)!
-  const spruce = model === 'BlueSpruce',
-    birch = model === 'BirchPair'
-  const top = spruce ? 7.749 * height - 0.142 : birch ? 5.496 * height : 6.546 * height - 0.082
-  const length = top - cutHeight
-  const radius = (spruce ? 0.35 : birch ? 0.43 : 0.38) * width
-  sizes.set(id, {
-    length,
-    radius,
-    taper: (radius - (birch ? 0.046 : 0.078) * width) / length,
-    unitsPerCut: ringsPerStick,
-  })
-}
+const paths = new Map<string, Path>()
+onYard(() => {
+  paths.clear()
+  sizes.clear()
+  timberById.clear()
+  timberSites.length = 0
+  for (const p of patches) {
+    if (p.item === 'wood' && p.tool === 'axe') timberSites.push(p)
+  }
+  for (const p of [...timberSites, ...redwoods]) timberById.set(p.id, p)
+  for (const [id, site] of smallTrees) timberById.set(id, site)
+  for (const p of redwoods) {
+    sizes.set(p.id, {
+      length: boleLength * p.heightScale,
+      radius: p.radius,
+      taper: (large.taper * p.radius) / (large.radius * p.heightScale),
+      unitsPerCut: 1 / redwoodMultiplier,
+    })
+  }
+  for (const id of smallTrees.keys()) {
+    const { model, width, height } = stands.get(id)!
+    const spruce = model === 'BlueSpruce',
+      birch = model === 'BirchPair'
+    const top = spruce ? 7.749 * height - 0.142 : birch ? 5.496 * height : 6.546 * height - 0.082
+    const length = top - cutHeight
+    const radius = (spruce ? 0.35 : birch ? 0.43 : 0.38) * width
+    sizes.set(id, {
+      length,
+      radius,
+      taper: (radius - (birch ? 0.046 : 0.078) * width) / length,
+      unitsPerCut: ringsPerStick,
+    })
+  }
+})
 export const trunkSize = (id: string) => sizes.get(id) ?? large
 export const timberStep = 1000 / 120
 export const boleRadius = (u: number, size = large) => size.radius - u * size.taper
@@ -85,7 +104,6 @@ export function alongBole(base: Bole, yaw: number, u: number): Point {
 }
 
 type Path = { frames: Bole[]; touch: number; contact: number }
-const paths = new Map<string, Path>()
 
 // A rigid rod moving in the vertical plane of the cut. Sample the terrain
 // once, so the cost of solving contacts is independent of the heightfield.

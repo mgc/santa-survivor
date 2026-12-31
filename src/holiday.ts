@@ -402,5 +402,5 @@ export function holiday(m: Models, expressive = true) {
       for (const mat of hidden) mat.visible = true
     }
   }
-  return { prepare, update }
+  return { prepare, update, scene: s }
 }

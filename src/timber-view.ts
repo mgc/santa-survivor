@@ -19,13 +19,15 @@ import { smallTrees, stands, type Patch, type Stand } from './game/yard.ts'
 import { Models, sunLayer } from './models.ts'
 import {
   branchDepth,
+  furthest,
+  timberDetail,
   groveDepth,
   groveMaterial,
   needleBounds,
-  timberDetail,
   treeMaterial,
 } from './scenery-lod.ts'
 import { woodMaterial } from './tree-surface.ts'
+import { axeCut, splitTimber } from './tree-cut.ts'
 import { grovePadding } from './tree-wind.ts'
 
 // Retain the packed, painted vertices. Only the index list changes. Upper
@@ -93,15 +95,11 @@ function redwoodModel(source: T.BufferGeometry, crown = false) {
 // Keep one unbroken trunk all the way to the falling frame. After the first
 // paired pull, colour only bark the blade has crossed. Project the saw plane
 // onto the painted model's local coordinates, including its fluted roots.
-function sawCut(m: Models, mesh: T.Mesh, radius: number) {
-  const uncut = mesh.material
-  const scored = treeMaterial(m.painted, undefined, timberDetail, m)
-  const plane = new T.Vector4()
-  const compile = scored.onBeforeCompile
-  const key = scored.customProgramCacheKey()
-  scored.customProgramCacheKey = () => key + '-redwood'
+function sawCut(uncut: T.Material, plane: T.Vector4) {
+  const scored = uncut.clone()
+  scored.customProgramCacheKey = () => uncut.customProgramCacheKey() + '-redwood'
   scored.onBeforeCompile = (shader, renderer) => {
-    compile(shader, renderer)
+    uncut.onBeforeCompile(shader, renderer)
     shader.uniforms.sawPlane = { value: plane }
     shader.fragmentShader =
       'uniform vec4 sawPlane;\n' +
@@ -117,19 +115,15 @@ function sawCut(m: Models, mesh: T.Mesh, radius: number) {
       `,
       )
   }
-  return (tree?: Timber) => {
-    mesh.material = tree?.strokes ? scored : uncut
-    if (!tree?.strokes) return
-    const a = tree.notch + mesh.rotation.y
-    const depth = redwoodDepth(radius, tree.strokes)
-    plane.set(Math.sin(a) * mesh.scale.x, -Math.cos(a) * mesh.scale.z, depth, mesh.scale.y)
-  }
+  return scored
 }
 
 export function timberModels(scene: T.Scene, m: Models) {
   const pine = treeMaterial(m.canopy(m.painted), undefined, undefined, m)
   const depth = branchDepth(m)
-  const bark = woodMaterial(m)
+  const end = m.geometry('TimberCap')
+  const butt = section(m.geometry('TimberBole'), -Infinity, 0.3)
+  const cuts = new Map<number, ReturnType<typeof splitTimber>>()
   function models(redwood: boolean) {
     const model = (name: string, crown = false) =>
       redwood ? redwoodModel(m.geometry(name), crown) : m.geometry(name)
@@ -138,7 +132,6 @@ export function timberModels(scene: T.Scene, m: Models) {
     return {
       tree,
       caster,
-      stump: model('CutStump'),
       bole: model('TimberBole'),
       boughs: section(tree, 4.3, Infinity),
       shadow: section(caster, 4.3, Infinity),
@@ -153,7 +146,6 @@ export function timberModels(scene: T.Scene, m: Models) {
     const {
       tree: standing,
       caster: silhouette,
-      stump,
       bole,
       boughs,
       shadow,
@@ -162,27 +154,52 @@ export function timberModels(scene: T.Scene, m: Models) {
     const size = trunkSize(p.id)
     const wide = size.radius / oakRadius,
       tall = size.length / boleLength
-    const groove = giant ? sawCut(m, mesh, size.radius) : undefined
     if (giant) {
       mesh.geometry = far.geometry = standing
       mesh.name = 'FenRedwood'
       far.name = 'FenRedwoodMid'
       shade.geometry = silhouette
-      spent.geometry = stump
       mesh.scale.set(1.13 * wide, 1.13 * tall, 1.13 * wide)
       far.scale.copy(mesh.scale)
-      spent.scale.set(1.24 * wide, 1.14, 1.24 * wide)
     }
+    let cut = cuts.get(tall)
+    if (!cut) {
+      cut = splitTimber(standing, end, butt, mesh.scale.y)
+      cuts.set(tall, cut)
+    }
+    spent.geometry = cut.stump
+    spent.rotation.copy(mesh.rotation)
+    spent.scale.copy(mesh.scale)
+    const shaft = cut.shaft
+    const plane = new T.Vector4()
+    const uncut = mesh.material as T.Material
+    const groove = giant ? sawCut(uncut, plane) : undefined
+    // Keep the alternate material reachable for both warmup and disposal.
+    if (groove) m.warmup.add(new T.Mesh(standing, groove))
     const ground = elevation(p.x, p.z)
-    const notch = m.make('TimberNotch', scene, p.x, ground, p.z, 1, bark)
+    const blade = new T.Vector2()
+    const notch = giant
+      ? undefined
+      : new T.Mesh(standing, axeCut(uncut, mesh.position, size.radius, blade))
+    if (notch) {
+      notch.name = 'TimberNotch'
+      notch.position.copy(mesh.position)
+      notch.rotation.copy(mesh.rotation)
+      notch.scale.copy(mesh.scale)
+      notch.receiveShadow = true
+      notch.castShadow = !m.sunlight
+      scene.add(notch)
+    }
     const fibres = m.make('TimberBreak', scene, p.x, ground + cutHeight, p.z)
     fibres.scale.set(wide, 1, wide)
     const pivot = new T.Group()
     pivot.scale.set(wide, tall, wide)
     scene.add(pivot)
     const trunk = m.make('TimberBole', pivot)
-    trunk.material = bark
-    spent.material = bark
+    const bark = woodMaterial(m, m.painted, false, p)
+    trunk.material = spent.material = giant
+      ? sawCut(bark, plane)
+      : axeCut(bark, mesh.position, size.radius, blade)
     const cap = m.make('TimberCap', pivot)
     const branches = new T.Group()
     branches.position.y = 5.9
@@ -201,26 +218,37 @@ export function timberModels(scene: T.Scene, m: Models) {
     return (tree: Timber | undefined, remaining: number, range: number, now: number) => {
       const fall = tree?.fall
       const split = !!fall && (fall.settled || now >= fall.at)
-      const cutting = !split && !!tree && now >= tree.at && range < 38
-      groove?.(cutting ? tree : undefined)
-      const bitten = cutting && !giant
-      notch.visible = bitten
-      fibres.visible = split && range < 45
-      pivot.visible = bitten || (split && !!remaining && range < (fall.settled ? 76 : 152))
-      if (!pivot.visible) return split
-      if (bitten) {
-        notch.rotation.y = Math.PI - tree.notch
-        pivot.position.set(p.x, ground + cutHeight, p.z)
-        pivot.rotation.set(0, 0, 0)
-        trunk.visible = cap.visible = false
-        branches.visible = true
-        branches.rotation.set(0, 0, 0)
-        crown.rotation.y = angle
-        branches.scale.setScalar(1)
-        return false
+      // Cutting swaps the detailed mesh near the eye. The standing
+      // silhouette stays cached until the hinge actually starts moving.
+      caster.castShadow = !m.sunlight || split
+      const cutting = !split && !!tree && now >= tree.at && range < furthest(timberDetail)
+      if (groove) {
+        mesh.material = cutting && tree.strokes ? groove : uncut
+        plane.set(0, 0, 0, 0)
+        if (cutting && tree.strokes) {
+          const a = tree.notch + angle
+          const depth = redwoodDepth(size.radius, tree.strokes)
+          plane.set(Math.sin(a) * mesh.scale.x, -Math.cos(a) * mesh.scale.z, depth, mesh.scale.y)
+        }
       }
-      if (!fall) return false
+      blade.set(0, 0)
+      if (notch) {
+        notch.visible = cutting && !!remaining
+        if (cutting) blade.set(Math.sin(tree.notch), -Math.cos(tree.notch))
+      }
+      fibres.visible = split && range < 45
+      pivot.visible = !!(split && remaining && range < (fall.settled ? 76 : 152))
+      if (!pivot.visible || !fall) return split
       const pose = timberPose(p, fall, now)
+      // The axe faces close as the shaft leans onto the cut. Keep the saw
+      // kerf through the break, until daylight is visible between the ends.
+      if (giant) {
+        if (pose.tilt < 0.38) plane.w = mesh.scale.y
+      } else if (pose.tilt < 0.57) {
+        blade
+          .set(Math.sin(tree.notch), -Math.cos(tree.notch))
+          .multiplyScalar(1 - T.MathUtils.smoothstep(pose.tilt, 0.08, 0.57))
+      }
       pivot.position.set(pose.x, pose.y, pose.z)
       pivot.rotation.set(-pose.tilt, -fall.yaw, 0, 'YXZ')
       const since = fall.settled ? Infinity : now - fall.impact
@@ -229,7 +257,13 @@ export function timberModels(scene: T.Scene, m: Models) {
       if (length !== boleLength && !lengths.has(length))
         lengths.set(length, section(bole, -Infinity, length + 0.002))
       trunk.visible = true
-      trunk.geometry = lengths.get(length) ?? bole
+      // Keep the original grain and rooted orientation while the trunk
+      // pivots. At impact the cut-to-length log takes over as before.
+      const whole = length === boleLength
+      trunk.geometry = whole ? shaft : lengths.get(length)!
+      trunk.rotation.y = angle + fall.yaw
+      trunk.position.y = whole ? -cutHeight / tall : 0
+      trunk.scale.setScalar(whole ? 1.13 : 1)
       cap.visible = length < boleLength
       if (cap.visible) {
         cap.position.y = length
@@ -267,7 +301,9 @@ export function forestStage(s: World, id: string, eye: Vec, now: number) {
   if (!tree) return
   const f = tree.fall
   if (f && (f.settled || now >= f.at)) return 'split'
-  if (now >= tree.at && dist(eye, smallTrees.get(id)!) < 38) return 'notched'
+  // Stay inside every staggered near band so the ordinary LOD handoff
+  // remains identical after the first strike.
+  if (now >= tree.at && dist(eye, smallTrees.get(id)!) < 19) return 'notched'
 }
 
 // Keep the stump, torn fibres and log aligned on both sides of the fork.
@@ -283,10 +319,42 @@ export function stemLayout(id: string) {
   }
 }
 
+type ForestStock = {
+  near: T.InstancedMesh
+  signs: T.InstancedMesh
+  far: T.InstancedMesh
+  card: T.Material
+}
+
+// Keep one instance of each cut shader in the existing one-pixel
+// warmup. Otherwise a driver may link a new program during the swing
+// and drop it as soon as the player walks away from the last cut.
+export function warmCuts(m: Models, { near, signs, far, card }: ForestStock) {
+  const birch = groveMaterial(m.canopy(m.painted), m)
+  function sample(geometry: T.BufferGeometry, base: T.Material, tint = false, paired = false) {
+    const mat = axeCut(
+      base,
+      new T.Vector3(),
+      0.35,
+      new T.Vector2(0, 1),
+      paired ? new T.Vector4() : undefined,
+      base === card,
+    )
+    const mesh = new T.InstancedMesh(geometry, mat, 1)
+    mesh.receiveShadow = base !== card
+    if (tint) mesh.setColorAt(0, new T.Color())
+    m.warmup.add(mesh)
+  }
+  sample(near.geometry, near.material as T.Material, true)
+  sample(signs.geometry, signs.material as T.Material)
+  sample(far.geometry, card, true)
+  sample(m.geometry('BirchPair'), birch, false, true)
+}
+
 // The small trees normally cost one instance each. Only an actual cut
 // needs a moving assembly. Share crown, trunk and end-grain buffers across
 // all sizes of the same tree. Keep the notch at axe height on short firs.
-export function forestModels(m: Models) {
+export function forestModels(m: Models, stock?: ForestStock) {
   const canopy = m.canopy(m.painted)
   const depth = branchDepth(m)
   const wood = woodMaterial(m)
@@ -355,10 +423,7 @@ export function forestModels(m: Models) {
     stem.position.add(adjust.set(0, lift * weight, 0).applyQuaternion(local))
   }
   const bole = m.geometry('TimberBole')
-  const base = section(m.geometry('TimberNotch'), -Infinity, cutHeight + 0.952)
-  const upper = section(bole, 0.948, Infinity)
   const lower = section(bole, -Infinity, 0.952)
-  const roots = section(m.geometry('BlueSpruce'), -Infinity, 1.12)
   const pieces = [1, 2, 3].map((left) =>
     section(bole, -Infinity, logLength(left * ringsPerStick) + 0.002),
   )
@@ -419,23 +484,20 @@ export function forestModels(m: Models) {
     const fir = model === 'FlagFir'
     const inset = birch ? 0 : fir ? 0.082 : 0.142
     const restY = -brush.position.y - cutHeight - inset
-    // A low skirt can hide the cut entirely on a sapling. Let the hit
-    // lift its lowest sprays while the tip stays in place.
-    const top = (fir ? 7.23 : 8.54) * height
-    const low = (fir ? 0.89 : 1.17) * height
-    const lift = birch ? 0 : T.MathUtils.clamp((1.68 + inset - low) / (top - low), 0, 0.52)
     crown.position.y = restY
     crown.scale.set(width, height, width)
     crown.receiveShadow = true
     crown.castShadow = birch
     if (birch) crown.customDepthMaterial = silverDepth
     brush.add(crown)
+    let silhouette = crown
     if (shadow) {
       const caster = new T.Mesh(shadow, material)
       caster.customDepthMaterial = depth
       caster.layers.set(sunLayer)
       caster.castShadow = true
       crown.add(caster)
+      silhouette = caster
     }
     const mesh = (geometry: T.BufferGeometry, parent: T.Object3D, name: string) => {
       const part = new T.Mesh(geometry, birch ? silverWood : wood)
@@ -444,14 +506,43 @@ export function forestModels(m: Models) {
       parent.add(part)
       return part
     }
-    const foot = birch ? undefined : mesh(roots, moving, 'SpruceRoots')
-    if (foot) {
-      foot.rotation.y = angle
-      foot.position.y = -cutHeight - inset
-      // Keep the root flares under the open wedge, even on the
-      // tallest spruces. The lower lip begins 56 cm above the snow.
-      foot.scale.set(width, Math.min(0.55, height), width)
+    // A near cut takes one instance out of the original batch. Keep
+    // its mesh, paint, wind and exact planting transform until it falls.
+    const planted = new T.Vector3(p.x, ground, p.z)
+    const blade = new T.Vector2()
+    const paired = birch
+      ? new T.Vector4(
+          fork[0] * spread * Math.cos(angle),
+          -fork[0] * spread * Math.sin(angle),
+          fork[1] * spread * Math.cos(angle),
+          -fork[1] * spread * Math.sin(angle),
+        )
+      : undefined
+    const source = (card: boolean) => {
+      const batch = birch ? undefined : card ? stock?.far : fir ? stock?.signs : stock?.near
+      const geometry = batch?.geometry ?? m.geometry(model)
+      const original =
+        (card ? stock?.card : batch?.material) ?? (birch ? groveMaterial(canopy, m) : material)
+      return {
+        geometry,
+        surface: axeCut(original as T.Material, planted, radius, blade, paired, card),
+      }
     }
+    let card = m.low && model === 'BlueSpruce'
+    const { geometry, surface } = source(card)
+    const notch = new T.InstancedMesh(geometry, surface, 1)
+    notch.name = 'TimberNotch'
+    notch.castShadow = !m.sunlight
+    notch.receiveShadow = !card
+    notch.setMatrixAt(
+      0,
+      new T.Matrix4()
+        .makeRotationY(angle)
+        .scale(new T.Vector3(width, height, width))
+        .setPosition(p.x, ground - inset, p.z),
+    )
+    if (model === 'BlueSpruce') notch.setColorAt(0, new T.Color().setScalar(tint))
+    group.add(notch)
     const tone = (g: T.BufferGeometry) => (birch ? bark(g) : g)
     // The silver birches have two stems splayed from a common base.
     // Rotate the cuts independently of the natural fork orientation.
@@ -460,14 +551,8 @@ export function forestModels(m: Models) {
       moving.add(stem)
       const offset = x * spread
       const lean = -x * 0.48
-      const notch = mesh(tone(base), stem, 'TimberNotch')
-      notch.scale.set(radial, 1, radial)
-      notch.position.y = -cutHeight
-      const shaft = mesh(tone(upper), stem, 'StandingStem')
-      const tall = (size.length - 0.95) / (boleLength - 0.95)
-      shaft.position.y = 0.95 * (1 - tall)
-      shaft.scale.set(radial, tall, radial)
       const trunk = mesh(tone(bole), stem, 'TimberBole')
+      trunk.visible = false
       trunk.scale.set(radial, lengthScale, radial)
       const cap = mesh(m.geometry('TimberCap'), stem, 'TimberCap')
       const fibres = mesh(m.geometry('TimberBreak'), group, 'TimberBreak')
@@ -477,35 +562,44 @@ export function forestModels(m: Models) {
         ground + cutHeight,
         p.z - offset * Math.sin(angle),
       )
-      return { offset, lean, stem, notch, shaft, trunk, cap, fibres }
+      return { offset, lean, stem, trunk, cap, fibres }
     })
     function update(tree: Timber, remaining: number, now: number, range: number) {
       const f = tree.fall
       const split = !!f && (f.settled || now >= f.at)
-      const turn = split ? f.yaw : 0
-      const since = split ? (f.settled ? Infinity : now - f.impact) : -Infinity
-      const pose = split ? timberPose(p, f, now) : undefined
-      if (pose) moving.position.set(pose.x, pose.y, pose.z)
-      else moving.position.set(p.x, ground + cutHeight, p.z)
-      moving.rotation.set(-(pose?.tilt ?? 0), -turn, 0, 'YXZ')
-      if (foot) foot.visible = !split
+      silhouette.castShadow = !m.sunlight || split
+      notch.visible = !split
+      moving.visible = !!split
+      if (!f || !split) {
+        const low = m.low && model === 'BlueSpruce'
+        if (card !== low) {
+          card = low
+          const { geometry, surface } = source(card)
+          notch.material.dispose()
+          notch.geometry = geometry
+          notch.material = surface
+          notch.receiveShadow = !card
+          notch.boundingSphere = null
+        }
+        blade.set(Math.sin(tree.notch), -Math.cos(tree.notch))
+        for (const { fibres } of stems) fibres.visible = false
+        return
+      }
+      const turn = f.yaw
+      const since = f.settled ? Infinity : now - f.impact
+      const pose = timberPose(p, f, now)
+      moving.position.set(pose.x, pose.y, pose.z)
+      moving.rotation.set(-pose.tilt, -turn, 0, 'YXZ')
       const shortened = since >= 150
       const ring = logLength(remaining * ringsPerStick)
-      for (const { offset, lean, stem, notch, shaft, trunk, cap, fibres } of stems) {
+      for (const { offset, lean, stem, trunk, cap, fibres } of stems) {
         // The pivot maps local -Z to the fall direction. Restore the
         // original rotation about the trunk when the hinge breaks.
         stem.rotation.set(0, angle + turn, lean, 'YXZ')
         stem.position.set(offset * Math.cos(angle + turn), 0, -offset * Math.sin(angle + turn))
-        notch.rotation.y = shaft.rotation.y = Math.PI - tree.notch - angle
-        notch.visible = !split
-        // The original birch crown already includes the silver fork.
-        // Keep both natural stems until they break into short logs.
-        shaft.visible = !birch && !split
-        trunk.visible = split
-        if (split) {
-          trunk.geometry = tone(shortened ? pieces[remaining - 1] : birch ? lower : bole)
-          trunk.scale.y = birch && !shortened ? 1 : lengthScale
-        }
+        trunk.visible = true
+        trunk.geometry = tone(shortened ? pieces[remaining - 1] : birch ? lower : bole)
+        trunk.scale.y = birch && !shortened ? 1 : lengthScale
         cap.visible = shortened
         if (shortened) {
           cap.position.y = ring * lengthScale
@@ -513,20 +607,17 @@ export function forestModels(m: Models) {
           if (birch && m.powder.value > 0)
             settleBirch(moving, stem, cap.position.y, ring, radial, smooth(since, 145, 390))
         }
-        fibres.visible = split && range < 40
+        fibres.visible = range < 40
       }
       const press = smooth(since, -95, 120)
       const release = smooth(since, 45, 570)
-      const present = split ? smooth(remaining, 1, 3) : 1
+      const present = smooth(remaining, 1, 3)
       brush.visible = present > 0 && !(birch && shortened)
       if (brush.visible) {
-        const bend = pose ? smooth(pose.tilt, 0, 1.5) * (1 - press) : 0
+        const bend = smooth(pose.tilt, 0, 1.5) * (1 - press)
         const flick =
           since > 0 && since < 650 ? Math.sin(since * 0.029) * Math.exp(-since * 0.007) : 0
         brush.rotation.x = 0.069 * bend + 0.075 * flick
-        const lifted = lift * smooth(now - tree.at, 0, 210)
-        crown.position.y = restY + top * lifted
-        crown.scale.y = height * (1 - lifted)
         crown.rotation.y = angle + turn
         brush.scale.set(
           (1 - 0.34 * release) * present,
@@ -538,6 +629,8 @@ export function forestModels(m: Models) {
     function remove() {
       group.removeFromParent()
       material.dispose()
+      notch.material.dispose()
+      notch.dispose()
     }
     return { group, update, remove }
   }

@@ -1,13 +1,16 @@
 import { loadInWay, offset, outsideLoads, type Mount } from './cannon-body.ts'
 import { bearing, clamp, diff, dist, forward, type Vec } from './geometry.ts'
 import type { HorseMotion } from './horse.ts'
+import { horseSlots, type HorseSlot } from './mounts.ts'
 import { ice, nearbyHole, onIce } from './ice.ts'
 import { clear, free, near, resolve } from './movement.ts'
 import { markUse, type Elf } from './player.ts'
 import { tune } from './rules.ts'
 import type { Sled, World } from './world.ts'
 
-export const hitchedSled = (s: World) => s.sleds.find((v) => v.hitched)
+const hitchID = (slot: HorseSlot) => (slot === 'horse' ? true : slot)
+export const hitchedSled = (s: World, slot: HorseSlot = 'horse') =>
+  s.sleds.find((v) => v.hitched === hitchID(slot))
 export const runnerRadius = 0.79
 const dt = 1 / tune.hz
 const reach = 4.5
@@ -30,20 +33,29 @@ export function behindHorse(m: Mount, v: Vec) {
 // Catch a sustained push in the hitching window. A player can still
 // back away or steer off to the side without releasing the handles.
 export function approachHorse(s: World, v: Sled, from: Vec) {
-  const h = s.horse
-  if (!h || h.tamedAt === null || !behindHorse(h.motion, from)) return
-  const m = h.motion
-  const stop = Math.min(3.2, dist(m, from))
-  if (dist(m, v) >= stop || Math.hypot(m.vx, m.vz) > 0.65 || hitchedSled(s)) return
-  const dir = forward(bearing(m, v))
-  v.x = m.x + dir.x * stop
-  v.z = m.z + dir.z * stop
+  for (const slot of horseSlots) {
+    const h = s[slot]
+    if (!h || h.tamedAt === null || !behindHorse(h.motion, from)) continue
+    const m = h.motion
+    const stop = Math.min(3.2, dist(m, from))
+    if (dist(m, v) >= stop || Math.hypot(m.vx, m.vz) > 0.65 || hitchedSled(s, slot)) continue
+    const dir = forward(bearing(m, v))
+    v.x = m.x + dir.x * stop
+    v.z = m.z + dir.z * stop
+    return
+  }
 }
 
-export function hitchTarget(s: World, p: Elf, m: HorseMotion, name: string) {
+export function hitchTarget(
+  s: World,
+  p: Elf,
+  m: HorseMotion,
+  name: string,
+  slot: HorseSlot = 'horse',
+) {
   if (p.hand) return
-  const linked = hitchedSled(s)
-  const candidates = linked ? [linked] : s.sleds.filter((v) => behindHorse(m, v))
+  const linked = hitchedSled(s, slot)
+  const candidates = linked ? [linked] : s.sleds.filter((v) => !v.hitched && behindHorse(m, v))
   for (const sled of candidates) {
     if ((sled.pusher && sled.pusher !== p.id) || (p.sled && sled.pusher !== p.id)) continue
     const pos = { x: (sled.x + m.x) / 2, z: (sled.z + m.z) / 2 }
@@ -70,7 +82,7 @@ export function hitchTarget(s: World, p: Elf, m: HorseMotion, name: string) {
   }
 }
 
-export function setHitch(s: World, p: Elf, v: Sled, hitch: boolean) {
+export function setHitch(s: World, p: Elf, v: Sled, hitch: boolean, slot: HorseSlot = 'horse') {
   if (hitch) {
     if (v.pusher === p.id) {
       p.sled = 0
@@ -78,8 +90,8 @@ export function setHitch(s: World, p: Elf, v: Sled, hitch: boolean) {
       p.vx = p.vz = 0
       v.pusher = ''
     }
-    v.hitched = true
-    v.yaw = bearing(v, s.horse!.motion)
+    v.hitched = hitchID(slot)
+    v.yaw = bearing(v, s[slot]!.motion)
   } else delete v.hitched
   v.vx = v.vz = v.turnRate = 0
   v.gliding = false

@@ -3,17 +3,18 @@ import { clear } from './movement.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { tune } from './rules.ts'
 import { elfSupport, snowCover, snowDepth } from './snowpack.ts'
-import { elevation } from './terrain.ts'
-import { bench, forest, worktop } from './yard.ts'
+import { elevation, timber, valley } from './terrain.ts'
+import { bench, onYard, forest, worktop } from './yard.ts'
 import { cutHeight } from './timber.ts'
 import type { Crow, FallenCrow, World } from './world.ts'
 
 // Heights throughout are body centres relative to the snow under the bird.
-export const crowRoosts = [
+const originalRoosts = [
   { x: 7.75, z: -85.98, y: 3.87, yaw: 2.56 },
   { x: 13.4, z: -84.69, y: 4.32, yaw: -2.93 },
   { x: 20.53, z: -83.65, y: 3.71, yaw: -2.44 },
-] as const
+]
+export let crowRoosts = originalRoosts
 // The two flocks can be in flight at the same time. Each bird keeps its
 // own ID for hits, arrows, dropped bodies and the client-side model.
 export const benchEntries = [-1, 0, 1].map((lane) => ({
@@ -25,13 +26,24 @@ export const benchEntries = [-1, 0, 1].map((lane) => ({
 export const benchCrow = (c: Crow) => c.id >= crowRoosts.length
 export const crowSlots = crowRoosts.length + benchEntries.length
 // Each painted roost starts inside one of these three spruces (grove.py).
-export const roostTrees = [forest[123], forest[195], forest[47]]
-const stumps = roostTrees.map(({ x, z }, i) => ({
-  x,
-  z,
-  y: cutHeight + 0.37,
-  yaw: crowRoosts[i].yaw,
-}))
+export let roostTrees: typeof forest
+export let ridgeOrbit: Vec
+let stumps: typeof originalRoosts
+onYard(() => {
+  ridgeOrbit = { x: timber.x + 1.35, z: timber.z - 0.48 }
+  roostTrees = valley ? forest.slice(0, 3) : [forest[123], forest[195], forest[47]]
+  // Keep each painted branch embedded in its own tree. Its origin is
+  // the bird's position, which is relative to the snow under the tip.
+  crowRoosts = !valley
+    ? originalRoosts
+    : roostTrees.map((tree, i) => {
+        const x = tree.x + [0.033, 0.414, 1.142][i]
+        const z = tree.z + [4.926, 4.738, 4.914][i]
+        const p = originalRoosts[i]
+        return { x, z, y: p.y + elevation(tree.x, tree.z) - elevation(x, z), yaw: p.yaw }
+      })
+  stumps = roostTrees.map(({ x, z }, i) => ({ x, z, y: cutHeight + 0.37, yaw: crowRoosts[i].yaw }))
+})
 export function roostCut(s: World, i: number, now = s.now) {
   const { id } = roostTrees[i]
   const fall = s.timber[id]?.fall
@@ -43,7 +55,7 @@ export function crowHome(c: Crow) {
 }
 export const crowDiveMs = 1200
 export const climbMs = 1010
-export const ridgeOrbit = { x: 13.35, z: -79.48 }
+
 const turnMs = 7350
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k

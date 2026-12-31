@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { mapCenter } from './game/terrain.ts'
 import type { Vec } from './game/geometry.ts'
 
 type Tile = { base: T.BufferGeometry; mesh: T.Mesh; bounds: T.Box3 }
 
 // The full snow surface uses 18 m tiles. Only subdivide the 3 × 3 blocks
 // around the player. High refines 4.5 m blocks from 21 to 63 intervals.
-// Low keeps a coarser outer surface and refines 9 m blocks from 7 to 42.
+// Low keeps a coarser outer surface and refines 9 m blocks from 7 to 21.
 // A shift by one block reuses six of the nine meshes and their GPU buffers.
 export function detailGrid(
   scene: T.Scene,
@@ -15,8 +16,12 @@ export function detailGrid(
   side: number,
   skip = 1,
 ) {
+  const west = mapCenter.x - 72,
+    north = mapCenter.z - 72
   const divisions = skip === 1 ? 4 : 2
-  const rate = skip === 1 ? 3 : 1
+  // Three subdivisions per visible base interval in both modes.
+  // On Low this samples alternate vertices in the full terrain grid.
+  const rate = 3 / skip
   const stride = dense * rows.length + 1
   const steps = dense / divisions
   const width = side / divisions
@@ -99,8 +104,8 @@ export function detailGrid(
       const tile = rows[row].tiles[Math.floor(x / divisions)]
       const origin = (x + (z % divisions) * stride) * steps
       mesh.material = tile.mesh.material
-      const left = x * width - 72,
-        top = z * width - 108
+      const left = west + x * width,
+        top = north + z * width
       box.min.set(left, tile.bounds.min.y, top)
       box.max.set(left + width, tile.bounds.max.y, top + width)
       box.getBoundingSphere(geometry.boundingSphere!)
@@ -176,8 +181,8 @@ export function detailGrid(
         for (const block of blocks) block.mesh.visible = active
       }
       if (!enabled) return
-      const x = origin((focus.x + 72) / width, left)
-      const z = origin((focus.z + 108) / width, top)
+      const x = origin((focus.x - west) / width, left)
+      const z = origin((focus.z - north) / width, top)
       if (x === left && z === top) return
       left = x
       top = z

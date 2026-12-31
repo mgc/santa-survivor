@@ -4,11 +4,14 @@ import { squall, weatherNow } from './game/snowpack.ts'
 import type { World } from './game/world.ts'
 import type { Elf } from './game/player.ts'
 import { cabin, deck } from './game/yard.ts'
-import { elevation } from './game/terrain.ts'
+import { elevation, valley } from './game/terrain.ts'
+import { winterSun, winterWind } from './air.ts'
+import { splitMix } from './random.ts'
 import sunSettings from '../art/sun.json' with { type: 'json' }
 import { glow, mix, random, sunLayer, type Models } from './models.ts'
 import { lampShader, trailShader } from './lamp-light.ts'
 import { turbulence } from './noise.ts'
+import { ValleyShadows } from './valley-shadows.ts'
 import { shadowSize } from './scene-draw.ts'
 import { highPixelRatio } from './graphics.ts'
 
@@ -18,7 +21,9 @@ import { highPixelRatio } from './graphics.ts'
 const skyShader = `
  uniform sampler2D pigment;
  uniform sampler2D clouds;
- uniform vec3 mist;
+ uniform vec3 mist,skySun;
+ uniform vec4 weatherFrame;
+ uniform vec2 moonAxis;
  uniform float night;
  uniform float weather;
  uniform float victory;
@@ -43,12 +48,13 @@ const skyShader = `
  void main(){
   vec3 ray=normalize(dir);
   float slope=smoothstep(.036,.695,ray.y);
-  vec3 sun=normalize(vec3(-.315,.192,-1.));
+  vec3 sun=normalize(skySun);
   float light=length(ray-sun);
   float warmth=exp(-light*3.37);
   float twilight=4.*night*(1.-night);
   float h=max(0.,ray.y);
-  vec2 layer=ray.xz*.42/(h+sqrt(h*h+.033));
+  mat2 frame=mat2(weatherFrame.x,-weatherFrame.y,weatherFrame.y,weatherFrame.x);
+  vec2 layer=frame*ray.xz*.42/(h+sqrt(h*h+.033))+weatherFrame.zw;
   vec2 cloud=layer+time*vec2(.0004,-.0001);
   // A whole number of texture repeats per clock cycle avoids a jump
   // during a long session, including the much faster high wisps.
@@ -60,7 +66,7 @@ const skyShader = `
   vec3 fleck=texture2D(pigment,high*.5).rgb-.5;
   float density=.5+.83*(bank-.5)+.576*roll+.245*fleck.r;
   float cloudCover=smoothstep(.551,.712,density+.181*weather)*smoothstep(.044,.242,h);
-  float edge=texture2D(clouds,drift+sun.xz*.013).r;
+  float edge=texture2D(clouds,drift+frame*sun.xz*.013).r;
   float rim=clamp(.31+5.74*(bank-edge)+.624*roll+.634*fleck.g,0.,1.);
   vec3 c=mix(vec3(.621,.712,.989),vec3(.096,.349,.874),sqrt(slope));
   c+=vec3(.522,.146,-.399)*warmth;
@@ -99,13 +105,13 @@ const skyShader = `
     glow+=vec3(.138,.099,.215)*veil;
     glow*=max(.03,sweep+.397*wisp)*smoothstep(.037,.173,ray.y);
     glow*=1.-smoothstep(.66,.915,ray.y);
-    vec2 grid=ray.xz*(187./(1.+h));
+    vec2 grid=(frame*ray.xz)*(187./(1.+h));
     float seed=fract(sin(dot(floor(grid),vec2(12.71,37.5)))*431.69);
     float starSize=.194+.075*step(.995,seed);
     star=step(.963,seed)*smoothstep(.08,.277,h)*(1.-smoothstep(0.,starSize,length(fract(grid)-.5)));
     vec3 dusk=mix(vec3(.089,.138,.31),vec3(.002,.006,.031),slope);
     dusk+=(glow+star*.71)*(.95-.54*weather);
-    vec3 moon=normalize(vec3(-.097,.11+.246*smoothstep(.32,.963,night),-1.));
+    vec3 moon=normalize(vec3(moonAxis.x,.11+.246*smoothstep(.32,.963,night),moonAxis.y));
     dusk=moonlight(dusk,ray,moon,.032,smoothstep(.389,.79,night)*(1.-weather*.91));
     vec3 shade=mix(vec3(.061,.095,.183),vec3(.119,.196,.307),rim);
     shade+=glow*.31+vec3(.14,.163,.23)*exp(-length(ray-moon)*6.);
@@ -140,7 +146,7 @@ const skyShader = `
 // velocity gives each flake a short, camera-relative exposure streak.
 function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const n = 20500,
-    rng = random(371)
+    rng = random(371 ^ (valley?.seed ?? 0))
   const seeds = new Float32Array(n * 3)
   for (let i = 0; i < seeds.length; i++) seeds[i] = rng()
   const g = new T.BufferGeometry()
@@ -151,16 +157,20 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
       uniforms: {
         time: { value: 0 },
         gust: { value: 0 },
+        crossWind: { value: valley ? valley.snow.wind - 0.16 : 0 },
         travel: { value: 0 },
         resolution: { value: 1 },
         daylight: m.daylight,
         lamps: m.lamps,
         firelight: { value: m.firelight },
         trail: { value: m.trail },
+        mapCenter: m.mapCenter,
         flashPosition: m.flashPosition,
         flashEnergy: m.flashEnergy,
         sunMap: { value: m.sun.shadow.map!.depthTexture },
         sunView: { value: m.sun.shadow.matrix },
+        valleyMap: { value: m.sunlight!.target.depthTexture },
+        valleyView: { value: m.sunlight!.worldToMap },
       },
       transparent: true,
       depthWrite: false,
@@ -168,10 +178,11 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         lampShader +
         trailShader +
         `
-      uniform float time,gust,travel,resolution,daylight;
+      uniform float time,gust,travel,resolution,daylight,crossWind;
       uniform vec3 flashPosition,flashEnergy;
       uniform highp sampler2DShadow sunMap;
-      uniform mat4 sunView;
+      uniform highp sampler2DShadow valleyMap;
+      uniform mat4 sunView, valleyView;
       varying vec4 tint;
       varying vec3 streak;
       void main(){
@@ -180,6 +191,8 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         float weight=.47+.63*position.y;
         float a=2.*time+position.z*50., b=.82*time+position.x*87.;
         vec3 calm=vec3(.03,-.083,.005), wind=vec3(.157,-.051,.025);
+        calm.z+=calm.x*crossWind;
+        wind.z+=wind.x*crossWind;
         vec3 velocity=(calm+wind*gust)*weight;
         s+=(time*calm+travel*wind)*weight;
         // Split into tumbling clumps and fast airborne powder, each with
@@ -217,7 +230,8 @@ function snowflakes(scene: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         tint=vec4(mix(vec3(.62,.71,.89),vec3(.98,1.,1.),daylight),alpha*.84);
         #else
         vec3 coord=(sunView*vec4(world,1.)).xyz;
-        float sunlight=texture(sunMap,coord);
+        vec3 cached=(valleyView*vec4(world,1.)).xyz;
+        float sunlight=min(texture(sunMap,coord),texture(valleyMap,cached));
         vec3 sky=mix(vec3(.49,.636,.904),vec3(.887,.944,1.),daylight);
         vec3 color=sky+sunlight*(.13+.087*daylight)*vec3(1.,.74,.368);
         vec3 ray=lanternRay(world);
@@ -285,6 +299,18 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   renderer.shadowMap.type = T.PCFShadowMap
   const mist = new T.FogExp2(0xacbee3, 0.014)
   s.fog = mist
+  const horizon = winterSun()
+  const weatherFrame = new T.Vector4(1, 0, 0, 0)
+  const moonAxis = new T.Vector2(-0.097, -1)
+  if (valley) {
+    // Rotate the texture plane, preserving its seamless clock cycle.
+    // The pattern travels opposite its (+4,-1) lookup velocity.
+    const wind = winterWind()
+    const angle = Math.atan2(wind.y, wind.x) - Math.atan2(1, -4)
+    const roll = splitMix(valley.seed ^ 0x9ec01495)
+    weatherFrame.set(Math.cos(angle), Math.sin(angle), roll(), roll())
+    moonAxis.set(horizon.x, horizon.z)
+  }
   const skydome = new T.Mesh(
     new T.SphereGeometry(202, 48, 28),
     new T.ShaderMaterial({
@@ -298,6 +324,9 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
         pigment: { value: paint },
         clouds: { value: turbulence },
         mist: { value: mist.color },
+        skySun: { value: horizon },
+        weatherFrame: { value: weatherFrame },
+        moonAxis: { value: moonAxis },
       },
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
@@ -312,7 +341,6 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
   const halo = glow(s, 0, 0, 0, 20.4)
   const ember = glow(s, 0, 0, 0, 7.38)
   halo.material.fog = ember.material.fog = false
-  const horizon = new T.Vector3(-0.315, 0.192, -1)
   const apricot = new T.Color(0xff8a23)
   const pearl = new T.Color(0x67caff)
   const hemi = new T.HemisphereLight()
@@ -353,8 +381,9 @@ export function lighting(s: T.Scene, renderer: T.WebGLRenderer, m: Models) {
     0xffc886, 0x93b5ff, 0xff8c3d, 0x98b6ef, 0x6685c9, 0xffde93, 0xbab6c9, 0x6879a9, 0x91b1dd,
     0x334f7e, 0xbecbe6, 0xd5dbf2, 0xb2c6f6,
   ].map((v) => new T.Color(v))
+  const azimuth = new T.Vector3().fromArray(valley?.sun ?? sunSettings.direction).normalize()
+  m.sunlight = new ValleyShadows(azimuth, renderer.capabilities.maxTextureSize)
   const flakes = snowflakes(s, renderer, m)
-  const azimuth = new T.Vector3().fromArray(sunSettings.direction).normalize()
   const u = new T.Vector3(0, 1, 0).cross(azimuth).normalize(),
     v = new T.Vector3().crossVectors(azimuth, u)
   function update(world: World, me: Elf, now: number, camera: T.Camera) {

@@ -1,3 +1,4 @@
+import type { HorseSlot } from './mounts.ts'
 import { tune } from './rules.ts'
 import { wornHat, type World } from './world.ts'
 import { neutralAngle } from './bow.ts'
@@ -197,6 +198,7 @@ export const keys = [
   'restart',
   'difficulty',
   'campaign',
+  'map',
   'buy',
   'undo',
   'e',
@@ -229,6 +231,7 @@ export type HorseUse = 'tame' | 'ride' | 'dismount' | 'hitch' | 'unhitch'
 export type Action = {
   key: (typeof keys)[number]
   horseUse?: HorseUse
+  horseSlot?: HorseSlot
   sawAt?: number
   round: number
   seq: number

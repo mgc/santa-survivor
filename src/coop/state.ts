@@ -14,16 +14,18 @@ import {
 import { ingredientIds, isPriorityDrop, isHat, type Ingredient } from '../game/items.ts'
 import { continueFromLobby, newElf, pin, stopAt, type Elf } from '../game/player.ts'
 import { icePose, type IceHole } from '../game/ice.ts'
-import type { Corpse, Enemy, World } from '../game/world.ts'
+import type { Corpse, Enemy, Sled, World } from '../game/world.ts'
 import { awardCrown } from '../game/wearables.ts'
 import { emptyStats, totals, type Stats, type Total } from '../game/stats.ts'
 import type { Shift } from '../game/shift.ts'
 import { match, toysOutsideMill } from '../game/orders.ts'
 import { strike } from '../game/damage.ts'
-import { hangingTargets, patches, stickTrees } from '../game/yard.ts'
+import { hangingTargets, patches, selectValley, stickTrees } from '../game/yard.ts'
+import { isMapSeed } from '../game/map-seed.ts'
 import { syncBarrels } from '../game/drops.ts'
 import { dismount, seatRiders, syncStacks } from '../game/hauling.ts'
 import { atRest, newHorse, seatHorse, type Horse } from '../game/horse.ts'
+import type { HorseSlot } from '../game/mounts.ts'
 import { positionForPractice } from '../game/practice.ts'
 
 // The document is a projection of the simulation. In particular, a running
@@ -105,6 +107,7 @@ function shared(s: World) {
     stock,
     sleds,
     horse,
+    secondHorse,
     cannon,
     presents,
     saws,
@@ -138,6 +141,7 @@ function shared(s: World) {
     presents: Object.fromEntries(Object.values(presents).map((box) => [box.id, parkedLoad(box)])),
     saws: Object.fromEntries(Object.values(saws).map((c) => [c.id, parkedLoad(c)])),
     horse: horse && parkedHorse(horse),
+    ...(secondHorse && { secondHorse: parkedHorse(secondHorse) }),
     deadline: s.drill ? 0 : deadline,
     orders: lines,
     delivered: unsettled ? delivered - parked.length : delivered,
@@ -340,6 +344,10 @@ function diff(before: unknown, after: unknown, path: string[], edits: Edit[]) {
   }
 }
 
+function hitchSlot(hitched: NonNullable<Sled['hitched']>): HorseSlot {
+  return hitched === true ? 'horse' : hitched
+}
+
 // A concurrent insertion into the last seat can leave three claims. Use
 // Automerge's converged list order for riders and its single pusher value
 // for the handles. Both ends of an attachment must still agree.
@@ -347,14 +355,16 @@ function readSleds(
   s: World,
   rows: Shared['sleds'],
   placed: GameDoc['placed'],
-  horseMoved: boolean,
+  horseMoved: Record<HorseSlot, boolean>,
 ) {
   const sleds: World['sleds'] = []
   for (const row of rows) {
     let v = sleds.find((q) => q.id === row.id)
     if (!v) {
       const prev = s.sleds.find((q) => q.id === row.id)
-      const parked = (horseMoved && row.hitched) || prev?.hitched !== row.hitched ||
+      const parked =
+        (row.hitched && horseMoved[hitchSlot(row.hitched)]) ||
+        prev?.hitched !== row.hitched ||
         prev?.crashAt !== row.crashAt
       v = {
         vx: 0,
@@ -366,10 +376,13 @@ function readSleds(
         pusher: '',
         cargo: [],
       }
-      // Even concurrent claims during a handoff can leave only one
-      // linked sled. All peers see the same list order.
-      if (v.hitched && (!s.horse || s.horse.tamedAt === null || sleds.some((q) => q.hitched)))
-        delete v.hitched
+      // Break conflicting hitch claims in list order, independently for
+      // each horse. A second pair of runners can travel alongside the first.
+      if (v.hitched) {
+        const h = s[hitchSlot(v.hitched)]
+        if (!h || h.tamedAt === null || sleds.some((q) => q.hitched === row.hitched))
+          delete v.hitched
+      }
       sleds.push(v)
     }
     // A room saved by an earlier build can already contain a split sled.
@@ -502,6 +515,8 @@ export class Projection {
         doc.world.presentCrafts = next.presentCrafts
         doc.world.saws = next.saws
         doc.world.horse = next.horse
+        if (next.secondHorse) doc.world.secondHorse = next.secondHorse
+        else if (doc.world.secondHorse) delete doc.world.secondHorse
       })
       this.previous.arrows = next.arrows
       this.previous.cannon = next.cannon
@@ -509,6 +524,8 @@ export class Projection {
       this.previous.presentCrafts = next.presentCrafts
       this.previous.saws = next.saws
       this.previous.horse = next.horse
+      if (next.secondHorse) this.previous.secondHorse = next.secondHorse
+      else delete this.previous.secondHorse
     }
     // A practice retry reuses the branch IDs. Give the new flock its
     // own list so a last shot from the previous round can't hit it.
@@ -520,10 +537,11 @@ export class Projection {
     }
     // A fresh reader needs matching endpoints at the last horse checkpoint.
     // Between checkpoints the pair travels together in motion packets.
-    const checkpoint = fresh || this.previous.horse?.revision !== next.horse?.revision
     for (const { id, x, z, yaw, hitched, crashAt } of s.sleds) {
       const prev = this.previous.sleds.find((v) => v.id === id)
-      if (!prev || prev.hitched !== hitched || prev.crashAt !== crashAt || (hitched && checkpoint))
+      const slot = hitched && hitchSlot(hitched)
+      const checkpoint = slot && (fresh || this.previous[slot]?.revision !== next[slot]?.revision)
+      if (!prev || prev.hitched !== hitched || prev.crashAt !== crashAt || checkpoint)
         edits.push((doc) => {
           doc.placed[id] = { x, z, yaw }
         })
@@ -646,8 +664,11 @@ export class Projection {
   // Hydrate game objects, never hand a CRDT proxy to mutable physics code.
   read(game: Shift, doc: GameDoc, now: number, first = false) {
     const s = game.s,
-      w = plain(doc.world),
-      reset = first || w.round !== s.round
+      w = plain(doc.world)
+    if (!isMapSeed(w.mapSeed)) delete w.mapSeed
+    const mapChanged = w.mapSeed !== s.mapSeed
+    const reset = first || mapChanged || w.round !== s.round
+    selectValley(w.mapSeed)
     const freshCrew =
       reset &&
       (w.phase === 'waiting' ||
@@ -655,7 +676,12 @@ export class Projection {
         w.phase === 'clearing' ||
         w.phase === 'siege')
     const startingShift =
-      reset && !first && s.phase === 'waiting' && w.phase === 'working' && w.day === 1
+      reset &&
+      !first &&
+      !mapChanged &&
+      s.phase === 'waiting' &&
+      w.phase === 'working' &&
+      w.day === 1
     // A game saved before the selector always used five shifts, even on Hard.
     if (!isCampaignDays(w.days)) w.days = 5
     const encoded = JSON.stringify({
@@ -842,17 +868,23 @@ export class Projection {
       const motion = !reset && prev?.revision === box.revision ? prev.motion : resting(box.parked)
       presents[box.id] = { ...box, motion }
     }
-    const horseMoved = reset || s.horse?.revision !== w.horse?.revision
-    const horse = w.horse
-      ? {
-          ...w.horse,
-          motion: horseMoved ? atRest(w.horse.parked, now) : s.horse!.motion,
-        }
-      : null
-    if (horse?.riders.length && horse.motion.mode !== 'ride') {
-      horse.motion.mode = 'ride'
-      horse.motion.until = 0
+    const horseMoved = {
+      horse: reset || s.horse?.revision !== w.horse?.revision,
+      secondHorse: reset || s.secondHorse?.revision !== w.secondHorse?.revision,
     }
+    function readHorse(slot: HorseSlot) {
+      const record = w[slot]
+      if (!record) return
+      const previous = s[slot]
+      const motion = horseMoved[slot] || !previous ? atRest(record.parked, now) : previous.motion
+      if (record.riders.length && motion.mode !== 'ride') {
+        motion.mode = 'ride'
+        motion.until = 0
+      }
+      return { ...record, motion }
+    }
+    const horse = readHorse('horse') ?? null
+    const secondHorse = readHorse('secondHorse')
     const bodies = Object.entries(w.corpses ?? {})
       .filter(([key]) => !doc.harvested?.[key])
       .map(([, body]) => body)
@@ -868,6 +900,8 @@ export class Projection {
       lastStormDay: w.lastStormDay,
       stormAtDefeat: w.stormAtDefeat,
       restartRound: w.restartRound,
+      mapSeed: w.mapSeed,
+      mapRequest: w.mapRequest,
       corpses: [
         ...bodies,
         ...(freshCrew ? [] : s.corpses.filter((body) => w.drill || body.kind === 'minion')),
@@ -880,11 +914,13 @@ export class Projection {
       cannon,
       saws,
       horse,
+      ...(secondHorse && { secondHorse }),
       presents,
       presentCrafts: w.presentCrafts ?? {},
       tying: w.tying ?? null,
       chosenPrices: w.chosenPrices ?? {},
     })
+    if (!secondHorse) delete s.secondHorse
     // Rooms created before archery or tree felling can lack these collections.
     s.arrows = w.arrows ?? {}
     s.crowns = w.crowns ?? {}
