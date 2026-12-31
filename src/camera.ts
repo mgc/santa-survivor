@@ -9,7 +9,7 @@ import { clamp, diff, gap, type Vec } from './game/geometry.ts'
 import { bowMat, cabin, deck, mill, nearby, paperMat, spawn, wrap } from './game/yard.ts'
 import { timberById, timberTarget, logRise } from './game/timber.ts'
 import { elevation, onDeck } from './game/terrain.ts'
-import { elfSupport, snowCover, snowDepth, support as snowSupport } from './game/snowpack.ts'
+import { elfSupport, snowCover, snowDepth } from './game/snowpack.ts'
 import { snowHeight } from './snow.ts'
 import { center as faceCenter } from './faces/geometry.ts'
 import { isPriorityDrop, isPlaceable, isToy } from './game/items.ts'
@@ -53,7 +53,7 @@ export class ChaseCamera extends PerspectiveCamera {
 }
 
 export const defaultPitch = 0.166
-const rimSamples = [0.82, 1.27, 1.72, 2.47]
+const rimSamples = [0.82, 1.27, 1.72, 2.47, 3.35, 4.3, 5.25, 6.2, 7.02]
 const lobbyYaw = spawnYaw(spawn[0])
 const millPadding = 0.41
 const feather = 0.777
@@ -508,7 +508,11 @@ export class Follow {
     // Sight over the rim of the boot trench before the normal boom sweep.
     // Ease back down once past the mound, without changing bow aim.
     let rim = -0.38
-    if (depth > 0.75 && float === snowSupport.boots && p.hp && !p.on && !bow) {
+    // The elf can already be on bare ground with the crest still between
+    // their face and the lens. Sample the whole arm, including on the way out.
+    const wading =
+      cover && p.hp && !p.on && !p.footwear && !p.sled && !p.horse && !bow && !this.lobby
+    if (wading) {
       const face = bed + Math.max(support, depth * float) + faceCenter
       let slope = -1
       for (const d of rimSamples) {
@@ -566,7 +570,10 @@ export class Follow {
       const q = { x: a.x + r * dx * f, z: a.z + r * dz * f }
       const h = a.y + 1.06 + (1.27 + lift) * f
       const surface = elevation(q.x, q.z)
-      const bank = cover ? snowDepth(q.x, q.z, cover) * MathUtils.smoothstep(r * f, 0.42, 1.42) : 0
+      // The rim pitch clears soft snow on foot. Testing it again along
+      // the lower chest ray would collapse the boom to the trench edge.
+      const bank =
+        cover && !wading ? snowDepth(q.x, q.z, cover) * MathUtils.smoothstep(r * f, 0.42, 1.42) : 0
       if (h < surface + bank + 0.21) {
         outside = Math.min(outside, limit)
         room = Math.min(room, limit)
@@ -607,7 +614,7 @@ export class Follow {
     const b = Math.max(this.boom, Math.min(outside, span))
     const away = r * b - 0.093 * (1 - MathUtils.smoothstep(r * b, 0, 1.4))
     const tight = 1 - MathUtils.smoothstep(r * b, 1.33, 3.32)
-    const y =
+    let y =
       2.46 +
       lift * b -
       0.42 * raised * b -
@@ -615,7 +622,11 @@ export class Follow {
       battle * 0.531 +
       this.hauling * 0.475 +
       tight * (1.02 - 0.824 * this.table)
-    c.position.set(a.x + dx * away, a.y + y, a.z + dz * away)
+    const x = a.x + dx * away,
+      z = a.z + dz * away
+    // On a fast turn the damped pitch can lag a newly revealed bank.
+    if (wading) y = Math.max(y, snowHeight(x, z, cover) + 0.25 - a.y)
+    c.position.set(x, a.y + y, z)
     c.cutaway(a, dx, dz, away, r * this.boom, (b - this.boom) * r > 0.001 || battle > 0.32)
     // Match the near-wall clip at the projecting lanterns and eaves.
     // This lets the lens pass their brackets without swinging the elf
