@@ -50,7 +50,7 @@ test('two extra wolves arrive only from day three, sometimes pairing on the same
   }
 })
 
-test('the same dead pack stays out of targeting and persists through the vote until morning', () => {
+test('the same dead pack stays out of targeting and remains harvestable after the vote and a late join', () => {
   const t = new Trial()
   const { s } = t,
     at = { x: 0, z: 6 }
@@ -92,9 +92,20 @@ test('the same dead pack stays out of targeting and persists through the vote un
   assert.deepEqual(remote.sync().corpses, before)
   t.unanimous()
   assert.equal(s.day, 2)
-  assert.deepEqual(s.corpses, [])
-  assert.deepEqual(remote.sync().corpses, [])
-  assert.deepEqual(remote.join().corpses, [])
+  assert.deepEqual(remote.sync().corpses, before)
+  assert.deepEqual(remote.join().corpses, before)
+  t.by('b', b)
+  t.b.hand = { kind: 'axe', id: ++s.serial }
+  t.ok('b', 'click')
+  t.advance(1000)
+  assert.deepEqual(s.dropped.map((d) => d.item.kind), ['bearMeat', 'bone'])
+  assert.equal(s.dropped[0].item.id, b.id)
+  const wolves = before.filter((body) => body.kind === 'wolf')
+  assert.deepEqual(remote.sync().corpses, wolves)
+  assert.deepEqual(remote.join().corpses, wolves)
+  t.next()
+  assert.deepEqual(remote.sync().corpses, wolves)
+  assert.equal(s.dropped.length, 2)
 })
 
 test('the final night retains wildlife in the siege and records guards but never a retreating Santa', () => {

@@ -19,6 +19,7 @@ import {
   until,
 } from './driver.mjs'
 import { buy } from './journey.mjs'
+import { holly } from '../src/game/terrain.ts'
 import { spawnEnemy } from '../src/game/combat.ts'
 
 const seed = 642
@@ -92,12 +93,12 @@ try {
   assert(log.orders.some((o) => o.kind === 'bird' && o.qty >= 1))
   assert(log.orders.some((o) => o.kind === 'console') && log.orders.some((o) => o.kind === 'robot'))
   t.advance(t.s.deadline - t.s.now - tune.duskStart - 2100)
-  t.pose(0, -42, -10, { x: -46, z: -16 })
-  t.pose(1, -34, -10, { x: -46, z: -16 })
-  await Promise.all([
-    look(red, bearing({ x: -42, z: -10 }, { x: -46, z: -16 }), 65),
-    look(blue, -1.31, 20),
-  ])
+  // This dusk roll pairs two wolves at Holly. Follow the generated site.
+  const trail = { x: holly.x + 4, z: holly.z + 8 }
+  const flank = { x: holly.x + 10, z: holly.z + 6 }
+  t.pose(0, trail.x, trail.z, holly)
+  t.pose(1, flank.x, flank.z, holly)
+  await Promise.all([look(red, bearing(trail, holly), 65), look(blue, bearing(flank, holly), 20)])
   assert(!t.s.enemies.length)
   await agree(crew, (a) => a.s.dusk)
   log.wildlife = t.s.enemies.map(({ id, kind, x, z, readyAt }) => ({
@@ -107,7 +108,7 @@ try {
     z,
     delay: readyAt - t.s.now,
   }))
-  const pack = log.wildlife.filter((q) => q.kind === 'wolf' && dist(q, { x: -49, z: -19 }) < 7)
+  const pack = log.wildlife.filter((q) => q.kind === 'wolf' && dist(q, holly) < 7)
   assert.equal(pack.length, 2)
   await sleep(600)
   await shots(crew, 'dusk')
@@ -116,6 +117,7 @@ try {
   console.log('dusk', log.wildlife)
 
   async function blast(kinds, name) {
+    const earlier = structuredClone(red.s.corpses)
     const santa = t.s.enemies.find((q) => q.kind === 'santa')
     t.pose(0, 0, 11, 0)
     t.pose(1, 5.1, 7, { x: 0, z: 2 })
@@ -133,15 +135,16 @@ try {
     await sleep(510)
     await shots([red, blue], name + '-alive')
     await key(red, 'c')
-    await agree(crew, (a) => a.s.corpses.length === kinds.length, 2000, name + ' blast')
+    await agree(crew, (a) => a.s.corpses.length === earlier.length + kinds.length, 2000, name + ' blast')
     await sleep(221)
     await shots([red, blue], name + '-fall')
     await sleep(710)
     await shots([red, blue], name + '-rest')
     for (const a of crew) {
       assert.deepEqual(a.s.corpses, red.s.corpses)
+      assert.deepEqual(a.s.corpses.slice(0, earlier.length), earlier)
       assert.deepEqual(
-        a.s.corpses.map((v) => v.kind),
+        a.s.corpses.slice(earlier.length).map((v) => v.kind),
         kinds,
       )
       assert(!a.s.enemies.some((q) => q.kind !== 'santa'))
@@ -166,7 +169,7 @@ try {
   await skip()
   assert.deepEqual(t.s.corpses, log.falls[0])
   await vote()
-  await agree(crew, (a) => !a.s.corpses.length)
+  for (const a of crew) assert.deepEqual(a.s.corpses, log.falls[0])
   await sleep(500)
   await shot(red, 'morning')
   meet()
@@ -210,7 +213,7 @@ try {
   assert.deepEqual(red.s.corpses, log.falls[1])
   await shots(crew, 'guards')
   console.log(
-    'Voting, actual dusk roll, three simultaneous falls, late arrival, dawn cleanup and siege',
+    'Voting, actual dusk roll, three simultaneous falls, late arrival, overnight carcasses and siege',
     log.preview,
     log.joinedAfterMs,
   )

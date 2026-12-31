@@ -1,9 +1,29 @@
+import { crowSlots } from './crow-flight.ts'
 import { clearLanding, landing } from './drops.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
 import { clear } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
 import type { Corpse, World } from './world.ts'
+
+// A bird's roost ID is reused each morning. A pickup keeps the day it fell
+// even if it spends the night on the ground before someone collects it.
+export function crowBody(day: number, id: number) {
+  return { kind: 'crowBody' as const, id: -(day * crowSlots + id + 1) }
+}
+
+export function keepCarcasses(s: World) {
+  s.corpses = s.corpses.filter((body) => {
+    if (body.kind === 'crow') {
+      const { x, z, at, id } = body
+      s.dropped.push({ x, z, at, from: { x, z }, item: crowBody(s.day, id) })
+      return false
+    }
+    // A guest's unconfirmed swing from the old round cannot reserve a body.
+    delete body.chop
+    return body.kind !== 'minion'
+  })
+}
 
 export function canButcher(kind: unknown): kind is 'axe' | 'sword' {
   return kind === 'axe' || kind === 'sword'

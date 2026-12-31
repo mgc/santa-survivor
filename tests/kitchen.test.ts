@@ -561,7 +561,7 @@ test('the crown follows the same elf through a knockdown, reconnect, dawn and th
   assert(!crownFor(s, b))
   t.siege()
   assert.equal(crownFor(t.s, t.a), original)
-  assert(!t.s.corpses.length)
+  assert.deepEqual(t.s.corpses.map((body) => body.id), [bear.id])
   assert(!crownFor(t.s, t.b))
   for (const elf of [t.a, t.b]) hurt(t.s, elf, elf.hp)
   t.step()

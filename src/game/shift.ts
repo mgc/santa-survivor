@@ -16,7 +16,7 @@ import { hidePresent } from './big-present.ts'
 import { letGo, moveLoad, parkPresents, resetLoads } from './carry.ts'
 import { requestSaw } from './saw.ts'
 import { advanceCannonball } from './cannon-fire.ts'
-import { settleChops } from './carcasses.ts'
+import { keepCarcasses, settleChops } from './carcasses.ts'
 import { dropWearable, loseSkis, settleWearable } from './wearables.ts'
 import {
   bufferTime,
@@ -364,6 +364,7 @@ export class Shift {
     const s = this.s
     if (!first) {
       if (s.weather === 'storm') s.lastStormDay = s.day
+      keepCarcasses(s)
       s.day++
       delayJobs(s, s.now - this.frozenAt)
       s.weather = weatherAtDawn(s.day, this.random())
@@ -376,7 +377,6 @@ export class Shift {
     s.gateWolves = 0
     s.northWolfAt = 0
     s.blood = []
-    s.corpses = []
     s.tally = null
     s.made = 0
     s.parked = []
