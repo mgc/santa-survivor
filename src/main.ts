@@ -1163,7 +1163,7 @@ function frame(time: number) {
   if (layout === 'Controller' && !document.hidden && document.hasFocus()) {
     pollController(s, dt, time)
   }
-  if (!yardReady && preview) {
+  if (preview && (!yardReady || preview.check?.provisionalMap)) {
     editor.draw(time, dt)
     hud.update(s, preview.player, [], now, time, preview)
     return
@@ -1482,8 +1482,8 @@ async function boot() {
     editor.load(loaded)
     return loaded
   })
-  // Download assets during the room lookup, but build only the saved
-  // landscape. Models capture the light fields and snow grid at creation.
+  // Download assets during the room lookup. Models capture the light
+  // fields and snow grid at creation, so build once we have a seed.
   async function prepare(seed: number) {
     const loaded = await models
     const changed = seed !== valley.seed
@@ -1491,6 +1491,7 @@ async function boot() {
     if (preview) preview.world.mapSeed = seed
     await prepareYard(changed ? loaded.forValley() : loaded)
     yardReady = true
+    if (preview?.check?.provisionalMap) el('#loading').hidden = true
   }
   async function join() {
     showLobby()

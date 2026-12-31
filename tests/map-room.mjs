@@ -3,6 +3,8 @@ import { browserGame } from './browser-game.mjs'
 import { agree, assert, dist, driver, key, ready, shot, until } from './driver.mjs'
 import { cannonOrigin, selectValley } from '../src/game/yard.ts'
 import { isMapSeed } from '../src/game/map-seed.ts'
+import { createDoc } from '../src/coop/state.ts'
+import { Shift } from '../src/game/shift.ts'
 
 const game = await browserGame()
 const lookup = Promise.withResolvers()
@@ -161,8 +163,32 @@ try {
   assert.equal(red.s.mapSeed, 0)
   assert.notEqual(new URL(red.page.url()).hash, room)
   assert.equal(new URL(red.page.url()).search, '')
-  assert.deepEqual(d.errors, [])
   console.log('✓ The atlas can still host a chosen valley without putting its seed in the link.')
+
+  // A recently expired campaign can spend five seconds electing a host.
+  // Even a fast renderer must never show the outgoing or an unconfirmed map.
+  const old = new Shift(42, 123)
+  old.join('old', Date.now())
+  old.press('old', { key: 'solo', seq: 1, yaw: 0, round: 0 }, old.s.now)
+  const saved = createDoc(old, 'old')
+  saved.activeAt = Date.now() - 60_000
+  const expired = await game.room.repo.create(saved)
+  const reopening = d.open(game.url + '#' + expired.documentId, 2)
+  await until(() => crew.length === 3)
+  const visitor = crew[2].page
+  await visitor.waitForFunction(() => !!window.admit, undefined, { timeout: 25000 })
+  await visitor.waitForSelector('#loading', { state: 'hidden' })
+  assert(await visitor.locator('#yard').isHidden())
+  assert(await visitor.locator('#whiteout').isVisible())
+  assert.equal(await visitor.locator('#ready').textContent(), 'Connecting…')
+  await visitor.evaluate(() => window.admit())
+  const fresh = await reopening
+  await visitor.waitForSelector('#whiteout', { state: 'hidden' })
+  assert.equal(fresh.s.phase, 'waiting')
+  assert.notEqual(fresh.s.mapSeed, 123)
+  assert.deepEqual(await visitor.evaluate(() => window.visibility), [false])
+  assert.deepEqual(d.errors, [])
+  console.log('✓ An expired invite shows only the confirmed replacement valley.')
 } finally {
   lookup.resolve()
   await d.browser.close()

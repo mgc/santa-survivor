@@ -501,9 +501,13 @@ test('An abandoned lobby keeps its chosen valley. An expired game gets a new one
   await r.disconnect(first.id)
 
   const expired = await r.repo.create(oldCampaign(1, 0))
-  const next = await r.join('next', expired.documentId)
+  let prepared: unknown
+  const next = await r.join('next', expired.documentId, (type, data) => {
+    if (type === 'valley') prepared = data
+  })
   assert.equal(next.s.phase, 'waiting')
   assert(isMapSeed(next.s.mapSeed) && next.s.mapSeed !== 0)
+  assert.equal(next.s.mapSeed, prepared)
   const guest = await r.join('guest')
   assert.equal(guest.s.mapSeed, next.s.mapSeed)
 })

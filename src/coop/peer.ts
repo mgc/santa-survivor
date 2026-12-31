@@ -106,9 +106,6 @@ export async function openPeer(
   if (room) {
     if (initial.world.trial) game = drill.shift
     projection.read(game, initial, now(), true)
-    // The renderer can prepare the saved landscape while we check the room.
-    // Loading visitors still have no seat until they acknowledge preparation.
-    send('valley', game.s.mapSeed)
   } else projection.remember(game)
   game.localSeat = id
   game.coordinator = leader === id
@@ -165,6 +162,15 @@ export async function openPeer(
   let refreshedAt = 0
   let lastCheckIn = 0
   let openedLobby = !room && !practice
+  let reopen = room ? checkRoom(initial, id, since) : undefined
+  if (reopen) game.coordinator = false
+  // A deserted lobby keeps its map. For an expired campaign, prepare the
+  // valley we would host while listening for other visitors. Only the winner
+  // publishes its choice, so leave that preview under the snow until then.
+  const keepValley = initial.world.phase === 'waiting' && isMapSeed(initial.world.mapSeed)
+  const proposedSeed =
+    reopen?.mode === 'lobby' && !keepValley ? randomMapSeed(game.s.mapSeed) : undefined
+  if (room) send('valley', proposedSeed ?? game.s.mapSeed)
   let status: RoomCheck | undefined
   function waiting(mode: RoomCheck['mode'], seconds = 0) {
     const { day, days, difficulty } = game.s
@@ -176,11 +182,9 @@ export async function openPeer(
       status.day === day
     )
       return
-    status = { mode, seconds, difficulty, day, days }
+    status = { mode, seconds, difficulty, day, days, provisionalMap: proposedSeed !== undefined }
     send('waiting', status)
   }
-  let reopen = room ? checkRoom(initial, id, since) : undefined
-  if (reopen) game.coordinator = false
   function update(edit: (doc: GameDoc) => void) {
     localWrite = true
     try {
@@ -304,11 +308,9 @@ export async function openPeer(
   let lastHello = 0
   function openLobby() {
     openedLobby = true
-    const { mapSeed, phase } = game.s
-    const lobby = new Shift(
-      undefined,
-      phase === 'waiting' && isMapSeed(initial.world.mapSeed) ? mapSeed : randomMapSeed(mapSeed),
-    )
+    const { mapSeed } = game.s
+    const seed = keepValley ? mapSeed : (proposedSeed ?? randomMapSeed(mapSeed))
+    const lobby = new Shift(undefined, seed)
     lobby.s.round = game.s.round + 1
     lobby.s.difficulty = game.s.difficulty
     lobby.s.days = game.s.days

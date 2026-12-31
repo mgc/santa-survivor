@@ -12,6 +12,7 @@ const electionMs = 2_000
 
 export type RoomCheck = {
   mode: 'lobby' | 'resume' | 'full' | 'joining' | 'checking'
+  provisionalMap?: boolean
   day: number
   days: CampaignDays
   difficulty: Difficulty
