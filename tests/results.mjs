@@ -61,16 +61,16 @@ async function win(score, siege = false) {
   }
   await phase(d.crew, siege ? 'freedom' : 'vacation')
   await Promise.all(d.crew.map((a) => a.page.waitForSelector('#ending-caption:visible')))
-  t.advance(1150)
-  await sleep(170)
+  // Both wins hold for five seconds. Watch the live clock past the old
+  // two-second cut, including on the reduced-motion client.
+  await agree(d.crew, (a) => a.s.now - a.s.started >= 4300, 6500)
   for (const a of d.crew) {
     assert.equal(await a.page.innerText('#ending-caption strong'), siege ? 'Freedom' : 'Vacation')
     assert.equal(await a.page.isVisible('#crew-scores'), false)
     assert.equal(await a.page.isVisible('#again'), false)
   }
   if (t.crew.length === 4) await shot(d.crew[0], 'ending')
-  t.advance(950)
-  await Promise.all(d.crew.map((a) => a.page.waitForSelector('#again:visible')))
+  await Promise.all(d.crew.map((a) => a.page.waitForSelector('#again:visible', { timeout: 3000 })))
   await sleep(590)
   for (const a of d.crew) {
     assert.equal(a.s.score, score)

@@ -38,7 +38,7 @@ Vacation had a separate bottleneck. A trace sampled about 230 ms waiting for the
 
 The remaining first-paint pause coincided with raster work on Chromium's GPU thread. Across the fresh defeats, the median longest main-thread task during reveal was 59 ms on both builds. Turning off GPU rasterization for a diagnostic run reduced the pause. Removing any one of the slide, shadows, clipped corners or icons did not eliminate it. The game keeps the approved effects. Further investigation should compare the same scene on native graphics drivers before changing the design.
 
-The two-second hold and all row timings are unchanged. A separate failure test interrupted one portrait and withheld another until after the vote. All 35 cells appeared, Play Again worked and all five portraits returned on replay.
+These measurements used a two-second hold for every ending and the same row timings. Vacation and Freedom now hold for five seconds. Defeat still holds for two. A separate failure test interrupted one portrait and withheld another until after the vote. All 35 cells appeared, Play Again worked and all five portraits returned on replay.
 
 ## Solo fall at Wisp Fen
 
@@ -113,7 +113,7 @@ The other cases stage a shift with customized elves, nonzero rows and ties. The 
 
 - Tests used Chromium 161.0.8219.4 on an Intel Core i9-13900K with an RTX 4080 through ANGLE and D3D12, except for the SwiftShader runs. CPU slowdown applies to the foreground page after loading. The staged peers run in Node on a local relay. This isolates the renderer from real network latency and worker load. Low uses an adaptive drawing buffer. Viewport dimensions in the CSV describe the UI.
 - Frame gaps are elapsed milliseconds between foreground animation callbacks. They approximate visible stalls. They do not measure physical display presentation. Each gap counts in the phase where the next callback arrived, with the extra overlap check for the plunge described above.
-- First frame runs from receipt of the terminal snapshot to the first callback with a visible caption. Hold runs from that callback to the first callback with a visible results panel. The game keeps the two-second timer. Small differences reflect sampling and room clock updates.
+- First frame runs from receipt of the terminal snapshot to the first callback with a visible caption. Hold runs from that callback to the first callback with a visible results panel. Both builds in this comparison used the two-second timer. Small differences reflect sampling and room clock updates.
 - Ending covers the terminal snapshot up to the results panel becoming visible. Reveal covers the next 2.15 seconds, including the row awards. Settled covers the remaining frames before Play Again. Vote measures the click event to the selected state in multiplayer or return to the lobby in solo play.
 - The browser reports main-thread long tasks starting at 50 ms. Zero means none were observed overlapping that interval. A task spanning a boundary may appear in both intervals. GPU work can produce a long frame gap without a matching long task.
 - Each session ID identifies a paired run. Position starts at one in each browser. The first three mid-shift defeats are position one of sessions `6a`, `6b` and `6c`. Session `6v` starts with Vacation. The replay rows above come from `6a`.

@@ -421,6 +421,8 @@ The final bell closes delivery. Once the square is safe, the crew settles the sc
 | **Freedom** | Work remains, but the crew drives Santa to the marked retreat threshold. | Santa flees alive up Timber Run as the crew celebrates at the barricade. |
 | **Defeat** | Every elf is down at once, during any shift or the siege. | Hold on the fallen crew where they lost. An early loss shows the unfinished shift. A siege loss closes with “Santa’s reign of terror continues.” |
 
+The crew stats appear five seconds into Vacation or Freedom, and two seconds into Defeat.
+
 ### The last stand
 
 After a short final tally, the crew regroups at full health. The chest, Workbench, equipment, sleds and placed defenses remain useful. Toy production, wrapping and delivery are closed. Horned, Krampus-like Santa advances with tin guards. Reinforcements keep coming. Waiting him out cannot win.
