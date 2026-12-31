@@ -119,6 +119,8 @@ export function elf(
   torso.add(collar)
   const { wool, frost: dusting } = winterWool(m)
   const coat = m.make('Coat' + index, torso, 0, 0, 0, 1, wool)
+  const armor = m.make('WoodArmor', torso, 0, 0.656)
+  armor.visible = false
   const capName = style === 'original' ? 'Cap' + index : fittedCap(m, index)
   const cap = cloth(m.make(capName, collar, 0, 0, 0, 1, wool), true)
   const face =
@@ -196,6 +198,8 @@ export function elf(
     for (const { shoe, ski, skiPole } of sides) shoe.visible = ski.visible = skiPole.visible = false
     // A visible lobby elf starts the morning facing the player. Let
     // the rig turn in place instead of cutting straight to its cape.
+    armor.visible = false
+    cape.mesh.visible = true
     if (!root.visible) portraitYaw = undefined
     if (portraitYaw === undefined) yaw = 0
     pivotAge = 0
@@ -211,6 +215,9 @@ export function elf(
     garments: [cap, cape],
     ribbon,
     coat,
+    get back() {
+      return armor.visible ? armor : cape.mesh
+    },
     get hat() {
       return hat
     },
@@ -255,6 +262,9 @@ export function elf(
     ) {
       dress(p)
       const inside = indoors(p)
+      // The rigid back plate replaces the cape while the armor is worn.
+      armor.visible = !!p.armor
+      cape.mesh.visible = !armor.visible
       const shoes = !inside && !!p.footwear
       const skis = shoes && p.footwear?.kind === 'skis'
       const scale = inside ? cabinElfScale : 1

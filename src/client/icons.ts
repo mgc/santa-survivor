@@ -209,6 +209,13 @@ const designs: Record<Design, string> = {
     path('M9 5H20V11H9Z', gold) +
     ink('M5 18H24M6 23H23M10 12V25M17 13V27', dark) +
     disc(27, 4, 3.6, red),
+  armor:
+    path('M3 5L10 2Q16 10 22 2L29 5L27 12L24 13L26 27L16 31L6 27L8 13L5 12Z', wood) +
+    ink('M11 7L10 25M16 9V28M21 7L22 25', '#703a22', 1.3) +
+    ink('M6 11L16 13L26 11M7 23L16 25L25 23', dark, 3) +
+    disc(16, 17, 6, gold) +
+    disc(16, 17, 4, green, dark, 0.7) +
+    ink('M16 14V20M13 17H19', ivory, 1.4),
   barricade:
     path('M6 29L3 9L5 2L10 9L13 27ZM19 28L23 8L27 2L29 10L26 29Z', wood) +
     path('M2 11H30V22H2Z', wood) +

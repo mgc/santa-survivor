@@ -243,6 +243,7 @@ export class Shift {
     releaseHand(s, p)
     for (const item of p.pack) if (item) drop(s, p, item)
     if (p.footwear) dropWearable(s, p, p.footwear)
+    if (p.armor) dropWearable(s, p, p.armor)
     const hole = occupiedHole(s, id)
     if (hole) hole.victim = ''
     delete s.players[id]
@@ -356,10 +357,11 @@ export class Shift {
     for (const p of Object.values(s.players)) {
       p.strongUntil = 0
       limitBundle(s, p)
-      const { hand, pack, footwear, connected } = p
+      const { hand, pack, armor, footwear, connected } = p
       Object.assign(p, newElf(p.i, p.id, s.day), {
         hand,
         pack,
+        armor,
         footwear,
         connected,
         hp: maxHealth(s, p),

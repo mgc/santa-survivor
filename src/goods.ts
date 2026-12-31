@@ -63,6 +63,7 @@ const dropHeight: Partial<Record<Item['kind'], number>> = {
   hotdog: 0.178,
 }
 const kits: Record<Exclude<Gear, 'fountain' | 'boneKnife' | 'recorder'>, string> = {
+  armor: 'WoodArmor',
   axe: 'KitAxe',
   pickaxe: 'KitPick',
   saw: 'KitSaw',

@@ -34,6 +34,7 @@ export type Elf = Vec & {
   face: number
   hand: Item | null
   pack: (BeltItem | null)[]
+  armor: { id: number; kind: 'armor' } | null
   footwear: { id: number; kind: Footwear } | null
   hp: number
   on: string // id of lower elf, '' if on own feet
@@ -283,6 +284,7 @@ export function newElf(i: number, id = String(i), day = 1): Elf {
     face: yaw,
     hand: null,
     pack: [null, null, null],
+    armor: null,
     footwear: null,
     hp: tune.maxHealth,
     on: '',

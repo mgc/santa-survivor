@@ -226,6 +226,9 @@ function inventory(s: World, p: Elf, now: number) {
     (hat
       ? `<div class="plaque swift ${hat}" title="${gearNames[hat]}">${icon(hat)} ${wearBonus[hat]}</div>`
       : '') +
+    (p.armor
+      ? `<div class="plaque swift armor" title="${gearNames.armor}">${icon('armor')} ${wearBonus.armor}</div>`
+      : '') +
     (feet
       ? `<div class="plaque swift ${feet}" title="${wearBonus[feet]}">${icon(feet)} ${feet === 'shoes' ? gearNames.shoes : p.skiGlide ? 'Gliding' : 'Skis'}</div>`
       : '') +
@@ -658,7 +661,11 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   }
   const pickupKind = q.kind === 'crow' ? 'crowBody' : q.drop?.item.kind
   if (pickupKind && isWearable(pickupKind)) {
-    const old = isHat(pickupKind) ? wornHat(s, p) : p.footwear?.kind
+    const old = isHat(pickupKind)
+      ? wornHat(s, p)
+      : pickupKind === 'armor'
+        ? p.armor?.kind
+        : p.footwear?.kind
     const swap = old ? ' · Drops ' + gearNames[old] : ''
     return `<kbd>${keyName('E')}</kbd><span>Wear ${gearNames[pickupKind]}<small>${wearBonus[pickupKind]}${swap}</small></span>`
   }

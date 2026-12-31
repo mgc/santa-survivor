@@ -13,8 +13,7 @@ import {
   gearNames,
   products,
   type BenchMaterial,
-  type Hat,
-  type Footwear,
+  type Wearable,
   type Toy,
 } from '../game/items.ts'
 import { designs } from '../game/designs.ts'
@@ -56,7 +55,8 @@ export function wispHint(n: number) {
 }
 export const cocktailBonus = '+' + Math.round(tune.cocktailGain * 100) + '%'
 export const popsicleBonus = '+' + Math.round(tune.popsicleGain * 100) + '%'
-export const wearBonus: Record<Hat | Footwear, string> = {
+export const wearBonus: Record<Wearable, string> = {
+  armor: `${tune.armorReduction * 100}% less damage from enemies`,
   bearCrown: `+${tune.crownCapacity} carry capacity`,
   wolfHat: `${tune.wolfHealth}× max health`,
   crowHat: 'Jump for pinecones',

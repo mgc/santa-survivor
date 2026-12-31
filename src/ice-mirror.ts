@@ -202,6 +202,7 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
         joints: { value: parts.map((p) => p.matrixWorld) },
         poses: { value: garments.map((g) => g.pose) },
         clothCap: { value: true },
+        clothBack: { value: true },
       },
       vertexShader:
         projection +
@@ -209,13 +210,13 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
         `
       uniform mat4 joints[${parts.length}];
       uniform vec4 poses[2];
-      uniform bool clothCap;
+      uniform bool clothCap, clothBack;
       attribute vec4 dye;
       varying vec3 pigment;
       void main(){
         int j=int(dye.w);
         vec3 p=position;
-        if(j==1||(j==0&&clothCap))p=drape(p,poses[j],j==0);
+        if((j==1&&clothBack)||(j==0&&clothCap))p=drape(p,poses[j],j==0);
         gl_Position=mirror((joints[j]*vec4(p,1.)).xyz);
         pigment=dye.rgb/255.;
       }`,
@@ -230,7 +231,10 @@ function reflectedElf(avatar: ReturnType<typeof elf>, pass: T.Scene) {
   return (eye: T.Vector3) => {
     mesh.visible = root.visible && onMirror(eye, root.position)
     if (!mesh.visible) return
-    if (revision !== avatar.revision || parts[0] !== avatar.hat) {
+    if (revision !== avatar.revision || parts[0] !== avatar.hat || parts[1] !== avatar.back) {
+      parts[1] = avatar.back
+      mesh.material.uniforms.joints.value[1] = avatar.back.matrixWorld
+      mesh.material.uniforms.clothBack.value = avatar.back === garments[1].mesh
       parts[0] = avatar.hat
       mesh.material.uniforms.joints.value[0] = avatar.hat.matrixWorld
       mesh.material.uniforms.clothCap.value = avatar.hat === garments[0].mesh

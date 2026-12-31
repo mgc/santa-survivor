@@ -1,6 +1,6 @@
 import { clearLanding, flightTime, landing, limitBundle } from './drops.ts'
 import { bearing, dist, type Vec } from './geometry.ts'
-import { isFootwear, isWearable, type Hat, type Footwear } from './items.ts'
+import { isFootwear, isWearable, type Wearable } from './items.ts'
 import { clear } from './movement.ts'
 import type { Elf } from './player.ts'
 import { tune } from './rules.ts'
@@ -11,7 +11,7 @@ import { crownFor, maxHealth, type Corpse, type Crown, type World } from './worl
 export function dropWearable(
   s: World,
   p: Elf,
-  item: { kind: Hat | Footwear; id: number },
+  item: { kind: Wearable; id: number },
   from?: Vec,
 ) {
   s.dropped.push({
@@ -85,6 +85,11 @@ export function settleWearable(s: World, p: Elf) {
   )
     return
   s.dropped.splice(i, 1)
+  if (drop.item.kind === 'armor') {
+    if (p.armor) dropWearable(s, p, p.armor)
+    p.armor = { id: drop.item.id, kind: 'armor' }
+    return
+  }
   if (isFootwear(drop.item.kind)) {
     if (p.footwear) dropWearable(s, p, p.footwear)
     p.footwear = { id: drop.item.id, kind: drop.item.kind }

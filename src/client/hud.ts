@@ -609,6 +609,8 @@ export function createHud(
           const label =
             hat === 'bearCrown' ? 'The bear’s crown is yours!' : gearNames[hat] + ' equipped'
           toast(label + ' · ' + wearBonus[hat])
+        } else if (p.armor && p.armor.id !== before?.armor?.id) {
+          toast(gearNames.armor + ' equipped · ' + wearBonus.armor)
         } else if (p.footwear && p.footwear.id !== before?.footwear?.id) {
           toast(gearNames[p.footwear.kind] + ' equipped · ' + wearBonus[p.footwear.kind])
         } else if (p.useAt !== before?.useAt && p.useCue === 'handle') {

@@ -455,8 +455,11 @@ function bench(s: World, pool: ReturnType<typeof benchSupplies>, n: number, fami
     '<p class="small">Chop fallen wolves or bears with an axe or sword. Pick up fallen crows.</p>' +
     '<h3>Gear</h3>' +
     `<p class="small">Use ${keyName('1–3')} to stow or swap gear. Pick up extras with ${keyName('E')}.</p>` +
-    (s.owned.includes('millinery') || owned.includes('shoes') || owned.includes('skis')
-      ? `<p class="small">Pick up hats or footwear with ${keyName('E')} to wear them. The old item drops beside you.</p>`
+    (s.owned.includes('millinery') ||
+    owned.includes('armor') ||
+    owned.includes('shoes') ||
+    owned.includes('skis')
+      ? `<p class="small">Pick up hats, footwear or armor with ${keyName('E')} to wear them. The old item drops beside you.</p>`
       : '') +
     (owned.includes('barricade') || owned.includes('sled')
       ? `<h3>Defenses & sleds</h3><p class="small">Aim on open snow and press ${keyName('E')} to place.</p>`

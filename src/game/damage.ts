@@ -129,6 +129,12 @@ export function squeak(s: World, p: Elf) {
   if (playingRecorder(p)) flash(s, 'recorderSqueak', p, p, { victimId: p.id })
 }
 
+// Armor covers hostile attacks, including the damage that gets past a guard.
+// Ice, crashes and friendly fire keep their own rules.
+export function enemyHit(s: World, p: Elf, damage: number, from: Vec) {
+  return hurt(s, p, p.armor ? damage * (1 - tune.armorReduction) : damage, from)
+}
+
 export function hurt(s: World, p: Elf, damage: number, from: Vec = p, spray = true) {
   if (damage <= 0 || !vulnerable(p, s.now)) return false
   squeak(s, p)

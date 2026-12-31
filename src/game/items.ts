@@ -47,7 +47,7 @@ export const tools = ['axe', 'pickaxe', 'saw', 'scissors', 'wand'] as const
 export const craftedWeapons = ['cane', 'boneKnife', 'sword', 'bow', 'shotgun', 'grenade'] as const
 export const weapons = [...craftedWeapons, 'snowball'] as const
 export const defenses = ['barricade', 'trap', 'turret', 'fountain'] as const
-export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'recorder', 'sled'] as const
+export const gearIds = [...tools, ...craftedWeapons, ...defenses, 'recorder', 'armor', 'sled'] as const
 export type Tool = (typeof tools)[number]
 export type Weapon = (typeof weapons)[number]
 export type DefenseKind = (typeof defenses)[number]
@@ -70,8 +70,9 @@ export type Footwear = (typeof footwear)[number]
 export function isFootwear(kind: string): kind is Footwear {
   return kind === 'shoes' || kind === 'skis'
 }
-export function isWearable(kind: string): kind is Hat | Footwear {
-  return isHat(kind) || isFootwear(kind)
+export type Wearable = Hat | Footwear | 'armor'
+export function isWearable(kind: string): kind is Wearable {
+  return isHat(kind) || isFootwear(kind) || kind === 'armor'
 }
 export function isBenchMaterial(kind?: string): kind is BenchMaterial {
   return benchMaterials.some((k) => kind === k)
@@ -86,6 +87,7 @@ export function materialText(kind: BenchMaterial, qty: number) {
 // Keep these pickups visible and reachable among other nearby interactions.
 export const priorityDrops = [
   ...footwear,
+  'armor',
   'meat',
   'bearMeat',
   ...benchMaterials,
@@ -108,6 +110,7 @@ export function supplyQuantity(k: KitchenSupply, n: number) {
 
 export const gearNames: Record<Gear | KitchenSupply | Food | BenchMaterial | Hat | Footwear, string> = {
   recorder: 'Recorder',
+  armor: 'Wooden armor',
   axe: 'Axe',
   pickaxe: 'Pickaxe',
   saw: 'Two-handled saw',

@@ -235,6 +235,8 @@ The lobby plays quiet music over forest sounds. If your browser pauses audio, cl
 
 The count by **Invite** includes everyone connected, even elves inside the cabin. To find a dropped tool or weapon, turn toward it. Gold labels show its name and distance. Follow the edge arrows, then press **E** to pick it up. A two-handled saw needs a partner on the other handle.
 
+Unlock **Wooden armor** under Defenses for 4 points after Barricade. Craft it from **8 sticks** at the Workbench. Press **E** to put it on, even with your hands full. Armor reduces damage from enemies by 25% and stays on overnight alongside your hat and footwear.
+
 Learn **Recorder** after Barricade under **Defenses**. Craft it at the Workbench with **4 sticks**. Hold the left mouse button or **C** to play. Each press starts one of three shuffled carols. The whole crew hears the same tune, which loops until release. You walk 40% slower immediately. After one second, enemies within 90 metres follow you, even into the cabin. Release to stop luring them. The first outdoor note of the campaign calls a wolf from the Wisp Fen trail. Even a quick tap starts that hunt, and the wolf keeps following you after you stop.
 
 Read the signs by each open gate or check the map for a route to Holly Hollow, Split Crown or Timber Run. Look for a big oak with a tall, bare trunk to chop with an axe. Equipping an axe points you to the nearest oak or fallen redwood that still has wood. A pickaxe points to the nearest ore vein. Press **J** to clear the marker. Hold **left mouse**, **C** or the controller’s **right trigger** to repeat swings at that tree, fallen log or vein. Release to stop.

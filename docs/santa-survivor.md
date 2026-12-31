@@ -194,6 +194,7 @@ Unlock a design in Dream Upgrades, pay materials for each unit at the Workbench,
 
 | Defense | Effect |
 |---|---|
+| Wooden armor | Pick up with **E** to wear. Reduces damage from enemies by 25%. Can be worn with a hat and footwear. |
 | Barricade | Blocks a lane and intercepts attacks until broken. 180 health. |
 | Trap | Deals 40 damage and stuns enemies. Trapped elves are held for 10 seconds or until a teammate holds **E** nearby for 0.7 seconds. Resets in 12 seconds. 85 health. Face an armed trap from outside the jaws and press **E** to move it. It keeps its remaining health. |
 | Turret | Fires automatically at a visible enemy in a 120° forward arc within 15 m. Deals 12 damage every 1.2 seconds. 85 health. |
@@ -372,6 +373,7 @@ At top speed on skis, a sled or a horse, hitting another elf knocks them down un
 | Grenade | 9 | Sharpened candy cane and Pickaxe | 1 icicle + 1 ore |
 | Explosive barrel | 24 | Trap and Pickaxe | 8 sticks + 2 ore |
 | Barricade | 1 | — | 1 wood + 1 stick |
+| Wooden armor | 4 | Barricade | 8 sticks |
 | Trap | 4 | Barricade | 2 sticks + 1 stone |
 | Turret | 26 | Barricade and Pickaxe | 2 wood + 2 ore |
 | Chocolate fountain | 4 | Barricade | 8 sticks + 4 pinecones + 4 icicles |

@@ -161,6 +161,13 @@ export const designs: Record<Design, Plan> = {
     'Hold left mouse or C to lure nearby enemies, even into the cabin.',
     'barricade',
   ),
+  armor: bench(
+    'Defenses',
+    'armor',
+    4,
+    `Pick up with E to wear. Take ${tune.armorReduction * 100}% less damage from enemies.`,
+    'barricade',
+  ),
   trap: bench(
     'Defenses',
     'trap',

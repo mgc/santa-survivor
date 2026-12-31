@@ -400,6 +400,24 @@ test('Every snow vertex, including both sides of a seam, finds the same nearest 
     }
 })
 
+test('wooden plates follow the coat and replace the cape on every elf', () => {
+  for (let i = 0; i < names.length; i++) {
+    const rig = elf(new T.Scene(), m, i)
+    const p = newElf(i)
+    const armor = rig.root.getObjectByName('WoodArmor')!
+    const cape = rig.garments[1].mesh
+    for (const worn of [false, true, false]) {
+      m.shadows.begin(p.x, p.z)
+      p.armor = worn ? { id: 11, kind: 'armor' } : null
+      rig.update(p, 3300, 1 / 60, [p])
+      assert.equal(armor.visible, worn)
+      assert.equal(cape.visible, !worn)
+      assert.equal(rig.back, worn ? armor : cape)
+      assert.equal(armor.parent, rig.coat.parent)
+    }
+  }
+})
+
 test('Equipped snowshoes follow both ankle pivots and reset removes them', () => {
   for (let i = 0; i < names.length; i++) {
     const p = newElf(i)

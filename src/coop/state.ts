@@ -38,6 +38,7 @@ function member({
   hand,
   pack,
   footwear,
+  armor,
   hp,
   on,
   sled,
@@ -67,6 +68,7 @@ function member({
     hand,
     pack,
     footwear,
+    armor,
     hp,
     on,
     sled,
@@ -273,7 +275,7 @@ function readStats(doc: GameDoc, world: Shared) {
 function holders(s: World) {
   const owners: Record<string, string> = {}
   for (const p of Object.values(s.players))
-    for (const item of [p.hand, p.footwear, ...p.pack]) if (item) owners[item.id] = p.id
+    for (const item of [p.hand, p.footwear, p.armor, ...p.pack]) if (item) owners[item.id] = p.id
   return owners
 }
 function campaignState(game: Shift) {
@@ -756,6 +758,7 @@ export class Projection {
       q.drink ??= null
       q.tryOn ??= null
       q.footwear ??= null
+      q.armor ??= null
       q.bowRequest ??= null
       q.underIcicle ??= null
       const prev = s.players[q.id],
@@ -812,6 +815,7 @@ export class Projection {
         p.iceSteps = 0
       }
       if (p.hand && (packed.has(p.hand.id) || doc.owners[p.hand.id] !== p.id)) p.hand = null
+      if (p.armor && doc.owners[p.armor.id] !== p.id) p.armor = null
       if (p.footwear && doc.owners[p.footwear.id] !== p.id) p.footwear = null
       p.pack = p.pack.map((v) => (v && !packed.has(v.id) && doc.owners[v.id] === p.id ? v : null))
       players[q.id] = p

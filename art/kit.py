@@ -6,6 +6,7 @@ import os, sys
 sys.path.insert(0,os.path.dirname(__file__))
 from craft import *
 from cannon import carronade
+from armor import cuirass
 from copper import copper, nugget
 
 clean()
@@ -500,4 +501,5 @@ for i in range(6):
 h.ball((.624,.021,.091),(.028,.024,.026),brass,10,5)
 h.build('CapThread')
 carronade()
+cuirass()
 export('kit')

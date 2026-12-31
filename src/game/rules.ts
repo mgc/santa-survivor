@@ -21,6 +21,7 @@ export const tune = {
   strongCapacity: 8,
   crownCapacity: 1,
   wolfHealth: 2,
+  armorReduction: 0.25,
   popsicleGain: 0.6,
   walkGain: 0.2,
   snowGain: 0.3,

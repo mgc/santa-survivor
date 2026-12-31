@@ -21,7 +21,7 @@ import {
   bodyRadius,
   clearShot,
   cutElf,
-  hurt,
+  enemyHit,
   strike,
   flash,
   ignite,
@@ -387,11 +387,11 @@ function hit(s: World, e: Enemy) {
         e.opening = s.now + openingTime(e, true)
         p.guardItem = 0
       } else {
-        hurt(s, p, Math.ceil(damage * (p.hand?.kind === 'sword' ? 0.38 : 0.68)), origin)
+        enemyHit(s, p, Math.ceil(damage * (p.hand?.kind === 'sword' ? 0.38 : 0.68)), origin)
       }
       continue
     }
-    if (!hurt(s, p, damage, origin)) continue
+    if (!enemyHit(s, p, damage, origin)) continue
     playerHit = true
     if (e.attack !== 'stomp' && e.attack !== 'coal') {
       const cue = {

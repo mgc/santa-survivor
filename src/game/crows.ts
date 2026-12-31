@@ -12,7 +12,7 @@ import {
 } from './crow-flight.ts'
 import { doorstep, entry, indoors } from './interior.ts'
 import { defense } from './duel.ts'
-import { flash, hurt } from './damage.ts'
+import { flash, enemyHit } from './damage.ts'
 import { rulesFor } from './tuning.ts'
 import { enemyDamage } from './difficulty.ts'
 import { dist, type Vec } from './geometry.ts'
@@ -105,7 +105,7 @@ function peck(s: World, c: Crow, nearby: Elf[]) {
     // Lift the weapon overhead to turn a dive from any direction.
     if (response === 'parry') victim.guardItem = 0
     flash(s, response, victim, from, { crowId: c.id, victimId: victim.id })
-  } else if (hurt(s, victim, enemyDamage(s.difficulty, crowDamage, rulesFor(s)), from)) {
+  } else if (enemyHit(s, victim, enemyDamage(s.difficulty, crowDamage, rulesFor(s)), from)) {
     flash(s, 'crowHit', victim, from, { crowId: c.id, victimId: victim.id })
   }
 }

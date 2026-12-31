@@ -1160,6 +1160,37 @@ test('when two guests swap for one hat the loser keeps theirs and only the winne
   }
 })
 
+test('two guests claiming one wooden cuirass equip it once and keep their other gear', () => {
+  const host = room()
+  host.join('green')
+  const { s } = host
+  const red = new Projection()
+  const spot = { x: 0, z: 6 }
+  const item = { kind: 'armor', id: ++s.serial } as const
+  s.dropped.push({ ...spot, from: spot, at: -2000, item })
+  const guests = ['blue', 'green']
+  for (const key of guests) s.players[key].footwear = { kind: 'skis', id: ++s.serial }
+  const base = A.from(createDoc(host, 'red'))
+  red.remember(host)
+  const requests = guests.map((key) => {
+    const { replica, projection } = peer(base)
+    const p = replica.s.players[key]
+    Object.assign(p, { x: 0, z: 7.6, yaw: 0 })
+    use(p, replica.s, undefined, false)
+    assert.equal(p.tryOn?.id, item.id)
+    return commit(A.clone(base), projection, replica)
+  })
+  const merged = A.merge(requests[0], requests[1])
+  red.read(host, merged, 200)
+  host.advance(201)
+  const joined = peer(commit(merged, red, host)).replica.s
+  for (const world of [s, joined]) {
+    assert.deepEqual(guests.flatMap((id) => world.players[id].armor ?? []), [item])
+    assert(guests.every((id) => world.players[id].footwear?.kind === 'skis'))
+    assert(!world.dropped.length)
+  }
+})
+
 test('two guests racing to swap snowshoes for one pair of skis exchange exactly one pair', () => {
   const host = room()
   host.join('green')

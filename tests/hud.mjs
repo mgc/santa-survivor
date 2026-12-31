@@ -553,8 +553,8 @@ try {
   for (const d of designIds) {
     await click(button('data-node', d))
     await text('#plan h2', designs[d].name)
-    if (d === 'recorder') {
-      await text('#plan', '4 sticks per unit')
+    if (d === 'recorder' || d === 'armor') {
+      await text('#plan', d === 'armor' ? '8 sticks per unit' : '4 sticks per unit')
       assert.doesNotMatch(await page.innerText('#plan'), /to place/)
     }
     if (d === 'sled')

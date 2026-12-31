@@ -46,10 +46,11 @@ const positions: Record<Design, [number, number]> = {
   shotgun: [103, 263],
   barricade: [0, 104],
   trap: [-54, 179],
-  barrel: [-103, 263],
+  barrel: [-111, 263],
   turret: [54, 179],
-  recorder: [103, 263],
-  fountain: [0, 263],
+  recorder: [111, 263],
+  armor: [37, 263],
+  fountain: [-37, 263],
   walk: [0, 104],
   sled: [-74, 229],
   skis: [0, 183],
@@ -103,12 +104,14 @@ function filigree() {
       const [px, py] = parent ? positions[parent] : [0, 0]
       const [x, y] = positions[k]
       // Route outer nodes with a direct link to the root along the inner rib.
-      const outerTip = Math.abs(x) === 103 && py === 104
+      const outerTip = Math.abs(x) >= 103 && py === 104
       const bend = outerTip
         ? 'V-155' + innerRib(Math.sign(x))
         : y === 229
           ? `V-155L${Math.sign(x) * 62} -210`
-          : y === 210 ? 'V-155' : ''
+          : Math.abs(x) === 37
+            ? 'V-202'
+            : y === 210 ? 'V-155' : ''
       const path = `M${px} ${-py}${bend}L${x} ${-y}`
       return `<path data-line="${k}" transform="rotate(${arms.indexOf(family) * 60})" d="${path}"/>`
     })
