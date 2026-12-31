@@ -73,7 +73,9 @@ test('a new valley moves the drawing, guides and lamps together, then restores t
         /data-pin="(\w+)"[^>]*style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;height:([\d.]+)%"/g,
       ),
     ].map((m) => ({ id: m[1], x: +m[2], y: +m[3], w: +m[4], h: +m[5] }))
-    assert.equal(pins.length, (v.south ? 8 : 7) + Object.keys(branches).length)
+    assert.equal(pins.length, (v.south ? 9 : 8) + Object.keys(branches).length)
+    assert(pins.some((pin) => pin.id === 'cabin'))
+    assert(pins.some((pin) => pin.id === 'kitchen'))
     for (const a of pins) {
       assert(a.x >= a.w / 2 && a.x + a.w / 2 <= 100)
       assert(a.y >= a.h / 2 && a.y + a.h / 2 <= 100)

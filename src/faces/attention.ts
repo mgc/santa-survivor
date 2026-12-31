@@ -3,7 +3,7 @@ import { clear } from '../game/movement.ts'
 import { elevation } from '../game/terrain.ts'
 import { crowPosition } from '../game/crow-flight.ts'
 import { facingBows, stationAt, tableWork } from '../game/interaction.ts'
-import { bench, bowMat, mill, paperMat } from '../game/yard.ts'
+import { bowMat, mill, paperMat, stations, tableHeight } from '../game/yard.ts'
 import type { Elf } from '../game/player.ts'
 import type { World } from '../game/world.ts'
 
@@ -86,13 +86,11 @@ export function eyeContact(s: World, p: Elf, people: Elf[]) {
   return chosen
 }
 
-const controls = { mill, wrap: paperMat, bench }
 export function station(s: World, p: Elf, now: number) {
   if (p.sled || p.on || p.y > 0.21 || Math.abs(p.z - mill.z) > 4.1) return
   const key = stationAt(p, s)
-  if (!key || key === 'chest' || key === 'kitchen' || (s.phase === 'siege' && key !== 'bench'))
-    return
-  const target = key === 'wrap' && facingBows(p, s) ? bowMat : controls[key]
+  if (!key || key === 'chest' || (s.phase === 'siege' && key !== 'bench')) return
+  const target = key === 'wrap' ? (facingBows(p, s) ? bowMat : paperMat) : stations[key]
   const activity = p.activity
   const operating =
     activity && activity.kind !== 'deliver' && now - activity.at < 1510 && activity.at >= s.started
@@ -106,5 +104,5 @@ export function station(s: World, p: Elf, now: number) {
   const stalled = key === 'mill' && !s.mill.running && s.mill.queue.length > 0
   const busy = job && !folding
   const doubtful = !!((operating && activity.kind === 'blocked') || stalled || busy)
-  return { ...look(p, target, 1.028), doubtful }
+  return { ...look(p, target, key === 'mill' ? 1.028 : tableHeight + 0.13), doubtful }
 }

@@ -10,13 +10,12 @@ import { flightTime } from '../src/game/drops.ts'
 import { swings } from '../src/game/duel.ts'
 import { dist } from '../src/game/geometry.ts'
 import { target } from '../src/game/interaction.ts'
-import { kitchen } from '../src/game/interior.ts'
 import { benchSupplies } from '../src/game/machine.ts'
 import { free, speed } from '../src/game/movement.ts'
 import { capacity } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { crownFor, wornHat } from '../src/game/world.ts'
-import { bench, chest, patches } from '../src/game/yard.ts'
+import { bench, chest, patches, snackbar } from '../src/game/yard.ts'
 import { Trial } from './simulation.ts'
 
 const spot = { x: 0, z: 6 }
@@ -365,7 +364,7 @@ test('the workbench spends one bone per knife in hand, belt, helper and shelf or
   b.pack[0] = privateBone
   s.shelf.push(shelf)
   const choice = 'boneKnife'
-  t.by('a', kitchen)
+  t.by('a', snackbar)
   assert.equal(t.send('a', 'craft', { choice }), 'Choose a design')
   t.by('a', bench)
   const stock = { ...s.stock }

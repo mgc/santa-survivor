@@ -3,6 +3,7 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from carving import *
+from snackbar import snackbar
 
 clean()
 M = Clay()
@@ -51,11 +52,11 @@ for y, r, h, c in [
                 4,
             )
 M.ball((0, 3.26, g), (0.82, 0.28, 0.82), lacquer, 24, 7)
-# Brass straps follow the enamel dome from the outer rim to the chimney.
+# Brass straps follow the enamel dome from the outer rim to the crown.
 for j in range(12):
     a = j*tau/12
     M.tube([(.819*cos(t)*sin(a),3.26+.28*sin(t),g+.819*cos(t)*cos(a))
-            for t in [.23,.44,.67,.9,1.13]],.016,brass,5,cap=False)
+            for t in [.23,.44,.67,.9,1.13,1.35,pi/2]],.016,brass,5,cap=False)
 for y in [2.722, 1.84]:
     for x in [-.79,.79]:
         M.tube([(x,y-.043,g+.45,.055),(x,y-.027,g+.45,.074),
@@ -141,13 +142,6 @@ def flywheel():
 
 
 flywheel()
-# A brass cowl, turning valve and hot copper flue outline the glass.
-for y,r,h,c in [(3.39,.39,.15,brass),(3.53,.28,.16,bronze),(3.65,.37,.09,brass)]:
-    M.tube([(0,y-h/2,g),(0,y+h/2,g)],r,c,16)
-M.tube([(0,3.639,g),(0,3.97,g),(.02,4.293,-2.451),(0,4.437,-2.636),(0,7.005,-2.636)],
-       .21,bronze,12,curve=3)
-for y in [4.71,5.69,6.744]:
-    M.torus((0,y,-2.636),.222,.048,brass,12,6,rot(pi/2,"X"))
 # The flywheels sit behind the glass. Each spindle carries a leather
 # drive belt down to a matching pulley on the side of the cabinet.
 for sign, height in [(-1, 1.964), (1, 2.138)]:
@@ -251,6 +245,21 @@ for sign in [-1,1]:
 M.build("ChestLid")
 
 
+def build_table(M, name):
+    # Match the elf's elbows. Shorten the legs below the work surface, but
+    # scale the tools uniformly and leave wall hangings against the back wall.
+    # Center the hanging paper behind the table as seen from the square.
+    # This also clears the mill flywheel, including with the ribbon upgrade.
+    rack_offset = -.28 if name == "ToolRack" else 1.02
+    for i, (x, depth, y) in enumerate(M.v):
+        if depth > 2:
+            M.v[i] = (x * .84 + rack_offset, depth, y * .84 - .15)
+        else:
+            height = y * .7 if y <= 1.117 else 1.117 * .7 + (y - 1.117) * .84
+            M.v[i] = (x * .84, depth * .84, height)
+    M.build(name)
+
+
 def table(M,x=-.7):
     for i in range(5):
         M.box((0,1.014,-.644+i*.322),(3.596,.206,.317),shade(oak,rand(.87,1.19)),.021)
@@ -264,7 +273,7 @@ def table(M,x=-.7):
         M.box((0,.797,.633*sign),(3.092,.196,.164),wood)
         M.box((1.521*sign,.314,0),(.093,.114,1.261),wood)
     M.box((0,.315,-.23),(3.083,.119,.561),wood)
-    # Flat, cloth-covered work surface at y=1.267 in world space.
+    # The paper and ribbon sit on this cloth. Match the mats in game/yard.ts.
     M.box((x,.774,.827),(1.194,.651,.034),red,.009)
     M.box((x,1.128,.263),(1.202,.032,1.121),red,.013)
     for sign in [-1,1]:
@@ -293,7 +302,7 @@ for y in [1.051,1.389]: M.ball((1.866,y,.377),.046,bronze,8,4)
 for i in range(5):
     x=.534+.215*i
     M.tube([(x,1.124,-.54),(x,1.143+rand(.154,.536),-.54)],.092,choice([iron,bronze,wood]),8)
-M.build("Workbench")
+build_table(M, "Workbench")
 # The pegboard must leave with the rear wall during the camera cutaway.
 M=Clay()
 # Tools hung on a pair of pegs below a round red shield.
@@ -336,7 +345,7 @@ for j in range(5):
         M.ball((x+d*.116,2.91,-3.132),.032,brass,6,3)
 for y in [1.37,2.991]:
     M.box((-.912,y,-3.541),(2.702,.094,.162),bronze,.011)
-M.build("ToolRack")
+build_table(M, "ToolRack")
 
 
 def roll(M,x,y,z,width,r,c):
@@ -356,13 +365,14 @@ def roll(M,x,y,z,width,r,c):
 M=Clay()
 table(M,-.357)
 # Paper rolls, ribbon spools and brushes. Center remains free for live toys.
-M.tube([(-1.354,1.121,-.372),(-1.354,1.606,-.372)],.321,oak,12,smooth=False)
+roll_x = -1.18
+M.tube([(roll_x,1.121,-.372),(roll_x,1.606,-.372)],.321,oak,12,smooth=False)
 for h in [1.173,1.549]:
-    M.torus((-1.354,h,-.372),.321,.021,brass,12,5,rot(pi/2,"X"))
+    M.torus((roll_x,h,-.372),.321,.021,brass,12,5,rot(pi/2,"X"))
 for i in range(4):
-    x=-1.354+(-.137 if i%2 else .137)
+    x=roll_x+(-.137 if i%2 else .137)
     z=-.372+(-.131 if i>1 else .131)
-    u=x-.29 if i%2 else x+.217
+    u=x-.15 if i%2 else x+.161
     y=2.166+rand(-.151,.169)
     M.tube([(x,1.536,z),(u,y,z)],.118,choice([ivory,red]),9)
     M.ball((u,y,z),(.117,.012,.117),ivory,7,4)
@@ -377,11 +387,11 @@ for x in [-1.793,1.793]:
     M.ball((x,3.584,-3.451),.122,brass,7,4)
     M.box((x,2.131,-3.206),(.114,.082,.661),wood)
 roll(M,0,2.286,-3.202,3.21,.23,red)
-M.build("Wrapping")
+build_table(M, "Wrapping")
 M=Clay()
 roll(M,0,2.842,-3.202,3.21,.23,"395bb0")
 roll(M,0,3.398,-3.202,3.21,.23,ivory)
-M.build("FancyRolls")
+build_table(M, "FancyRolls")
 M=Clay()
 # The gold-edged green mat and hanging bow only appear with Ribbon bows.
 x=.894
@@ -403,15 +413,19 @@ for i in range(10):
     M.tube([(x-.141,1.667,-3.185),(x+.141,1.667,-3.185)],.199,
            choice([red,brass,pine,"1a60a4"]),10)
     M.torus((x-.142,1.667,-3.185),.194,.031,ivory,10,4,rot(pi/2))
-M.build("RibbonSpools")
+build_table(M, "RibbonSpools")
 M=Clay()
 for i in range(3):
     x=.714+i*.326
     M.box((x,.584,-.067),(.286,.476,.149),choice([red,brass,"3869a4"]),.017)
     snowflake(M,x,.575,.014,.088,ivory,.009)
     M.torus((x,.829,-.068),.079,.013,wood,10,4)
-M.build("GiftBags")
+build_table(M, "GiftBags")
 
-for model in ["MagicMill","Workbench","Wrapping","TeamChest"]:
+M=Clay()
+snackbar(M)
+M.build("Snackbar")
+
+for model in ["MagicMill","Workbench","Wrapping","TeamChest","Snackbar"]:
     bake(bpy.data.objects[model],[(0,1.916,3.253,106),(-1.306,-.183,2.364,44)])
 export("mill")

@@ -13,7 +13,16 @@ import { elevation, valley, trailDistance } from '../game/terrain.ts'
 import { approach, entrances } from '../game/trail-network.ts'
 import { alongTrail, length } from '../game/valley.ts'
 import type { World } from '../game/world.ts'
-import { cannonOrigin, chest, crane, forest, patches, redwoods, spawn } from '../game/yard.ts'
+import {
+  cannonOrigin,
+  chest,
+  crane,
+  forest,
+  patches,
+  redwoods,
+  snackbar,
+  spawn,
+} from '../game/yard.ts'
 import { visitor as id } from './tour-frame.ts'
 
 // Check the opening frame and the settled shoulder view with normal camera
@@ -223,7 +232,8 @@ export function arrive(place: string) {
     view(subject, quarry ? 4.6 : 2.5, spots)
   } else if (place === 'timber') {
     view(v.arch, 2.1, [timber, { x: timber.x, z: timber.z + 2 }])
-  } else if (place === 'kitchen') start({ x: -14, z: 1.7 }, 0)
+  } else if (place === 'cabin') start({ x: -14, z: 1.7 }, 0)
+  else if (place === 'kitchen') start({ x: snackbar.x, z: -2.1 }, 0)
   else if (place === 'chest') start({ x: chest.x, z: 0.7 }, 0)
   else if (place === 'cannon') {
     view(

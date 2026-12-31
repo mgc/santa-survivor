@@ -1,14 +1,6 @@
 import { duskDuration, december } from '../game/campaign.ts'
 import { weatherNow } from '../game/snowpack.ts'
-import {
-  cabinElfScale,
-  indoors,
-  porchDoor,
-  porchReach,
-  exitMat,
-  bed,
-  kitchen,
-} from '../game/interior.ts'
+import { cabinElfScale, indoors, porchDoor, porchReach, exitMat, bed } from '../game/interior.ts'
 import { launch, draw, flight, arrowSpeed, trace, maxFlight, releasedArrow } from '../game/bow.ts'
 import { beltNumber, freeLookTarget, keyHint, keyName, layout } from './keys.ts'
 import { carriedRadio } from './radio.ts'
@@ -78,7 +70,7 @@ import { freezing, ice, intactIce, onIce } from '../game/ice.ts'
 import { slipPose } from '../stride.ts'
 import { canMakeSnowAngel } from '../game/snow-angel.ts'
 import { wornHat, type Sled, type World } from '../game/world.ts'
-import { bowMat, chest, mill, paperMat, spawn, tree, wrap } from '../game/yard.ts'
+import { bowMat, chest, mill, paperMat, snackbar, spawn, tree, wrap } from '../game/yard.ts'
 import { departure, fenLead, places, type Guide } from './guide.ts'
 import { labelLayout } from './label-layout.ts'
 import { guardView } from './guard.ts'
@@ -303,14 +295,15 @@ function directions(
         )
       : ''
   if (indoors(p))
-    return radio + line(
-      play,
-      key('W', 'Kitchen'),
-      s.phase === 'working' ? key('A', 'Bed') : '',
-      key('S', 'Exit'),
-      station && !q?.menu ? key('Tab', 'Kitchen') : '',
-      canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
-      key('M', 'Map'),
+    return (
+      radio +
+      line(
+        play,
+        s.phase === 'working' ? key('A', 'Bed') : '',
+        key('S', 'Exit'),
+        canStow(p.hand) || p.pack.some(Boolean) ? key('1–3', 'Belt') : '',
+        key('M', 'Map'),
+      )
     )
   const sled = q?.sled ? undefined : nearestSled(s, p)
   const h = p.hand
@@ -401,7 +394,9 @@ function directions(
               ? 'Mill orders'
               : station === 'bench'
                 ? 'Workbench'
-                : 'Chest',
+                : station === 'kitchen'
+                  ? 'Snackbar'
+                  : 'Chest',
         )
       : ''
   return (
@@ -686,7 +681,7 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
   if (q.kind === 'bed')
     return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Ends the day${Object.values(s.players).filter((q) => q.connected).length > 1 ? ' for everyone' : ' early'}</small></span>`
   if (q.kind === 'door' && !indoors(p))
-    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Kitchen and beds</small></span>`
+    return `<kbd>${keyName('E')}</kbd><span>${q.label}<small>Bed and stove</small></span>`
   if (q.kind === 'revive') {
     const progress =
       p.revive && p.revive.id === q.elf?.id ? (now - p.revive.at) / tune.reviveHold : 0
@@ -878,10 +873,13 @@ function prompt(s: World, p: Elf, q: Target, paper: Finish, now: number, freeLoo
       ? preview(s, t)
       : q.kind === 'mill' && (s.mill.output.length || emerging(s)) && t
         ? 'Free your hands to take a toy'
-        : (q.kind === 'mill' || q.kind === 'bench') && contributing(s, p, q.kind)
+        : (q.kind === 'mill' || q.kind === 'bench' || q.kind === 'kitchen') &&
+            contributing(s, p, q.kind)
           ? q.kind === 'bench'
             ? 'The Workbench can use your bundle'
-            : 'The mill can use your bundle'
+            : q.kind === 'kitchen'
+              ? 'The Snackbar can use your bundle'
+              : 'The mill can use your bundle'
           : q.kind === 'gather' && q.patch
             ? remaining(s, q.patch) +
               ' left' +
@@ -1083,7 +1081,7 @@ export function dayView(
   }
   function labels(s: World, p: Elf, others: Elf[], risk?: Set<string>, guide?: Guide) {
     used = 0
-    // Keep the bed and kitchen signs clear of the larger elves' hats.
+    // Keep the indoor signs clear of the larger elves' hats.
     if (indoors(p)) {
       for (const elf of [p, ...others]) {
         if (!elf.connected) continue
@@ -1208,12 +1206,14 @@ export function dayView(
       if (tag(b, height, icon(b.kind) + caption, 'defense') && ++placed >= 3) break
     }
     if (indoors(p)) {
-      tag(kitchen, 2.02, icon('iceCream') + 'Kitchen', 'defense')
       if (s.phase === 'working') tag(bed, 2.4, icon('bed') + 'Bed', 'defense')
       if (tip.hidden && p.z >= 2.5) tag(exitMat, 0.64, 'Yard ↓', 'defense')
     } else if (!s.drill && dist(p, porchDoor) < 14 && p.z > -2.6 && dist(p, porchDoor) > porchReach)
-      tag(porchDoor, 3.55, icon('iceCream') + 'Cabin kitchen', 'defense')
+      tag(porchDoor, 3.55, icon('bed') + 'Cabin', 'defense')
     if (!indoors(p) && !s.drill) {
+      const counterDistance = dist(p, snackbar)
+      if (s.phase !== 'siege' && counterDistance < 12 && counterDistance > tune.reach.kitchen)
+        tag(snackbar, 1.96, icon('iceCream') + 'Snackbar', 'defense')
       for (const kind of priorityDrops) {
         const drop = s.dropped.find(
           (d) => d.item.kind === kind && dist(d, p) < 9 && s.now > d.at + tune.flight,

@@ -9,7 +9,7 @@ import { newElf } from '../src/game/player.ts'
 import { tune } from '../src/game/rules.ts'
 import { newWorld } from '../src/game/world.ts'
 import { fell } from '../src/game/timber.ts'
-import { bench, mill, patches, redwoods, smallTrees } from '../src/game/yard.ts'
+import { bench, mill, patches, redwoods, smallTrees, snackbar } from '../src/game/yard.ts'
 
 function morning() {
   const s = newWorld(),
@@ -116,15 +116,20 @@ test('hunting parts lead to storage until their designs are learned, respecting 
   }
 })
 
-test('the kitchen waypoint explains the Christmas Eve and siege restrictions', () => {
+test('the Snackbar and cabin waypoints describe separate places and opening hours', () => {
   const { s, p } = morning()
-  const tip = () => destination('kitchen', s, p)!.tip
-  assert.match(tip(), /rest in the blue bed/)
+  const food = () => destination('kitchen', s, p)!
+  const cabin = () => destination('cabin', s, p)!
+  assert.equal(food().label, 'Snackbar')
+  assert.equal(food().x, snackbar.x)
+  assert.equal(food().z, snackbar.z)
+  assert.match(cabin().tip, /Rest in the blue bed/)
   s.day = 5
-  assert.match(tip(), /Cook treats/)
-  assert.doesNotMatch(tip(), /rest in the blue bed/)
+  assert.match(food().tip, /Make treats/)
+  assert.match(cabin().tip, /Christmas Eve/)
   s.phase = 'siege'
-  assert.match(tip(), /cabin is closed/)
+  assert.match(food().tip, /Snackbar is closed/)
+  assert.match(cabin().tip, /cabin is closed/)
 })
 
 test('the guide points to available work when the required designs are still locked', () => {

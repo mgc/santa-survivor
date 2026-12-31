@@ -231,7 +231,7 @@ export async function build(
   if (!startLow) {
     renderer.compile(scene, camera)
     renderer.compile(loft.scene, loft.camera)
-    renderer.compile(loft.kitchenScene, loft.camera)
+    renderer.compile(loft.roomScene, loft.camera)
     compilePass(renderer, m.sun.shadow.map as T.WebGLRenderTarget, casters, camera, scene)
     m.shadows.compile(renderer)
     m.mirror.compile(renderer)
@@ -264,7 +264,7 @@ export async function build(
         animals,
         casters,
         loft.scene,
-        loft.kitchenScene,
+        loft.roomScene,
         vacation.scene,
         portraits.scene,
         trail.pass,
@@ -339,7 +339,7 @@ export async function build(
       const age = Math.max(0, now - s.started) / 1000
       if (s.phase === 'tally' && s.day === s.days && s.tally?.missing.length === 0)
         vacation.prepare(s.round, people, age, renderer, low?.frame ?? null)
-      // Share the live rigs and item serials with the kitchen. Its lens
+      // Share the live rigs and item serials with the cabin. Its lens
       // sees only this room, with individual limbs in place of yard batches.
       const inside = indoors(people[0]) && (live(s) || s.phase === 'tally')
       const parent = inside ? loft.occupants : scene
@@ -357,7 +357,7 @@ export async function build(
         props.begin()
         avatars.forEach((a) => (a.root.visible = false))
         const guests = people.filter(indoors)
-        // The kitchen uses individual meshes, outside the yard's instancing passes.
+        // The cabin uses individual meshes, outside the yard's instancing passes.
         if (s.enemies.some(indoors)) intruders ??= visitor(loft.occupants, m)
         intruders?.(s, now, dt, guests[0])
         flock(s, now, guests[0], false, parent)
@@ -371,7 +371,7 @@ export async function build(
         }
         props.floorItems(s, now, people[0], parent)
         props.finish()
-        render(loft.kitchenScene, lens)
+        render(loft.roomScene, lens)
         return null
       }
       const waiting = s.phase === 'waiting'

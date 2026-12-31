@@ -18,7 +18,7 @@ def workshop_probe(work):
         start = len(vertex)
         vertex.extend(tuple(v.co) for v in obj.data.vertices)
         faces.extend(tuple(start + i for i in p.vertices) for p in obj.data.polygons)
-        lamp = obj.name in ("CabinLights", "DeckLights", "LanternGlass", "GarlandLights")
+        lamp = obj.name in ("CabinLights", "LanternGlass", "GarlandLights")
         lights.extend([lamp] * len(obj.data.polygons))
     tree = BVHTree.FromPolygons(vertex, faces)
     eye = Vector((7.3, 6.16, 2.22))

@@ -11,12 +11,10 @@ import {
   entry,
   exitMat,
   onExitMat,
-  atCounter,
   atBed,
   bed,
   bedside,
   sideDoor,
-  kitchen,
 } from './interior.ts'
 import { canChop, chopTimber } from './felling.ts'
 import { squareThreats } from './combat.ts'
@@ -73,10 +71,8 @@ import {
   type Sled,
 } from './world.ts'
 import {
-  bench,
-  mill,
   chest,
-  wrap,
+  stations,
   paperMat,
   bowMat,
   patches,
@@ -90,7 +86,6 @@ import {
 export { assist } from './machine.ts'
 export { placement, type Placement } from './inventory.ts'
 
-const stations = { mill, bench, chest, wrap, kitchen }
 export type Station = keyof typeof stations
 const stationIds = Object.keys(stations) as Station[]
 export type Target = {
@@ -153,9 +148,13 @@ export function stationAt(p: Elf, s: World) {
   if (carried(s, p.id)) return
   if (!live(s) || !p.hp || p.slip || trapped(p, s.now) || p.sled || p.horse || p.on || above(s, p))
     return
-  if (indoors(p)) return atCounter(p) ? 'kitchen' : undefined
+  if (indoors(p)) return
   return stationIds
-    .filter((k) => !(k === 'bench' && !hasBench(s)) && near(p, stations[k], tune.reach[k], k, s))
+    .filter((k) => {
+      if (k === 'bench' && !hasBench(s)) return false
+      if (k === 'kitchen' && (s.phase === 'siege' || s.drill)) return false
+      return near(p, stations[k], tune.reach[k], k, s)
+    })
     .sort((a, b) => aimScore(p, stations[a]) - aimScore(p, stations[b]))[0]
 }
 
@@ -175,7 +174,7 @@ export function tableWork(p: Elf, s: World) {
 
 function atStation(p: Elf, s: World, k: Station): Target {
   const pos = stations[k]
-  if (k === 'kitchen') return { kind: k, pos, label: 'Kitchen', menu: k }
+  if (k === 'kitchen') return { kind: k, pos, label: 'Snackbar', menu: k }
   if (k === 'mill') {
     if (s.phase !== 'working') return { kind: k, pos, label: 'Mill', blocked: 'The mill is closed' }
     const toy = s.mill.output[0] ?? emerging(s)
@@ -676,7 +675,7 @@ function nearbyTarget(
   const available = !p.hand || canStow(p.hand)
   const room = p.hand?.kind === 'bundle' ? capacity(p, s) - p.hand.items.length : 0
   // The cabin has a fixed camera. Pick the closest accessible item even
-  // when a teammate drops it behind the cook at the counter.
+  // when a teammate drops it behind the player.
   const reachable = (c: Vec) =>
     inside
       ? dist(p, c) <= tune.reach.drop && clear(p, c, undefined, s)
@@ -737,7 +736,6 @@ function nearbyTarget(
     s.bedsideRecorder &&
     available &&
     !p.on &&
-    !atCounter(p) &&
     dist(p, bedside) <= tune.reach.drop &&
     (!sleep || dist(p, bedside) < dist(p, bed))
   )

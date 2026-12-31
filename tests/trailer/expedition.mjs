@@ -18,7 +18,7 @@ import {
 } from '../driver.mjs'
 import { both, grown, pan, patch, places, weapon } from './stage.mjs'
 import { wornHat } from '../../src/game/world.ts'
-import { bench } from '../../src/game/yard.ts'
+import { bench, snackbar } from '../../src/game/yard.ts'
 import { atRest, newHorse } from '../../src/game/horse.ts'
 import { pond } from '../../src/game/terrain.ts'
 import { freezing } from '../../src/game/ice.ts'
@@ -261,7 +261,9 @@ async function kitchen(d, t) {
     s.stock.cone = 4
     s.stock.wisp = 1
   })
-  await places(d, t, [163.38, 3.53], [158.35, 2.48])
+  const { x, z } = snackbar
+  // Approach between the wrapping mat and the last porch post.
+  await places(d, t, [x + 0.28, z + 4.6], [x - 0.69, z + 3.8])
   // Show the built-in recipe picker without the surrounding HUD.
   await red.page.addStyleTag({ content: 'body[data-frame="clear"] #modal {visibility:visible}' })
   return async (mark, log) => {
@@ -281,24 +283,26 @@ async function kitchen(d, t) {
       await both(d, (q) => q.s.players[a.id].hand?.kind === food, 2400, 'cook ' + food)
       mark(food)
     }
+    await Promise.all([
+      chef(red, x + 0.28, z + 1.54, 'hotdog', 370),
+      sleep(345).then(() => chef(blue, x - 0.69, z + 1.54, 'popsicle', 175)),
+    ])
+    // Wait for both menu clicks before holding a movement key, since the
+    // second click can take focus from the other player's window.
     const snack = (async () => {
-      await sleep(345)
-      await chef(blue, 160.62, 0.86, 'popsicle', 175)
-      await sleep(365)
       await keys(blue, 's')
-      await until(() => blue.p.z > 2.48)
+      await until(() => blue.p.z > z + 3, 1800, 'clear the counter')
       await keys(blue)
       await sleep(830)
-      await go(blue, 157.3, 2.76, 0.3)
+      await go(blue, x - 2.7, z + 3.4, 0.3)
       await sleep(480)
       await key(blue, 'e')
     })()
-    await chef(red, 163.34, 0.89, 'hotdog', 370)
     assert(!blue.s.shelf.some((q) => q.id === meat))
     await sleep(500)
     mark('serve')
     await keys(red, 's')
-    await until(() => red.p.z > 2.56, 1800, 'face the room')
+    await until(() => red.p.z > z + 3, 1800, 'step back from counter')
     await keys(red)
     await sleep(650)
     log.meal = { kind: red.p.hand.kind, face: red.p.face, served: red.p.z }

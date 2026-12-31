@@ -76,7 +76,7 @@ function harvest(s: World, index: number, body: Corpse, chop: Chop) {
   const aim = bearing(chop, body)
   const open = (q: Vec) => clearLanding(s, q, 0.35) && clear(chop, q, undefined, s)
   // Keep the cut under the blade and fan the other pickups to either side.
-  // The original creature serial follows the cut all the way to the kitchen.
+  // The original creature serial follows the cut all the way to the Snackbar.
   const at = s.now
   s.dropped.push({
     ...landing({ aim }, body, s, open, [0.14, 0.53, 0.85, 1.14]),

@@ -90,11 +90,13 @@ The guide follows the actual toy, carrier or recoverable drop. If another elf ta
 
 ### Station plan
 
-The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill and wrapping table**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
+The sleeping cabin stands to the left of the sled lane. The open-front workshop stands to the right. From the lane toward the fir, the deck holds the **shared chest, Workbench, Magic Mill, wrapping table and Snackbar**, all under one roof from day one. Returning sleds unload at one end. Outgoing parcels leave at the other. Press **E** at the wreath door to enter the cabin. The shift clock keeps running, and other elves can keep working outside.
 
-### Cabin kitchen
+Press **E** on the rug or at the side door to leave the cabin. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. The cabin closes during Santa’s siege.
 
-Press **W** to reach the red counter under the copper lamp. Press **E** to open the kitchen, or **Tab** if a pickup or snack has priority. Press **E** on the rug or at the side door to leave. Before Christmas Eve, **E** at the blue bed ends the working day for everyone once the square is clear. The usual scorecard, upgrade vote and dawn follow. Unfinished jobs pause as they would at the bell. On Christmas Eve, the kitchen stays open until the bell, but the crew can’t go to bed early. The cabin closes during Santa’s siege.
+### Snackbar
+
+Follow the **Snackbar** pin to the red counter at the right end of the workshop. Press **E** to open the menu, or **Tab** if a pickup or snack has priority. You can cook on Christmas Eve until the bell. The Snackbar closes during Santa’s siege.
 
 | Food | Ingredients for one | Effect for the elf who eats it |
 |---|---|---|
@@ -116,7 +118,7 @@ Chopping a wolf also yields a **wolf head**. Press **E** on a fallen crow to col
 | Fancy crow hat | Craft from 1 crow body | Jump high enough to pick low pinecones alone while wearing it. |
 | Bear crown | Finish a bear or pick up a dropped crown | Carry 1 extra material |
 
-The kitchen charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
+The Snackbar charges a whole batch of up to 20 servings together. The first serving goes into your hand if it is free after payment. Pick up remaining servings from the floor. Food fits in belt slots, the chest and sleds. Drop a serving with **X** or let a teammate take it with **R**. With food equipped, press **E** when the prompt says **Eat**. Different bonuses can run together. For timed bonuses, eating the same food again resets its timer.
 
 Pick up the **recorder** beside the blue bed with **E**. Hold left mouse or **C** to play. Walking slows by 40% and after one second enemies within 90 m follow the musician, even indoors. Releasing the button ends the lure. The first outdoor note of the campaign also calls a wolf from the Wisp Fen trail. That wolf keeps hunting the musician after the music stops.
 
@@ -127,8 +129,9 @@ Pick up the **recorder** beside the blue bed with **E**. Hold left mouse or **C*
 | Workbench | Materials for the entire selected batch, paid immediately | Wood bundles, tools, weapons, hats, defense kits or sleds. The first ordinary item goes to a free hand. Hats, two-handled saws, big presents and extras land beside the bench. |
 | Magic Mill | One toy’s ingredients each time a cycle starts | A loose toy at the chute. Somebody must carry it to the table. |
 | Wrapping table | One loose toy and the chosen unlimited finish | The same toy, wrapped and ready to carry to the fir. |
+| Snackbar | Ingredients for the selected batch | Snacks to eat, store or share with another elf. |
 
-**The Workbench, mill and kitchen use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off horses, sleds and shoulder stacks. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
+**The Workbench, mill and Snackbar use “Chest + hands.”** Each sees the shared raw stock and bundles held by eligible elves within reach of that station. A carrier must be conscious, connected, clear of obstructions and off horses, sleds and shoulder stacks. A freshly requested job uses the operator’s matching materials first, then nearby helpers’ materials, then the chest. Unused materials stay with their owner. A helper can supply a missing ingredient just by walking up. Walking away takes unspent materials out of reach.
 
 **Example.** Blue brings one stick and a stone to the Workbench. The axe is one stick short. Red walks up with a stick and a berry. Blue can now craft. Blue gets the axe, Red keeps the berry and neither elf has to visit the chest.
 
