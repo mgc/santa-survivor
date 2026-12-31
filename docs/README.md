@@ -7,6 +7,7 @@
 | Guide | What to look up |
 |---|---|
 | [Game specification](santa-survivor.md) | Both calendars, station rules, recipes, orders, upgrades, combat, endings and controls |
+| [Proposal · Santa’s Christmas contract](design/christmas-contract.md) | Santagrams, the workshop board, Santa’s nightly verdict and spending Spirit in Slumber |
 | [Character lab](characters.md) | [Elf viewer](../evidence/characters/index.html), [waiting room](../evidence/characters/lobby-6.jpg), game reactions, workflow research and [profiling](../characters/README.md#performance) |
 | [Implementation specification](santa-survivor-implementation.md) | Browser simulation, Automerge synchronization, rendering, testing and publishing |
 | [Balance playtest](balance-playtest.md) | Outcomes for one to ten elves, both calendars, opening pressure and Hard resource checks |
